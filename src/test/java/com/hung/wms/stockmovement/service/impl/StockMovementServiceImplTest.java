@@ -1,5 +1,6 @@
 package com.hung.wms.stockmovement.service.impl;
 
+import com.hung.wms.inventory.entity.InventoryLotEntity;
 import com.hung.wms.product.entity.ProductEntity;
 import com.hung.wms.stockmovement.entity.StockMovementEntity;
 import com.hung.wms.stockmovement.enums.MovementType;
@@ -28,18 +29,20 @@ class StockMovementServiceImplTest {
     private StockMovementServiceImpl stockMovementService;
 
     @Test
-    void recordsInboundMovementWithTheOriginalProductWarehouseAndUser() {
+    void recordsInboundMovementWithTheOriginalProductWarehouseLotAndUser() {
         ProductEntity product = new ProductEntity();
         WarehouseEntity warehouse = new WarehouseEntity();
+        InventoryLotEntity lot = new InventoryLotEntity();
         UserEntity user = new UserEntity();
 
-        stockMovementService.recordInboundMovement(product, warehouse, user, 5, "Receive purchase order po-1");
+        stockMovementService.recordInboundMovement(product, warehouse, lot, user, 5, "Receive purchase order po-1");
 
         ArgumentCaptor<StockMovementEntity> movement = ArgumentCaptor.forClass(StockMovementEntity.class);
         verify(stockMovementRepository).save(movement.capture());
         StockMovementEntity saved = movement.getValue();
         assertThat(saved.getProduct()).isSameAs(product);
         assertThat(saved.getWarehouse()).isSameAs(warehouse);
+        assertThat(saved.getLot()).isSameAs(lot);
         assertThat(saved.getPerformedBy()).isSameAs(user);
         assertThat(saved.getMovementType()).isEqualTo(MovementType.IN);
         assertThat(saved.getQuantity()).isEqualTo(5);

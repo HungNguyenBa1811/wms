@@ -2,10 +2,12 @@ package com.hung.wms.concurrency;
 
 import com.hung.wms.common.exception.BadRequestException;
 import com.hung.wms.common.exception.InvalidStateException;
+import com.hung.wms.inventory.entity.InventoryLotEntity;
 import com.hung.wms.product.entity.ProductEntity;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderItemRequest;
 import com.hung.wms.supplier.entity.SupplierEntity;
 import com.hung.wms.warehouse.entity.WarehouseEntity;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.concurrent.Future;
@@ -80,6 +82,7 @@ class PurchaseOrderConcurrencyTest extends ConcurrencyTestSupport {
         assertThat(inventoryRowCount(warehouse.getId(), product.getId())).isEqualTo(1);
         assertThat(inventoryQuantity(warehouse.getId(), product.getId())).isEqualTo(1 + 10 + 20);
         assertThat(stockMovementCount(warehouse.getId(), product.getId())).isEqualTo(3);
+        assertLotsMatchInventory(warehouse.getId(), product.getId());
     }
 
     @Test
@@ -99,6 +102,7 @@ class PurchaseOrderConcurrencyTest extends ConcurrencyTestSupport {
         assertThat(results).containsOnlyNulls();
         assertThat(inventoryQuantity(warehouse.getId(), product.getId())).isEqualTo(expected);
         assertThat(stockMovementCount(warehouse.getId(), product.getId())).isEqualTo(1 + threads);
+        assertLotsMatchInventory(warehouse.getId(), product.getId());
     }
 
     // ---------- Receive khi inventory chưa có (upsert, CHECKLIST mục 1) ----------
@@ -141,6 +145,7 @@ class PurchaseOrderConcurrencyTest extends ConcurrencyTestSupport {
         assertThat(inventoryRowCount(warehouse.getId(), product.getId())).isEqualTo(1);
         assertThat(inventoryQuantity(warehouse.getId(), product.getId())).isEqualTo(expected);
         assertThat(stockMovementCount(warehouse.getId(), product.getId())).isEqualTo(threads);
+        assertLotsMatchInventory(warehouse.getId(), product.getId());
     }
 
     @Test
@@ -166,7 +171,75 @@ class PurchaseOrderConcurrencyTest extends ConcurrencyTestSupport {
             assertThat(inventoryRowCount(warehouse.getId(), p.getId())).isEqualTo(1);
             assertThat(inventoryQuantity(warehouse.getId(), p.getId())).isEqualTo(2 * threads);
             assertThat(stockMovementCount(warehouse.getId(), p.getId())).isEqualTo(threads);
+            assertLotsMatchInventory(warehouse.getId(), p.getId());
         }
+    }
+
+    // ---------- Receive vào cùng 1 lô (upsert inventory_lots) ----------
+
+    @Test
+    @DisplayName("2 PO nhận vào cùng 1 lô chưa có: PO thứ hai chờ lock rồi cộng vào lô, đúng 1 dòng lô, số lượng = tổng")
+    void receiveSameNewLot_secondWaits_thenAddsToSameLot() {
+        LocalDate expiry = LocalDate.now().plusMonths(6);
+        String poA = newPurchaseOrder(supplier.getId(), warehouse.getId(), product.getId(), 10);
+        String poB = newPurchaseOrder(supplier.getId(), warehouse.getId(), product.getId(), 20);
+
+        HeldTransaction first = holdTransaction(() -> receive(poA, "LOT-SHARED", expiry));
+        Future<Void> second = async(() -> receive(poB, "LOT-SHARED", expiry));
+
+        assertBlocked(second);
+        assertThat(first.commit()).isNull();
+        assertThat(outcome(second)).isNull();
+
+        List<InventoryLotEntity> lots = lots(warehouse.getId(), product.getId());
+        assertThat(lots).hasSize(1);
+        assertThat(lots.get(0).getQuantity()).isEqualTo(30);
+        assertThat(lots.get(0).getExpiryDate()).isEqualTo(expiry);
+        assertLotsMatchInventory(warehouse.getId(), product.getId());
+    }
+
+    @Test
+    @DisplayName("2 PO cùng mã lô nhưng khác hạn sử dụng: PO sau chờ lock rồi bị 409, rollback toàn bộ, PO vẫn PENDING")
+    void receiveSameLotDifferentExpiry_secondGetsInvalidState_andRollsBack() {
+        LocalDate expiry = LocalDate.now().plusMonths(6);
+        String poA = newPurchaseOrder(supplier.getId(), warehouse.getId(), product.getId(), 10);
+        String poB = newPurchaseOrder(supplier.getId(), warehouse.getId(), product.getId(), 20);
+
+        HeldTransaction first = holdTransaction(() -> receive(poA, "LOT-CLASH", expiry));
+        Future<Void> second = async(() -> receive(poB, "LOT-CLASH", expiry.plusDays(1)));
+
+        assertBlocked(second);
+        assertThat(first.commit()).isNull();
+        assertThat(outcome(second)).isInstanceOf(InvalidStateException.class);
+
+        assertThat(status(poB)).isEqualTo("PENDING");
+        assertThat(inventoryQuantity(warehouse.getId(), product.getId())).isEqualTo(10);
+        assertThat(stockMovementCount(warehouse.getId(), product.getId())).isEqualTo(1);
+        List<InventoryLotEntity> lots = lots(warehouse.getId(), product.getId());
+        assertThat(lots).hasSize(1);
+        assertThat(lots.get(0).getQuantity()).isEqualTo(10);
+        assertThat(lots.get(0).getExpiryDate()).isEqualTo(expiry);
+    }
+
+    @Test
+    @DisplayName("8 PO nhận vào cùng 1 lô chưa có, cùng lúc: tất cả thành công, đúng 1 dòng lô, không deadlock")
+    void receiveSameNewLot_manyThreads_oneLotRow() {
+        int threads = 8;
+        List<Runnable> receives = new ArrayList<>();
+        int expected = 0;
+        for (int i = 1; i <= threads; i++) {
+            String po = newPurchaseOrder(supplier.getId(), warehouse.getId(), product.getId(), i);
+            receives.add(() -> receive(po, "LOT-MANY", null));
+            expected += i;
+        }
+
+        List<Throwable> results = outcomes(runTogether(receives));
+
+        assertThat(results).containsOnlyNulls();
+        List<InventoryLotEntity> lots = lots(warehouse.getId(), product.getId());
+        assertThat(lots).hasSize(1);
+        assertThat(lots.get(0).getQuantity()).isEqualTo(expected);
+        assertLotsMatchInventory(warehouse.getId(), product.getId());
     }
 
     // ---------- Add item (lock PO + check trùng product) ----------
@@ -231,5 +304,6 @@ class PurchaseOrderConcurrencyTest extends ConcurrencyTestSupport {
 
         assertThat(inventoryQuantity(warehouse.getId(), product.getId())).isEqualTo(5);
         assertThat(inventoryQuantity(warehouse.getId(), another.getId())).isEqualTo(7);
+        assertLotsMatchInventory(warehouse.getId(), another.getId());
     }
 }

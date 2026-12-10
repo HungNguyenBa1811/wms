@@ -17,6 +17,9 @@ public class StockMovementMappingConfig implements ModelMapperCustomizer {
                     m.map(src -> src.getProduct().getId(), StockMovementResponse::setProductId);
                     m.map(src -> src.getWarehouse().getId(), StockMovementResponse::setWarehouseId);
                     m.map(src -> src.getPerformedBy().getId(), StockMovementResponse::setPerformedBy);
+                    m.map(src -> src.getLot().getId(), StockMovementResponse::setLotId);
+                    m.map(src -> src.getLot().getLotNumber(), StockMovementResponse::setLotNumber);
+                    m.map(src -> src.getLot().getExpiryDate(), StockMovementResponse::setExpiryDate);
                 });
     }
 }

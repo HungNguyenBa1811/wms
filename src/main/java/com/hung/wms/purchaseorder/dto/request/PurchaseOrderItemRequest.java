@@ -1,5 +1,6 @@
 package com.hung.wms.purchaseorder.dto.request;
 
+import com.hung.wms.purchaseorder.validation.HasProductId;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -11,7 +12,7 @@ import lombok.Setter;
 
 @Getter
 @Setter
-public class PurchaseOrderItemRequest {
+public class PurchaseOrderItemRequest implements HasProductId {
     @NotBlank(message = "Product is required")
     private String productId;
 

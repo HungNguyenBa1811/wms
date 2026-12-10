@@ -3,11 +3,15 @@ package com.hung.wms.purchaseorder.service.impl;
 import com.hung.wms.common.exception.BadRequestException;
 import com.hung.wms.common.exception.InvalidStateException;
 import com.hung.wms.common.exception.ResourceNotFoundException;
+import com.hung.wms.inventory.entity.InventoryLotEntity;
 import com.hung.wms.inventory.service.InventoryService;
+import com.hung.wms.inventory.service.LotReceipt;
 import com.hung.wms.product.entity.ProductEntity;
 import com.hung.wms.product.service.ProductLookupService;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderItemRequest;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderRequest;
+import com.hung.wms.purchaseorder.dto.request.ReceiveItemRequest;
+import com.hung.wms.purchaseorder.dto.request.ReceivePurchaseOrderRequest;
 import com.hung.wms.purchaseorder.dto.response.PurchaseOrderResponse;
 import com.hung.wms.purchaseorder.entity.PurchaseOrderEntity;
 import com.hung.wms.purchaseorder.entity.PurchaseOrderItemEntity;
@@ -23,6 +27,7 @@ import com.hung.wms.warehouse.entity.WarehouseEntity;
 import com.hung.wms.warehouse.service.WarehouseLookupService;
 import java.math.BigDecimal;
 import java.security.Principal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -45,7 +50,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -290,6 +294,8 @@ class PurchaseOrderServiceImplTest {
     @Nested
     @DisplayName("receivePurchaseOrder")
     class Receive {
+        private final LocalDate expiry = LocalDate.now().plusMonths(6);
+
         @Test
         @DisplayName("PO không tồn tại -> ResourceNotFoundException (404)")
         void purchaseOrderNotFound() {
@@ -297,7 +303,7 @@ class PurchaseOrderServiceImplTest {
             when(purchaseOrderRepository.findByIdForUpdate(PO_ID)).thenReturn(Optional.empty());
 
             // when / then
-            assertThatThrownBy(() -> purchaseOrderService.receivePurchaseOrder(PO_ID, principal))
+            assertThatThrownBy(() -> purchaseOrderService.receivePurchaseOrder(PO_ID, receiveRequest(line(PRODUCT_A, "LOT-A", null)), principal))
                     .isInstanceOf(ResourceNotFoundException.class)
                     .hasMessageContaining(PO_ID);
             verifyNoInteractions(inventoryService, stockMovementService);
@@ -312,7 +318,7 @@ class PurchaseOrderServiceImplTest {
             when(purchaseOrderRepository.findByIdForUpdate(PO_ID)).thenReturn(Optional.of(po));
 
             // when / then
-            assertThatThrownBy(() -> purchaseOrderService.receivePurchaseOrder(PO_ID, principal))
+            assertThatThrownBy(() -> purchaseOrderService.receivePurchaseOrder(PO_ID, receiveRequest(line(PRODUCT_A, "LOT-A", null)), principal))
                     .isInstanceOf(InvalidStateException.class)
                     .extracting("data").asInstanceOf(InstanceOfAssertFactories.MAP)
                     .containsEntry("status", PurchaseOrderStatus.RECEIVED);
@@ -328,11 +334,44 @@ class PurchaseOrderServiceImplTest {
                     .thenReturn(Optional.of(purchaseOrder(PurchaseOrderStatus.PENDING)));
 
             // when / then
-            assertThatThrownBy(() -> purchaseOrderService.receivePurchaseOrder(PO_ID, principal))
+            assertThatThrownBy(() -> purchaseOrderService.receivePurchaseOrder(PO_ID, receiveRequest(line(PRODUCT_A, "LOT-A", null)), principal))
                     .isInstanceOf(BadRequestException.class)
                     .hasMessage("Cannot receive purchase order without items");
             verifyNoInteractions(inventoryService, stockMovementService);
             verify(purchaseOrderRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("thiếu lô cho 1 item của PO -> BadRequestException (400), không đụng tồn kho")
+        void missingLotForItem() {
+            // given
+            PurchaseOrderEntity po = purchaseOrder(PurchaseOrderStatus.PENDING);
+            po.getPurchaseOrderItems().add(item(po, product(PRODUCT_A), 5));
+            po.getPurchaseOrderItems().add(item(po, product(PRODUCT_B), 2));
+            when(purchaseOrderRepository.findByIdForUpdate(PO_ID)).thenReturn(Optional.of(po));
+
+            // when / then
+            assertThatThrownBy(() -> purchaseOrderService.receivePurchaseOrder(PO_ID, receiveRequest(line(PRODUCT_A, "LOT-A", null)), principal))
+                    .isInstanceOf(BadRequestException.class)
+                    .hasMessage("Missing lot for product " + PRODUCT_B);
+            verifyNoInteractions(inventoryService, stockMovementService);
+            assertThat(po.getStatus()).isEqualTo(PurchaseOrderStatus.PENDING);
+        }
+
+        @Test
+        @DisplayName("gửi lô cho product không có trong PO -> BadRequestException (400), không đụng tồn kho")
+        void productNotInPurchaseOrder() {
+            // given
+            PurchaseOrderEntity po = purchaseOrder(PurchaseOrderStatus.PENDING);
+            po.getPurchaseOrderItems().add(item(po, product(PRODUCT_A), 5));
+            when(purchaseOrderRepository.findByIdForUpdate(PO_ID)).thenReturn(Optional.of(po));
+
+            // when / then
+            assertThatThrownBy(() -> purchaseOrderService.receivePurchaseOrder(PO_ID,
+                    receiveRequest(line(PRODUCT_A, "LOT-A", null), line("product-x", "LOT-X", null)), principal))
+                    .isInstanceOf(BadRequestException.class)
+                    .hasMessage("Product product-x is not in this purchase order");
+            verifyNoInteractions(inventoryService, stockMovementService);
         }
 
         @Test
@@ -345,7 +384,7 @@ class PurchaseOrderServiceImplTest {
             when(userService.findByUsername(USERNAME)).thenReturn(Optional.empty());
 
             // when / then
-            assertThatThrownBy(() -> purchaseOrderService.receivePurchaseOrder(PO_ID, principal))
+            assertThatThrownBy(() -> purchaseOrderService.receivePurchaseOrder(PO_ID, receiveRequest(line(PRODUCT_A, "LOT-A", null)), principal))
                     .isInstanceOf(RuntimeException.class);
             verifyNoInteractions(inventoryService, stockMovementService);
             assertThat(po.getStatus()).isEqualTo(PurchaseOrderStatus.PENDING);
@@ -361,38 +400,40 @@ class PurchaseOrderServiceImplTest {
             when(userService.findByUsername(USERNAME)).thenReturn(Optional.empty());
 
             // when / then
-            assertThatThrownBy(() -> purchaseOrderService.receivePurchaseOrder(PO_ID, principal))
+            assertThatThrownBy(() -> purchaseOrderService.receivePurchaseOrder(PO_ID, receiveRequest(line(PRODUCT_A, "LOT-A", null)), principal))
                     .isInstanceOf(ResourceNotFoundException.class);
         }
 
         @Test
-        @DisplayName("cộng inventory bằng 1 lần upsert cho mọi item (tạo mới nếu chưa có), không đọc / lock inventory trước")
-        void addsAllQuantitiesInOneUpsert() {
+        @DisplayName("gửi sang Inventory 1 receipt mỗi item: lô / hạn từ request, số lượng từ item của PO")
+        void sendsOneReceiptPerItem() {
             // given
-            WarehouseEntity warehouse = warehouse();
             PurchaseOrderEntity po = purchaseOrder(PurchaseOrderStatus.PENDING);
-            po.setWarehouse(warehouse);
             po.getPurchaseOrderItems().add(item(po, product(PRODUCT_A), 5));
             po.getPurchaseOrderItems().add(item(po, product(PRODUCT_B), 2));
             when(purchaseOrderRepository.findByIdForUpdate(PO_ID)).thenReturn(Optional.of(po));
             when(userService.findByUsername(USERNAME)).thenReturn(Optional.of(user()));
 
-            // when
-            purchaseOrderService.receivePurchaseOrder(PO_ID, principal);
+            // when: request lines in a different order than the PO items
+            purchaseOrderService.receivePurchaseOrder(PO_ID,
+                    receiveRequest(line(PRODUCT_B, "LOT-B", null), line(PRODUCT_A, "LOT-A", expiry)), principal);
 
-            // then
-            // Existing row or not is decided by MySQL (INSERT ... ON DUPLICATE KEY UPDATE), see PurchaseOrderConcurrencyTest
-            verify(inventoryService).addQuantities(WAREHOUSE_ID, Map.of(PRODUCT_A, 5, PRODUCT_B, 2));
+            // then: totals and lots are upserted by InventoryService (see PurchaseOrderConcurrencyTest for MySQL)
+            verify(inventoryService).receive(WAREHOUSE_ID, List.of(
+                    new LotReceipt(PRODUCT_A, "LOT-A", expiry, 5),
+                    new LotReceipt(PRODUCT_B, "LOT-B", null, 2)));
             verifyNoMoreInteractions(inventoryService);
         }
 
         @Test
-        @DisplayName("ghi StockMovement IN cho từng item, performedBy là user đang đăng nhập")
+        @DisplayName("ghi StockMovement IN cho từng item vào đúng lô, performedBy là user đang đăng nhập")
         void writesStockMovementPerItem() {
             // given
             WarehouseEntity warehouse = warehouse();
             ProductEntity productA = product(PRODUCT_A);
             ProductEntity productB = product(PRODUCT_B);
+            InventoryLotEntity lotA = new InventoryLotEntity();
+            InventoryLotEntity lotB = new InventoryLotEntity();
             UserEntity user = user();
             PurchaseOrderEntity po = purchaseOrder(PurchaseOrderStatus.PENDING);
             po.setWarehouse(warehouse);
@@ -400,20 +441,42 @@ class PurchaseOrderServiceImplTest {
             po.getPurchaseOrderItems().add(item(po, productB, 2));
             when(purchaseOrderRepository.findByIdForUpdate(PO_ID)).thenReturn(Optional.of(po));
             when(userService.findByUsername(USERNAME)).thenReturn(Optional.of(user));
+            when(inventoryService.receive(eq(WAREHOUSE_ID), any())).thenReturn(Map.of(PRODUCT_A, lotA, PRODUCT_B, lotB));
 
             // when
-            purchaseOrderService.receivePurchaseOrder(PO_ID, principal);
+            purchaseOrderService.receivePurchaseOrder(PO_ID,
+                    receiveRequest(line(PRODUCT_A, "LOT-A", null), line(PRODUCT_B, "LOT-B", null)), principal);
 
             // then
             ArgumentCaptor<ProductEntity> products = ArgumentCaptor.forClass(ProductEntity.class);
+            ArgumentCaptor<InventoryLotEntity> lots = ArgumentCaptor.forClass(InventoryLotEntity.class);
             ArgumentCaptor<Integer> quantities = ArgumentCaptor.forClass(Integer.class);
             verify(stockMovementService, times(2)).recordInboundMovement(
-                    products.capture(), eq(warehouse),
+                    products.capture(), eq(warehouse), lots.capture(),
                     eq(user), quantities.capture(),
                     eq("Receive purchase order " + PO_ID));
             assertThat(products.getAllValues()).containsExactly(productA, productB);
+            assertThat(lots.getAllValues()).containsExactly(lotA, lotB);
             assertThat(quantities.getAllValues()).containsExactly(5, 2);
-            verify(inventoryService, times(1)).addQuantities(anyString(), any());
+        }
+
+        @Test
+        @DisplayName("lô đã có với hạn khác (Inventory ném 409) -> lỗi đi thẳng ra, không ghi StockMovement, PO vẫn PENDING")
+        void lotExpiryMismatchStopsReceive() {
+            // given
+            PurchaseOrderEntity po = purchaseOrder(PurchaseOrderStatus.PENDING);
+            po.getPurchaseOrderItems().add(item(po, product(PRODUCT_A), 5));
+            when(purchaseOrderRepository.findByIdForUpdate(PO_ID)).thenReturn(Optional.of(po));
+            when(userService.findByUsername(USERNAME)).thenReturn(Optional.of(user()));
+            when(inventoryService.receive(eq(WAREHOUSE_ID), any()))
+                    .thenThrow(new InvalidStateException("Lot LOT-A of product product-a already exists with a different expiry date"));
+
+            // when / then
+            assertThatThrownBy(() -> purchaseOrderService.receivePurchaseOrder(PO_ID, receiveRequest(line(PRODUCT_A, "LOT-A", expiry)), principal))
+                    .isInstanceOf(InvalidStateException.class);
+            verifyNoInteractions(stockMovementService);
+            assertThat(po.getStatus()).isEqualTo(PurchaseOrderStatus.PENDING);
+            verify(purchaseOrderRepository, never()).save(any());
         }
 
         @Test
@@ -428,7 +491,7 @@ class PurchaseOrderServiceImplTest {
             LocalDateTime before = LocalDateTime.now();
 
             // when
-            PurchaseOrderResponse response = purchaseOrderService.receivePurchaseOrder(PO_ID, principal);
+            PurchaseOrderResponse response = purchaseOrderService.receivePurchaseOrder(PO_ID, receiveRequest(line(PRODUCT_A, "LOT-A", null)), principal);
 
             // then
             verify(userService).findByUsername(USERNAME);
@@ -523,6 +586,20 @@ class PurchaseOrderServiceImplTest {
         request.setProductId(productId);
         request.setQuantity(quantity);
         request.setUnitCost(new BigDecimal(unitCost));
+        return request;
+    }
+
+    private static ReceiveItemRequest line(String productId, String lotNumber, LocalDate expiryDate) {
+        ReceiveItemRequest line = new ReceiveItemRequest();
+        line.setProductId(productId);
+        line.setLotNumber(lotNumber);
+        line.setExpiryDate(expiryDate);
+        return line;
+    }
+
+    private static ReceivePurchaseOrderRequest receiveRequest(ReceiveItemRequest... lines) {
+        ReceivePurchaseOrderRequest request = new ReceivePurchaseOrderRequest();
+        request.setItems(new ArrayList<>(List.of(lines)));
         return request;
     }
 

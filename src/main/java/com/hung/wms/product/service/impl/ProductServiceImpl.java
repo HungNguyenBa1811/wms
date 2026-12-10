@@ -3,7 +3,6 @@ package com.hung.wms.product.service.impl;
 import com.hung.wms.category.entity.CategoryEntity;
 import com.hung.wms.category.service.CategoryLookupService;
 import com.hung.wms.common.dto.response.PageResponse;
-import com.hung.wms.common.exception.BadRequestException;
 import com.hung.wms.common.exception.ResourceDuplicateException;
 import com.hung.wms.common.repository.ConstraintViolations;
 import com.hung.wms.common.exception.ResourceInUseException;
@@ -18,7 +17,6 @@ import com.hung.wms.product.repository.ProductRepository;
 import com.hung.wms.product.repository.specification.ProductSpecification;
 import com.hung.wms.product.service.ProductService;
 import com.hung.wms.purchaseorder.service.PurchaseOrderUsageService;
-import java.time.LocalDate;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -60,9 +58,6 @@ public class ProductServiceImpl implements ProductService {
                     .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + product.getCategoryId()));
             productEntity.setCategory(category);
         }
-        if (productEntity.getImportedAt() == null)
-            productEntity.setImportedAt(LocalDate.now());
-        checkExpiryDate(productEntity);
         // existsByProductCode does not see a product another request is creating right now. Flush here so the
         // unique key on product_code fails inside this method (409) instead of at commit (500)
         try {
@@ -90,7 +85,6 @@ public class ProductServiceImpl implements ProductService {
                     .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + product.getCategoryId()));
             productEntity.setCategory(category);
         }
-        checkExpiryDate(productEntity);
         return productMapper.toResponse(productEntity);
     }
 
@@ -122,12 +116,5 @@ public class ProductServiceImpl implements ProductService {
             throw new ResourceInUseException("Cannot delete product " + id + ": it is in a pending purchase order");
         productEntity.setIsDeleted(true);
         productRepository.save(productEntity);
-    }
-
-    // The request only validates the pair when both dates are sent. Here the dates are the final values after
-    // merging the request into the entity (create: importedAt defaults to today; PUT: one date may come from the DB)
-    private void checkExpiryDate(ProductEntity productEntity) {
-        if (productEntity.getExpiryDate() != null && productEntity.getExpiryDate().isBefore(productEntity.getImportedAt()))
-            throw new BadRequestException("Expiry date must not be before imported date");
     }
 }

@@ -92,6 +92,22 @@
     {
       "key": "shortTokenLifetime",
       "value": ""
+    },
+    {
+      "key": "lotNumber",
+      "value": ""
+    },
+    {
+      "key": "lotExpiry",
+      "value": ""
+    },
+    {
+      "key": "lotOtherExpiry",
+      "value": ""
+    },
+    {
+      "key": "purchaseOrderId2",
+      "value": ""
     }
   ],
   "item": [
@@ -930,9 +946,9 @@
               "  pm.expect(body.name).to.eql('Test product');",
               "  pm.expect(body.categoryId).to.eql(pm.collectionVariables.get('categoryId'));",
               "});",
-              "pm.test('import / expiry dates saved', () => {",
-              "  pm.expect(body.importedAt).to.eql('2026-01-01');",
-              "  pm.expect(body.expiryDate).to.eql('2030-12-31');",
+              "pm.test('no expiry fields on a product (expiry belongs to the lot)', () => {",
+              "  pm.expect(body).to.not.have.property('expiryDate');",
+              "  pm.expect(body).to.not.have.property('importedAt');",
               "});",
               "pm.test('createdBy is the logged-in admin, createdAt is set', () => {",
               "  pm.expect(body.createdBy).to.eql(pm.collectionVariables.get('adminUsername'));",
@@ -954,7 +970,7 @@
         "url": "{{baseUrl}}/api/products",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"productCode\": \"P-{{$randomInt}}\",\n  \"name\": \"Test product\",\n  \"description\": \"Created from Postman\",\n  \"price\": 10.50,\n  \"categoryId\": \"{{categoryId}}\",\n  \"importedAt\": \"2026-01-01\",\n  \"expiryDate\": \"2030-12-31\"\n}"
+          "raw": "{\n  \"productCode\": \"P-{{$randomInt}}\",\n  \"name\": \"Test product\",\n  \"description\": \"Created from Postman\",\n  \"price\": 10.50,\n  \"categoryId\": \"{{categoryId}}\"\n}"
         }
       }
     },
@@ -975,36 +991,6 @@
       "request": {
         "method": "GET",
         "url": "{{baseUrl}}/api/products/{{productId}}"
-      }
-    },
-    {
-      "name": "Products - filter expiryBefore",
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status is 200', () => pm.response.to.have.status(200));",
-              "const body = pm.response.json();",
-              "pm.test('contains the created product', () => {",
-              "  pm.expect(body.content.map(p => p.id)).to.include(pm.collectionVariables.get('productId'));",
-              "});",
-              "pm.test('every product expires before 2031-01-01, products without expiry are excluded', () => {",
-              "  body.content.forEach(p => {",
-              "    pm.expect(p.expiryDate).to.be.a('string');",
-              "    pm.expect(p.expiryDate < '2031-01-01').to.be.true;",
-              "  });",
-              "  pm.expect(body.content.map(p => p.productCode)).to.not.include('SEED-001');",
-              "});"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "GET",
-        "url": "{{baseUrl}}/api/products?expiryBefore=2031-01-01&size=100",
-        "header": []
       }
     },
     {
@@ -1404,68 +1390,6 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"price\": -5\n}"
-            }
-          }
-        },
-        {
-          "name": "Create - expiryDate before importedAt -> 400",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
-                  "pm.test('detail names the date rule', () => {",
-                  "  pm.expect(pm.response.json().detail).to.include('expiryDateValid: Expiry date must not be before imported date');",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "url": "{{baseUrl}}/api/products",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"productCode\": \"P-{{$randomInt}}\",\n  \"name\": \"Expired milk\",\n  \"price\": 1.20,\n  \"categoryId\": \"{{categoryId}}\",\n  \"importedAt\": \"2026-03-10\",\n  \"expiryDate\": \"2026-03-01\"\n}"
-            }
-          }
-        },
-        {
-          "name": "Update - expiryDate before stored importedAt -> 400",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
-                  "pm.test('message explains the date rule', () => {",
-                  "  pm.expect(pm.response.json().message).to.eql('Expiry date must not be before imported date');",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "PUT",
-            "url": "{{baseUrl}}/api/products/{{seededProductId}}",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"expiryDate\": \"2000-01-01\"\n}"
             }
           }
         }
@@ -2401,6 +2325,156 @@
           }
         },
         {
+          "name": "Receive - no body -> 400",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// One lot number per run (unique even without resetting the DB); expiry 180 days ahead, yyyy-MM-dd",
+                  "pm.collectionVariables.set('lotNumber', 'LOT-' + Date.now());",
+                  "const d = new Date(Date.now() + 180 * 24 * 3600 * 1000);",
+                  "pm.collectionVariables.set('lotExpiry', d.toISOString().slice(0, 10));",
+                  "d.setDate(d.getDate() + 1);",
+                  "pm.collectionVariables.set('lotOtherExpiry', d.toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/purchase-orders/{{purchaseOrderId}}/receive"
+          }
+        },
+        {
+          "name": "Receive - missing lot for an item -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('names the product without a lot', () => {",
+                  "  pm.expect(pm.response.json().message).to.eql('Missing lot for product bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/purchase-orders/{{purchaseOrderId}}/receive",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    { \"productId\": \"{{seededProductId}}\", \"lotNumber\": \"{{lotNumber}}\" }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Receive - product not in the purchase order -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('names the extra product', () => {",
+                  "  pm.expect(pm.response.json().message).to.eql('Product does-not-exist is not in this purchase order');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/purchase-orders/{{purchaseOrderId}}/receive",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    { \"productId\": \"{{seededProductId}}\", \"lotNumber\": \"{{lotNumber}}\" },\n    { \"productId\": \"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb\", \"lotNumber\": \"{{lotNumber}}-B\" },\n    { \"productId\": \"does-not-exist\", \"lotNumber\": \"X\" }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Receive - invalid lines (no lot number, past expiry, same product twice) -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('one detail per broken rule', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.message).to.eql('Validation failed');",
+                  "  pm.expect(body.detail).to.include.members([",
+                  "    'items[0].lotNumber: Lot number is required',",
+                  "    'items[0].expiryDate: Expiry date must not be in the past',",
+                  "    'items: Each product can appear only once when receiving'",
+                  "  ]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/purchase-orders/{{purchaseOrderId}}/receive",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    { \"productId\": \"{{seededProductId}}\", \"expiryDate\": \"2000-01-01\" },\n    { \"productId\": \"{{seededProductId}}\", \"lotNumber\": \"{{lotNumber}}\" }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Purchase order is still PENDING after rejected receives",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('still PENDING', () => pm.expect(pm.response.json().status).to.eql('PENDING'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/purchase-orders/{{purchaseOrderId}}"
+          }
+        },
+        {
           "name": "Receive purchase order",
           "event": [
             {
@@ -2416,7 +2490,17 @@
           ],
           "request": {
             "method": "POST",
-            "url": "{{baseUrl}}/api/purchase-orders/{{purchaseOrderId}}/receive"
+            "url": "{{baseUrl}}/api/purchase-orders/{{purchaseOrderId}}/receive",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    { \"productId\": \"{{seededProductId}}\", \"lotNumber\": \"{{lotNumber}}\", \"expiryDate\": \"{{lotExpiry}}\" },\n    { \"productId\": \"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb\", \"lotNumber\": \"{{lotNumber}}-B\" }\n  ]\n}"
+            }
           }
         },
         {
@@ -2440,7 +2524,17 @@
           ],
           "request": {
             "method": "POST",
-            "url": "{{baseUrl}}/api/purchase-orders/{{purchaseOrderId}}/receive"
+            "url": "{{baseUrl}}/api/purchase-orders/{{purchaseOrderId}}/receive",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    { \"productId\": \"{{seededProductId}}\", \"lotNumber\": \"{{lotNumber}}\", \"expiryDate\": \"{{lotExpiry}}\" },\n    { \"productId\": \"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb\", \"lotNumber\": \"{{lotNumber}}-B\" }\n  ]\n}"
+            }
           }
         },
         {
@@ -2526,6 +2620,251 @@
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/api/stock-movements?warehouseId={{warehouseId}}"
+          }
+        },
+        {
+          "name": "Inventory lots - FEFO order (lot with expiry first, no expiry last)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const lots = pm.response.json().content;",
+                  "pm.test('received lot is there with its expiry date and quantity', () => {",
+                  "  const lot = lots.find(l => l.lotNumber === pm.collectionVariables.get('lotNumber'));",
+                  "  pm.expect(lot.expiryDate).to.eql(pm.collectionVariables.get('lotExpiry'));",
+                  "  pm.expect(lot.quantity).to.eql(100);",
+                  "  pm.expect(lot.createdBy).to.eql(pm.collectionVariables.get('adminUsername'));",
+                  "});",
+                  "pm.test('ascending expiry, lots without expiry at the end', () => {",
+                  "  const firstNull = lots.findIndex(l => l.expiryDate === null);",
+                  "  const dated = firstNull === -1 ? lots : lots.slice(0, firstNull);",
+                  "  if (firstNull !== -1) lots.slice(firstNull).forEach(l => pm.expect(l.expiryDate).to.be.null);",
+                  "  for (let i = 1; i < dated.length; i++) pm.expect(dated[i - 1].expiryDate <= dated[i].expiryDate).to.be.true;",
+                  "  pm.expect(dated.length).to.be.at.least(1);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/inventory-lots?warehouseId={{warehouseId}}&productId={{seededProductId}}&size=100"
+          }
+        },
+        {
+          "name": "Inventory lots - sum of lots = inventory quantity",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const total = pm.response.json().content[0].quantity;",
+                  "pm.sendRequest({",
+                  "  url: pm.collectionVariables.get('baseUrl') + '/api/inventory-lots?warehouseId=' + pm.collectionVariables.get('warehouseId')",
+                  "    + '&productId=' + pm.collectionVariables.get('seededProductId') + '&size=1000',",
+                  "  header: { Authorization: 'Bearer ' + pm.collectionVariables.get('accessToken') }",
+                  "}, (err, res) => {",
+                  "  pm.test('lot quantities add up to the inventory row', () => {",
+                  "    pm.expect(err).to.be.null;",
+                  "    pm.expect(res.json().content.reduce((s, l) => s + l.quantity, 0)).to.eql(total);",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/inventory?warehouseId={{warehouseId}}&productId={{seededProductId}}"
+          }
+        },
+        {
+          "name": "Inventory lots - filter expiryBefore",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('only lots with an expiry date before the filter', () => {",
+                  "  const lots = pm.response.json().content;",
+                  "  pm.expect(lots.some(l => l.lotNumber === pm.collectionVariables.get('lotNumber'))).to.be.true;",
+                  "  lots.forEach(l => {",
+                  "    pm.expect(l.expiryDate).to.not.be.null;",
+                  "    pm.expect(l.expiryDate < pm.collectionVariables.get('lotOtherExpiry')).to.be.true;",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/inventory-lots?warehouseId={{warehouseId}}&expiryBefore={{lotOtherExpiry}}&size=100"
+          }
+        },
+        {
+          "name": "Inventory lots - invalid expiryBefore -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('names the parameter', () => pm.expect(pm.response.json().detail[0]).to.eql(\"expiryBefore: invalid value '2026-13-01'\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/inventory-lots?expiryBefore=2026-13-01"
+          }
+        },
+        {
+          "name": "Stock movement carries the lot",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('latest IN movement points at the received lot', () => {",
+                  "  const m = pm.response.json().content[0];",
+                  "  pm.expect(m.lotNumber).to.eql(pm.collectionVariables.get('lotNumber'));",
+                  "  pm.expect(m.expiryDate).to.eql(pm.collectionVariables.get('lotExpiry'));",
+                  "  pm.expect(m.lotId).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/stock-movements?warehouseId={{warehouseId}}&productId={{seededProductId}}&sort=createdAt,desc&size=1"
+          }
+        },
+        {
+          "name": "Create second purchase order (same product, for the same lot)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('purchaseOrderId2', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/purchase-orders",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"supplierId\": \"{{supplierId}}\",\n  \"warehouseId\": \"{{warehouseId}}\",\n  \"items\": [\n    { \"productId\": \"{{seededProductId}}\", \"quantity\": 7, \"unitCost\": 12.00 }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Receive second PO - same lot, other expiry date -> 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 409', () => pm.response.to.have.status(409));",
+                  "pm.test('data carries both expiry dates', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.data.lotNumber).to.eql(pm.collectionVariables.get('lotNumber'));",
+                  "  pm.expect(body.data.existingExpiryDate).to.eql(pm.collectionVariables.get('lotExpiry'));",
+                  "  pm.expect(body.data.receivedExpiryDate).to.eql(pm.collectionVariables.get('lotOtherExpiry'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/purchase-orders/{{purchaseOrderId2}}/receive",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    { \"productId\": \"{{seededProductId}}\", \"lotNumber\": \"{{lotNumber}}\", \"expiryDate\": \"{{lotOtherExpiry}}\" }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Receive second PO - same lot, same expiry date -> merged into the lot",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200 (the 409 rolled back, PO was still PENDING)', () => pm.response.to.have.status(200));",
+                  "pm.test('is received', () => pm.expect(pm.response.json().status).to.eql('RECEIVED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/purchase-orders/{{purchaseOrderId2}}/receive",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    { \"productId\": \"{{seededProductId}}\", \"lotNumber\": \"{{lotNumber}}\", \"expiryDate\": \"{{lotExpiry}}\" }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Inventory lots - merged lot has both quantities",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('one row, 100 + 7', () => {",
+                  "  const lots = pm.response.json().content.filter(l => l.lotNumber === pm.collectionVariables.get('lotNumber'));",
+                  "  pm.expect(lots).to.have.length(1);",
+                  "  pm.expect(lots[0].quantity).to.eql(107);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/inventory-lots?warehouseId={{warehouseId}}&productId={{seededProductId}}&lotNumber={{lotNumber}}"
           }
         },
         {

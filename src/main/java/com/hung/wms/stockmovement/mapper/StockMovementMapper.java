@@ -1,5 +1,6 @@
 package com.hung.wms.stockmovement.mapper;
 
+import com.hung.wms.inventory.entity.InventoryLotEntity;
 import com.hung.wms.product.entity.ProductEntity;
 import com.hung.wms.stockmovement.dto.response.StockMovementResponse;
 import com.hung.wms.stockmovement.entity.StockMovementEntity;
@@ -15,11 +16,13 @@ public class StockMovementMapper {
     @Autowired
     private ModelMapper modelMapper;
 
-    public StockMovementEntity toEntity(ProductEntity product, WarehouseEntity warehouse, UserEntity performedBy,
-                                        MovementType movementType, Integer quantity, String reason) {
+    public StockMovementEntity toEntity(ProductEntity product, WarehouseEntity warehouse, InventoryLotEntity lot,
+                                        UserEntity performedBy, MovementType movementType, Integer quantity,
+                                        String reason) {
         StockMovementEntity stockMovement = new StockMovementEntity();
         stockMovement.setProduct(product);
         stockMovement.setWarehouse(warehouse);
+        stockMovement.setLot(lot);
         stockMovement.setPerformedBy(performedBy);
         stockMovement.setMovementType(movementType);
         stockMovement.setQuantity(quantity);

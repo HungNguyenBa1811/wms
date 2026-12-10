@@ -3,12 +3,16 @@ package com.hung.wms.concurrency;
 import com.hung.wms.category.repository.CategoryRepository;
 import com.hung.wms.common.repository.specification.SpecificationUtils;
 import com.hung.wms.inventory.entity.InventoryEntity;
+import com.hung.wms.inventory.entity.InventoryLotEntity;
+import com.hung.wms.inventory.repository.InventoryLotRepository;
 import com.hung.wms.inventory.repository.InventoryRepository;
 import com.hung.wms.product.entity.ProductEntity;
 import com.hung.wms.product.repository.ProductRepository;
 import com.hung.wms.product.service.ProductService;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderItemRequest;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderRequest;
+import com.hung.wms.purchaseorder.dto.request.ReceiveItemRequest;
+import com.hung.wms.purchaseorder.dto.request.ReceivePurchaseOrderRequest;
 import com.hung.wms.purchaseorder.repository.PurchaseOrderRepository;
 import com.hung.wms.purchaseorder.service.PurchaseOrderService;
 import com.hung.wms.stockmovement.repository.StockMovementRepository;
@@ -32,6 +36,9 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.TimeUnit;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -91,6 +98,14 @@ abstract class ConcurrencyTestSupport {
 
     @Autowired
     protected InventoryRepository inventoryRepository;
+
+    @Autowired
+    protected InventoryLotRepository inventoryLotRepository;
+
+    // Products of each PO created through the helpers below, so receive() can send one lot line per item without
+    // reading the PO inside the caller's transaction (that would put a stale PO in the persistence context, which
+    // the receive's SELECT ... FOR UPDATE would then return as is). Recorded only after a call succeeds
+    private final Map<String, Set<String>> productsByPurchaseOrder = new ConcurrentHashMap<>();
 
     @Autowired
     protected StockMovementRepository stockMovementRepository;
@@ -271,7 +286,6 @@ abstract class ConcurrencyTestSupport {
         product.setProductCode("P-T-" + shortId());
         product.setName("Concurrency test product");
         product.setPrice(BigDecimal.TEN);
-        product.setImportedAt(LocalDate.now());
         product.setCategory(categoryRepository.findById(SEED_CATEGORY_ID).orElseThrow());
         return productRepository.save(product);
     }
@@ -283,17 +297,23 @@ abstract class ConcurrencyTestSupport {
     }
 
     protected String newPurchaseOrder(String supplierId, String warehouseId, String productId, int quantity) {
-        return purchaseOrderService.createPurchaseOrder(purchaseOrderRequest(supplierId, warehouseId, productId, quantity)).getId();
+        String id = purchaseOrderService.createPurchaseOrder(purchaseOrderRequest(supplierId, warehouseId, productId, quantity)).getId();
+        recordProducts(id, List.of(productId));
+        return id;
     }
 
     protected String newPurchaseOrder(String supplierId, String warehouseId, List<PurchaseOrderItemRequest> items) {
         PurchaseOrderRequest request = purchaseOrderRequest(supplierId, warehouseId, null, 0);
         request.getItems().addAll(items);
-        return purchaseOrderService.createPurchaseOrder(request).getId();
+        String id = purchaseOrderService.createPurchaseOrder(request).getId();
+        recordProducts(id, items.stream().map(PurchaseOrderItemRequest::getProductId).toList());
+        return id;
     }
 
     protected String newEmptyPurchaseOrder(String supplierId, String warehouseId) {
-        return purchaseOrderService.createPurchaseOrder(purchaseOrderRequest(supplierId, warehouseId, null, 0)).getId();
+        String id = purchaseOrderService.createPurchaseOrder(purchaseOrderRequest(supplierId, warehouseId, null, 0)).getId();
+        recordProducts(id, List.of());
+        return id;
     }
 
     protected PurchaseOrderRequest purchaseOrderRequest(String supplierId, String warehouseId, String productId, int quantity) {
@@ -313,16 +333,47 @@ abstract class ConcurrencyTestSupport {
         return item;
     }
 
+    /** Receives every item of the PO into lot "LOT-" + PO id, without expiry date. */
     protected void receive(String purchaseOrderId) {
+        receive(purchaseOrderId, "LOT-" + purchaseOrderId, null);
+    }
+
+    /** Receives every item of the PO into the given lot. */
+    protected void receive(String purchaseOrderId, String lotNumber, LocalDate expiryDate) {
+        ReceivePurchaseOrderRequest request = new ReceivePurchaseOrderRequest();
+        for (String productId : productsByPurchaseOrder.getOrDefault(purchaseOrderId, Set.of())) {
+            ReceiveItemRequest line = new ReceiveItemRequest();
+            line.setProductId(productId);
+            line.setLotNumber(lotNumber);
+            line.setExpiryDate(expiryDate);
+            request.getItems().add(line);
+        }
         Principal principal = () -> SEED_USERNAME;
-        purchaseOrderService.receivePurchaseOrder(purchaseOrderId, principal);
+        purchaseOrderService.receivePurchaseOrder(purchaseOrderId, request, principal);
     }
 
     protected void addItem(String purchaseOrderId, String productId, int quantity) {
         purchaseOrderService.addPurchaseOrderItem(purchaseOrderId, itemRequest(productId, quantity));
+        recordProducts(purchaseOrderId, List.of(productId));
+    }
+
+    private void recordProducts(String purchaseOrderId, List<String> productIds) {
+        productsByPurchaseOrder.computeIfAbsent(purchaseOrderId, id -> ConcurrentHashMap.newKeySet()).addAll(productIds);
     }
 
     // ---------- Reads ----------
+
+    protected List<InventoryLotEntity> lots(String warehouseId, String productId) {
+        return inventoryLotRepository.findAll(Specification.allOf(
+                SpecificationUtils.equal("warehouse.id", warehouseId),
+                SpecificationUtils.equal("product.id", productId)));
+    }
+
+    /** Invariant of receive: the lots of (warehouse, product) add up to its inventory total. */
+    protected void assertLotsMatchInventory(String warehouseId, String productId) {
+        int lotTotal = lots(warehouseId, productId).stream().mapToInt(InventoryLotEntity::getQuantity).sum();
+        assertThat(lotTotal).as("sum of lot quantities = inventory quantity").isEqualTo(inventoryQuantity(warehouseId, productId));
+    }
 
     protected int inventoryQuantity(String warehouseId, String productId) {
         List<InventoryEntity> rows = inventoryRepository.findAll(Specification.allOf(

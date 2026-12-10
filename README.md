@@ -7,8 +7,9 @@ Backend quản lý kho viết bằng Spring Boot. Project tập trung vào busin
 - CRUD Category, Product, Warehouse, Supplier (DELETE là xóa mềm, chặn xóa khi còn được dùng)
 - Purchase Order: tạo đơn, thêm item, nhận hàng (receive)
 - Receive PO cập nhật Inventory và ghi Stock Movement trong cùng một transaction
+- Quản lý theo lô: số lô và hạn sử dụng nhập lúc nhận hàng, xem tồn theo lô sắp xếp FEFO (hết hạn trước lên trước)
 - Khóa dòng (`SELECT ... FOR UPDATE`) để tránh lost update khi nhiều request cùng cập nhật tồn kho
-- Xem tồn kho theo kho / sản phẩm
+- Xem tồn kho theo kho / sản phẩm / lô
 - Xem lịch sử biến động kho (audit trail)
 - Xử lý exception tập trung, trả về HTTP status đúng ngữ nghĩa
 - Bean Validation cho mọi request body và query param
@@ -90,7 +91,7 @@ Backend quản lý kho viết bằng Spring Boot. Project tập trung vào busin
 
 ### Lưu ý về dữ liệu
 
-Cấu hình hiện tại dùng `spring.jpa.hibernate.ddl-auto: create`, nghĩa là **mỗi lần khởi động, toàn bộ bảng bị xóa và tạo lại**. Sau đó `data.sql` tự chạy để nạp dữ liệu mẫu (category, product, warehouse, supplier và hai user). Các ID trong dữ liệu mẫu là cố định để Postman collection dùng lại được.
+Cấu hình hiện tại dùng `spring.jpa.hibernate.ddl-auto: create`, nghĩa là **mỗi lần khởi động, toàn bộ bảng bị xóa và tạo lại**. Sau đó `data.sql` tự chạy để nạp dữ liệu mẫu (category, product, warehouse, supplier, hai user, PO đã nhận cùng tồn kho, lô và stock movement tương ứng). Các ID trong dữ liệu mẫu là cố định để Postman collection dùng lại được.
 
 Hai tài khoản có sẵn để thử:
 
@@ -121,7 +122,8 @@ Import file `postman/wms.postman_collection.json` vào Postman. Collection gồm
 - Category API: CRUD, filter / phân trang, trùng tên 409, xóa category còn product 409
 - Auth: register, login, token sai / thiếu / sửa chữ ký -> 401, login kèm token hỏng vẫn 200, `STAFF` ghi dữ liệu nền -> 403, password quá 72 byte -> 400
 - Folder `JWT expiry`: chạy riêng khi server dùng token ngắn hạn, ví dụ `mvnw.cmd spring-boot:run -Dspring-boot.run.arguments=--jwt.expiration=10s`; token hết hạn -> 401. Với `jwt.expiration: 10d` mặc định thì test này được skip
-- Purchase order flow: tạo PO, thêm item, receive, receive lần hai, kiểm tra inventory và stock movement
+- Purchase order flow: tạo PO, thêm item, các lỗi receive (không body, thiếu lô, product ngoài PO, hạn đã qua, trùng product), receive, receive lần hai, kiểm tra inventory, lô (FEFO, `expiryBefore`, tổng lô = tồn kho), stock movement có lô, PO thứ hai cùng số lô khác hạn (409) rồi cùng hạn (cộng vào lô)
+- Collection giả định DB mới khởi động (`ddl-auto: create`): chạy lại lần hai trên cùng DB thì folder Category fail vì tên `Toys` đã tồn tại
 
 ## Xác thực và phân quyền
 
@@ -173,7 +175,7 @@ Query param chung: `page` (bắt đầu từ 0), `size` (mặc định 20), `sor
 Cách so khớp filter:
 
 - Filter theo id, enum, giá: so khớp chính xác / theo khoảng
-- `expiryBefore=yyyy-MM-dd` (product): hạn sử dụng **trước** ngày này (không tính ngày đó), dùng để tìm hàng sắp hết hạn. Product không có hạn sử dụng không bao giờ khớp
+- `expiryBefore=yyyy-MM-dd` (inventory lot): hạn sử dụng **trước** ngày này (không tính ngày đó), dùng để tìm lô sắp hết hạn. Lô không có hạn sử dụng không bao giờ khớp
 - `productCode`, `warehouseCode`: tìm theo **tiền tố** (`productCode=SEED` khớp `SEED-001`, `productCode=001` không khớp). Nhờ vậy MySQL dùng được unique index của cột mã
 - Các filter text còn lại (`name`, `description`, `location`, `phone`, `email`, `address`): tìm "chứa"
 - Không phân biệt hoa thường và không phân biệt dấu (`ha noi` khớp `Hà Nội`): dựa vào collation mặc định của MySQL `utf8mb4_0900_ai_ci`, không dùng `lower()`
@@ -182,11 +184,12 @@ Cách so khớp filter:
 | Endpoint | Filter | Sort mặc định |
 |---|---|---|
 | `/categories` | `name`, `description` | `createdAt,desc` |
-| `/products` | `name`, `productCode`, `categoryId`, `priceFrom`, `priceTo`, `expiryBefore` | `createdAt,desc` |
+| `/products` | `name`, `productCode`, `categoryId`, `priceFrom`, `priceTo` | `createdAt,desc` |
 | `/warehouses` | `warehouseCode`, `name`, `location` | `createdAt,desc` |
 | `/suppliers` | `name`, `phone`, `email`, `address` | `createdAt,desc` |
 | `/purchase-orders` | `status` (`PENDING`, `RECEIVED`), `supplierId`, `warehouseId` | `createdAt,desc` |
 | `/inventory` | `warehouseId`, `productId` | `updatedAt,desc` |
+| `/inventory-lots` | `warehouseId`, `productId`, `lotNumber` (tiền tố), `expiryBefore` | `expiryDate,asc` (lô không có hạn xếp cuối) |
 | `/stock-movements` | `warehouseId`, `productId`, `movementType` (`IN`, `OUT`) | `createdAt,desc` |
 
 Giá trị enum sai (vd `status=FOO`) trả về 400 với `detail` chỉ ra field.
@@ -213,12 +216,7 @@ Product bắt buộc có `categoryId`; category đã xóa mềm không được 
 | PUT | `/products/{id}` | Cập nhật sản phẩm (field null được bỏ qua) |
 | DELETE | `/products/{id}` | Xóa sản phẩm, trả về 204 |
 
-Ngày nhập và hạn sử dụng (theo feedback mentor, lưu thẳng trên product):
-
-- `importedAt` (`yyyy-MM-dd`, không bắt buộc): ngày nhập. Không gửi khi tạo thì mặc định là hôm nay. Không được ở tương lai (400). Khác `createdAt` (thời điểm tạo bản ghi trong hệ thống)
-- `expiryDate` (`yyyy-MM-dd`, không bắt buộc): hạn sử dụng, `null` nghĩa là không hết hạn
-- `expiryDate` không được trước `importedAt` -> 400. Gửi cả 2 ngày thì Bean Validation báo lỗi ở `detail` (`expiryDateValid: ...`); PUT chỉ gửi 1 ngày thì service so với ngày đang lưu và trả 400 qua `BadRequestException`
-- Giới hạn: hạn sử dụng thật ra thuộc về **lô hàng** (cùng 1 product nhập 2 lần có 2 hạn khác nhau). Ở đây mỗi product chỉ có 1 hạn; tách theo lô (`inventory_lots`, xuất kho FEFO) là hướng B trong CHECKLIST, chưa làm
+Product không có ngày nhập / hạn sử dụng: cùng 1 product nhập nhiều lần thì mỗi lần có hạn khác nhau, nên hạn thuộc về **lô** (xem Inventory lot) và được nhập lúc receive PO.
 
 Ví dụ:
 
@@ -228,13 +226,11 @@ POST /api/products
   "productCode": "MILK-1L",
   "name": "Sữa 1L",
   "price": 1.20,
-  "categoryId": "...",
-  "importedAt": "2026-10-01",
-  "expiryDate": "2026-12-31"
+  "categoryId": "..."
 }
 ```
 
-Response có thêm `importedAt`, `expiryDate`, `createdAt`, `createdBy`.
+Response có thêm `createdAt`, `createdBy`.
 
 ### Warehouse
 
@@ -264,7 +260,7 @@ Response có thêm `importedAt`, `expiryDate`, `createdAt`, `createdBy`.
 | GET | `/purchase-orders/{id}` | Chi tiết đơn nhập |
 | POST | `/purchase-orders` | Tạo đơn nhập (có thể kèm items) |
 | POST | `/purchase-orders/{id}/items` | Thêm item vào đơn |
-| POST | `/purchase-orders/{id}/receive` | Nhận hàng, cập nhật tồn kho |
+| POST | `/purchase-orders/{id}/receive` | Nhận hàng vào lô, cập nhật tồn kho |
 
 Tạo đơn:
 
@@ -292,17 +288,38 @@ POST /api/purchase-orders/{id}/items
 
 Nhận hàng:
 
-```http
+```json
 POST /api/purchase-orders/{id}/receive
+{
+  "items": [
+    { "productId": "...", "lotNumber": "LOT-2026-12-A", "expiryDate": "2027-06-30" },
+    { "productId": "...", "lotNumber": "LOT-2026-12-B" }
+  ]
+}
 ```
 
-Không có body. Người nhận (`receivedBy`) là user đang đăng nhập, lấy từ token, client không tự gửi được.
+- Mỗi item của PO đúng 1 dòng: số lô (`lotNumber`, bắt buộc, tối đa 100 ký tự) và hạn sử dụng (`expiryDate`, `yyyy-MM-dd`, không bắt buộc, `null` là hàng không hết hạn). Số lượng lấy từ item của PO, không gửi lại
+- Thiếu dòng cho 1 item (`Missing lot for product ...`) hoặc gửi product không có trong PO (`Product ... is not in this purchase order`) -> 400
+- Thiếu `lotNumber`, hạn đã qua (`Expiry date must not be in the past`), 1 product xuất hiện 2 lần, `items` rỗng hoặc không có body -> 400, chặn ở controller
+- Người nhận (`receivedBy`) là user đang đăng nhập, lấy từ token, client không tự gửi được
+- Giới hạn: 1 item nhận vào đúng 1 lô, chưa hỗ trợ tách 1 item thành nhiều lô
 
 ### Inventory
 
 | Method | Endpoint | Mô tả |
 |---|---|---|
 | GET | `/inventory?warehouseId=&productId=` | Xem tồn kho, có phân trang, cả hai tham số đều không bắt buộc |
+
+### Inventory lot
+
+| Method | Endpoint | Mô tả |
+|---|---|---|
+| GET | `/inventory-lots?warehouseId=&productId=&lotNumber=&expiryBefore=` | Tồn kho theo lô, có phân trang, mặc định FEFO |
+
+- Lô xác định bởi `(warehouse, product, lotNumber)`, unique key `uk_inventory_lot_warehouse_product_lot`. Cùng số lô ở 2 product khác nhau là 2 lô khác nhau
+- Receive vào lô đã có: cùng hạn thì cộng số lượng vào lô đó; khác hạn (kể cả 1 bên `null`) -> 409, `data` có `productId`, `lotNumber`, `existingExpiryDate`, `receivedExpiryDate`, cả lần receive bị rollback
+- Tổng số lượng các lô của `(warehouse, product)` luôn bằng `inventory.quantity`
+- Sort mặc định `expiryDate,asc` với `NULLS LAST`: lô hết hạn sớm nhất lên đầu, lô không có hạn xếp cuối (MySQL mặc định để NULL lên đầu khi ASC)
 
 ### Stock Movement
 
@@ -311,7 +328,9 @@ Không có body. Người nhận (`receivedBy`) là user đang đăng nhập, l�
 | GET | `/stock-movements?warehouseId=&productId=&movementType=` | Lịch sử biến động, có phân trang, mới nhất trước |
 | GET | `/stock-movements/{id}` | Chi tiết một biến động |
 
-Inventory và Stock Movement **không có API ghi**. Đây là dữ liệu phát sinh từ nghiệp vụ (receive PO). Nếu cho phép client tự tạo stock movement thì client có thể tự tăng tồn kho tùy ý.
+Mỗi stock movement gắn với lô đã nhận (`lotId`, `lotNumber`, `expiryDate` trong response).
+
+Inventory, inventory lot và Stock Movement **không có API ghi**. Đây là dữ liệu phát sinh từ nghiệp vụ (receive PO). Nếu cho phép client tự tạo stock movement thì client có thể tự tăng tồn kho tùy ý.
 
 ### Base entity và người tạo / thời gian tạo
 
@@ -336,7 +355,7 @@ PENDING
    |
    +-- Receive
          |
-         +-- Cộng Inventory
+         +-- Cộng Inventory và lô (tạo lô nếu chưa có)
          +-- Tạo Stock Movement (IN)
          +-- Chuyển sang RECEIVED
 ```
@@ -344,6 +363,7 @@ PENDING
 - Chỉ PO ở trạng thái `PENDING` mới được thêm item và receive.
 - PO đã `RECEIVED` không thể thêm item hay receive lại (409).
 - PO phải có ít nhất một item mới được receive (400).
+- Receive phải chỉ rõ lô cho từng item; số lô đã có với hạn khác -> 409 (xem Inventory lot).
 - `quantity` phải lớn hơn 0, `unitCost` không được âm (400).
 - Mỗi product chỉ có 1 item trong PO (400): trùng ngay trong request tạo PO bị chặn ở controller bằng constraint `@UniqueProductIds` (`detail`: `items: Each product can appear only once in a purchase order`); thêm item trùng với item đã lưu trong PO thì service kiểm tra (cần dữ liệu DB), message `Product already exists in this purchase order`.
 - Nguyên tắc: controller (Bean Validation) kiểm tra input thuần, service chỉ kiểm tra nghiệp vụ cần dữ liệu DB (404, 409, trạng thái PO, trùng với dữ liệu đã lưu).
@@ -352,7 +372,7 @@ PENDING
 
 ### Transaction và concurrency
 
-Receive PO thay đổi nhiều bảng (inventory, stock_movements, purchase_orders), nên toàn bộ chạy trong một `@Transactional`: thành công hết hoặc rollback hết.
+Receive PO thay đổi nhiều bảng (inventory, inventory_lots, stock_movements, purchase_orders), nên toàn bộ chạy trong một `@Transactional`: thành công hết hoặc rollback hết.
 
 PO được đọc bằng `PESSIMISTIC_WRITE` lock, nên hai request receive cùng một PO chạy lần lượt và request sau nhận 409.
 
@@ -371,9 +391,11 @@ ON DUPLICATE KEY UPDATE quantity = inventory.quantity + incoming.quantity,
 - Các dòng VALUES được sắp theo `product_id`, nên mọi transaction lock theo cùng thứ tự, tránh deadlock khi hai PO nhiều item cùng chạm các product giống nhau.
 - Là native SQL nên `id` (UUID) và các cột audit (`created_at` / `created_by` khi tạo dòng mới, `updated_at` / `updated_by`) được gán trong Java, không qua `@GeneratedValue` / JPA Auditing. Cú pháp `AS incoming` cần MySQL 8.0.19 trở lên (`VALUES(col)` đã deprecated).
 
+Lô được cộng theo cùng cách, ngay sau inventory (`InventoryLotRepositoryCustomImpl.addLotQuantities`, unique key `(warehouse_id, product_id, lot_number)`, VALUES sắp theo `product_id` rồi `lot_number`). Thứ tự này quan trọng: dòng inventory của `(warehouse, product)` đã bị lock trước, nên 2 receive cùng product vào cùng kho chạy lần lượt trước khi chạm tới lô, không deadlock ở bảng lô. `ON DUPLICATE KEY UPDATE` chỉ cộng `quantity`, không ghi đè `expiry_date`; sau upsert, service đọc lại các lô (`FOR UPDATE`) và so hạn sử dụng, lệch thì ném 409 và rollback toàn bộ.
+
 Tạo PO lock tất cả product của request bằng 1 query (`id IN (...) ORDER BY id FOR UPDATE`), sắp theo id cùng lý do trên. Sau khi lock xong không còn SELECT nào nữa, nên các INSERT / UPDATE còn lại (stock movement, item, PO) được gửi thành JDBC batch lúc commit.
 
-Test concurrency (`./mvnw test -Pmysql-tests`, cần MySQL thật) chạy nhiều thread receive cùng lúc, cả khi inventory đã có lẫn chưa có, và kiểm tra tồn kho = tổng, đúng 1 dòng inventory, đủ stock movement.
+Test concurrency (`./mvnw test -Pmysql-tests`, cần MySQL thật) chạy nhiều thread receive cùng lúc, cả khi inventory đã có lẫn chưa có, và kiểm tra tồn kho = tổng, đúng 1 dòng inventory, đủ stock movement, tổng các lô = tồn kho. Có thêm test nhận song song vào cùng 1 lô mới (đúng 1 dòng lô, số lượng = tổng) và cùng số lô nhưng khác hạn (request sau 409, rollback, PO vẫn `PENDING`).
 
 ## Xử lý lỗi
 
@@ -392,12 +414,12 @@ Mọi lỗi nghiệp vụ là `AppException` (mang `HttpStatus`, `message` và `
 ```
 
 - `detail`: danh sách lỗi theo field khi validate input thất bại (`field: message`), rỗng với lỗi nghiệp vụ
-- `data`: chỉ có khi exception mang dữ liệu (hiện tại: 409 khi thêm item / receive PO không còn `PENDING` trả status hiện tại), không có thì field này không xuất hiện trong JSON
+- `data`: chỉ có khi exception mang dữ liệu (hiện tại: 409 khi thêm item / receive PO không còn `PENDING` trả status hiện tại; 409 khi receive vào lô đã có với hạn khác trả cả 2 hạn), không có thì field này không xuất hiện trong JSON
 - 5 exception bên dưới là lớp con mỏng của `AppException`, chỉ cố định status, nên service vẫn viết `throw new ResourceNotFoundException("...")`. Case mới cùng status không cần class mới: `throw new AppException(HttpStatus.XXX, "...", data)`
 
 | `ResourceNotFoundException` | 404 | Resource được tham chiếu không tồn tại (kể cả user trong token đã bị xóa khi receive PO) |
-| `BadRequestException` | 400 | Dữ liệu đúng định dạng nhưng sai quy tắc cần dữ liệu DB (vd PUT `expiryDate` trước `importedAt` đang lưu, receive PO rỗng) |
-| `InvalidStateException` | 409 | Trạng thái hiện tại không cho phép thao tác, `data` có status hiện tại của PO |
+| `BadRequestException` | 400 | Dữ liệu đúng định dạng nhưng sai quy tắc cần dữ liệu DB (vd receive PO rỗng, receive thiếu lô cho 1 item) |
+| `InvalidStateException` | 409 | Trạng thái hiện tại không cho phép thao tác: PO không còn `PENDING` (`data` có status), lô đã có với hạn khác (`data` có 2 hạn) |
 | `ResourceDuplicateException` | 409 | Trùng dữ liệu unique (ví dụ `warehouseCode`, `name` của category) |
 | `ResourceInUseException` | 409 | Xóa resource đang được dùng (category còn product, product / warehouse còn tồn kho, supplier / product trong PO `PENDING`) |
 | `BadCredentialsException` | 401 | Login sai username hoặc password, message luôn là `Invalid username or password` |
@@ -419,7 +441,7 @@ src/main/java/com/hung/wms/
 |-- product/
 |-- supplier/
 |-- warehouse/
-|-- inventory/        Tồn kho, native upsert
+|-- inventory/        Tồn kho và lô, native upsert
 |-- stockmovement/    Lịch sử kho
 |-- purchaseorder/    PO, item, receive, validation trùng product
 `-- common/
@@ -461,7 +483,7 @@ Luồng xử lý: `Controller -> Service -> Repository -> Entity`. Business rule
 
 ModelMapper giữ cấu hình STRICT và skip null trong `common`; từng feature đăng ký mapping riêng qua `ModelMapperCustomizer`. Quan hệ JPA và schema vẫn được giữ trong cùng database.
 
-Receive PO vẫn chạy trong một transaction: lock PO/product, cộng tồn kho, tạo StockMovement rồi cập nhật trạng thái. Các method lock product, cộng tồn kho và ghi StockMovement yêu cầu transaction đang có (`Propagation.MANDATORY`), cùng tham gia transaction của nghiệp vụ gọi vào.
+Receive PO vẫn chạy trong một transaction: lock PO, cộng tồn kho và lô, tạo StockMovement rồi cập nhật trạng thái. Các method lock product, cộng tồn kho và ghi StockMovement yêu cầu transaction đang có (`Propagation.MANDATORY`), cùng tham gia transaction của nghiệp vụ gọi vào.
 
 Chạy từ root:
 

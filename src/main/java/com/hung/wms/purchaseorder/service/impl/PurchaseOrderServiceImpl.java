@@ -4,12 +4,16 @@ import com.hung.wms.common.dto.response.PageResponse;
 import com.hung.wms.common.exception.BadRequestException;
 import com.hung.wms.common.exception.InvalidStateException;
 import com.hung.wms.common.exception.ResourceNotFoundException;
+import com.hung.wms.inventory.entity.InventoryLotEntity;
 import com.hung.wms.inventory.service.InventoryService;
+import com.hung.wms.inventory.service.LotReceipt;
 import com.hung.wms.product.entity.ProductEntity;
 import com.hung.wms.product.service.ProductLookupService;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderItemRequest;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderRequest;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderSearchRequest;
+import com.hung.wms.purchaseorder.dto.request.ReceiveItemRequest;
+import com.hung.wms.purchaseorder.dto.request.ReceivePurchaseOrderRequest;
 import com.hung.wms.purchaseorder.dto.response.PurchaseOrderResponse;
 import com.hung.wms.purchaseorder.entity.PurchaseOrderEntity;
 import com.hung.wms.purchaseorder.entity.PurchaseOrderItemEntity;
@@ -27,6 +31,7 @@ import com.hung.wms.warehouse.entity.WarehouseEntity;
 import com.hung.wms.warehouse.service.WarehouseLookupService;
 import java.security.Principal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.LinkedHashMap;
@@ -109,7 +114,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
 
     @Override
     @Transactional
-    public PurchaseOrderResponse receivePurchaseOrder(String id, Principal principal) {
+    public PurchaseOrderResponse receivePurchaseOrder(String id, ReceivePurchaseOrderRequest request, Principal principal) {
         PurchaseOrderEntity purchaseOrder = purchaseOrderRepository
                 .findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Purchase order not found with id: " + id));
@@ -117,19 +122,19 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
             throw new InvalidStateException("Cannot receive: purchase order is not PENDING", statusData(purchaseOrder));
         if (purchaseOrder.getPurchaseOrderItems().isEmpty())
             throw new BadRequestException("Cannot receive purchase order without items");
+        List<LotReceipt> receipts = lotReceipts(purchaseOrder.getPurchaseOrderItems(), request.getItems());
         String currentUsername = principal.getName();
         UserEntity receivedBy = userService
                 .findByUsername(currentUsername)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + currentUsername));
         WarehouseEntity warehouse = purchaseOrder.getWarehouse();
-        // 1 statement for all items: INSERT ... ON DUPLICATE KEY UPDATE adds to the existing row or creates it.
-        // Atomic in MySQL, so two receives creating the same (warehouse, product) row at the same time no longer
-        // fail on the unique key, and two receives adding to the same row cannot lose an update.
-        inventoryService.addQuantities(warehouse.getId(), quantityByProduct(purchaseOrder.getPurchaseOrderItems()));
+        // Adds to the inventory totals and to the lots in upsert statements (atomic in MySQL, see InventoryServiceImpl),
+        // 409 if a lot number already in stock has another expiry date
+        Map<String, InventoryLotEntity> lots = inventoryService.receive(warehouse.getId(), receipts);
         // No SELECT inside this loop: the stock movement INSERTs wait until commit and are sent as 1 JDBC batch
         for (PurchaseOrderItemEntity item : purchaseOrder.getPurchaseOrderItems()) {
             stockMovementService.recordInboundMovement(
-                    item.getProduct(), warehouse, receivedBy, item.getQuantity(),
+                    item.getProduct(), warehouse, lots.get(item.getProduct().getId()), receivedBy, item.getQuantity(),
                     "Receive purchase order " + purchaseOrder.getId());
         }
 
@@ -179,10 +184,27 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
                 .collect(Collectors.toMap(ProductEntity::getId, Function.identity()));
     }
 
-    // Product id -> quantity to add. A PO never has the same product twice (addItem rejects it), Integer::sum is just a safe merge
-    private Map<String, Integer> quantityByProduct(List<PurchaseOrderItemEntity> items) {
-        return items.stream()
-                .collect(Collectors.toMap(item -> item.getProduct().getId(), PurchaseOrderItemEntity::getQuantity, Integer::sum));
+    // One receipt per PO item: the lot / expiry date from the request, the quantity from the PO item. The request
+    // must name exactly the products of the PO (duplicates are rejected earlier by @UniqueProductIds)
+    private List<LotReceipt> lotReceipts(List<PurchaseOrderItemEntity> items, List<ReceiveItemRequest> lines) {
+        Map<String, ReceiveItemRequest> lineByProduct = lines.stream()
+                .collect(Collectors.toMap(ReceiveItemRequest::getProductId, Function.identity()));
+        Set<String> productIdsInOrder = items.stream()
+                .map(item -> item.getProduct().getId())
+                .collect(Collectors.toSet());
+        for (String productId : lineByProduct.keySet()) {
+            if (!productIdsInOrder.contains(productId))
+                throw new BadRequestException("Product " + productId + " is not in this purchase order");
+        }
+        List<LotReceipt> receipts = new ArrayList<>();
+        for (PurchaseOrderItemEntity item : items) {
+            String productId = item.getProduct().getId();
+            ReceiveItemRequest line = lineByProduct.get(productId);
+            if (line == null)
+                throw new BadRequestException("Missing lot for product " + productId);
+            receipts.add(new LotReceipt(productId, line.getLotNumber(), line.getExpiryDate(), item.getQuantity()));
+        }
+        return receipts;
     }
 
     // ErrorResponse.data of the 409: the client reads the current status instead of parsing the message

@@ -2,6 +2,7 @@ package com.hung.wms.stockmovement.service.impl;
 
 import com.hung.wms.common.dto.response.PageResponse;
 import com.hung.wms.common.exception.ResourceNotFoundException;
+import com.hung.wms.inventory.entity.InventoryLotEntity;
 import com.hung.wms.product.entity.ProductEntity;
 import com.hung.wms.stockmovement.dto.request.StockMovementSearchRequest;
 import com.hung.wms.stockmovement.dto.response.StockMovementResponse;
@@ -47,10 +48,10 @@ public class StockMovementServiceImpl implements StockMovementService {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public void recordInboundMovement(ProductEntity product, WarehouseEntity warehouse, UserEntity performedBy,
-                                      Integer quantity, String reason) {
+    public void recordInboundMovement(ProductEntity product, WarehouseEntity warehouse, InventoryLotEntity lot,
+                                      UserEntity performedBy, Integer quantity, String reason) {
         stockMovementRepository.save(stockMovementMapper.toEntity(
-                product, warehouse, performedBy, MovementType.IN, quantity, reason));
+                product, warehouse, lot, performedBy, MovementType.IN, quantity, reason));
     }
 
 }

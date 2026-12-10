@@ -6,10 +6,12 @@ import com.hung.wms.common.exception.ResourceNotFoundException;
 import com.hung.wms.common.web.ControllerSliceTestSupport;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderItemRequest;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderRequest;
+import com.hung.wms.purchaseorder.dto.request.ReceivePurchaseOrderRequest;
 import com.hung.wms.purchaseorder.dto.response.PurchaseOrderResponse;
 import com.hung.wms.purchaseorder.service.PurchaseOrderService;
 import com.hung.wms.user.dto.response.UserResponse;
 import java.security.Principal;
+import java.time.LocalDate;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -36,6 +38,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @DisplayName("PurchaseOrderController (@WebMvcTest)")
 class PurchaseOrderControllerTest extends ControllerSliceTestSupport {
     private static final String PO_ID = "po-1";
+    private static final String RECEIVE_BODY = """
+            {"items": [{"productId": "product-1", "lotNumber": "LOT-2026-001", "expiryDate": "2999-06-30"}]}
+            """;
     private static final String VALID_BODY = """
             {"supplierId": "supplier-1", "warehouseId": "warehouse-1",
              "items": [{"productId": "product-1", "quantity": 5, "unitCost": 10.00}]}
@@ -143,27 +148,69 @@ class PurchaseOrderControllerTest extends ControllerSliceTestSupport {
     @DisplayName("POST /api/purchase-orders/{id}/receive -> 200, service nhận Principal của user đăng nhập")
     void receivePurchaseOrder() throws Exception {
         // given
-        when(purchaseOrderService.receivePurchaseOrder(eq(PO_ID), any(Principal.class))).thenReturn(response("RECEIVED"));
+        when(purchaseOrderService.receivePurchaseOrder(eq(PO_ID), any(ReceivePurchaseOrderRequest.class), any(Principal.class))).thenReturn(response("RECEIVED"));
 
         // when / then
-        mockMvc.perform(post("/api/purchase-orders/{id}/receive", PO_ID))
+        mockMvc.perform(post("/api/purchase-orders/{id}/receive", PO_ID).contentType(MediaType.APPLICATION_JSON).content(RECEIVE_BODY))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("RECEIVED"))
                 .andExpect(jsonPath("$.receivedBy.username").value("staff"));
+        ArgumentCaptor<ReceivePurchaseOrderRequest> request = ArgumentCaptor.forClass(ReceivePurchaseOrderRequest.class);
         ArgumentCaptor<Principal> principal = ArgumentCaptor.forClass(Principal.class);
-        verify(purchaseOrderService).receivePurchaseOrder(eq(PO_ID), principal.capture());
+        verify(purchaseOrderService).receivePurchaseOrder(eq(PO_ID), request.capture(), principal.capture());
         assertThat(principal.getValue().getName()).isEqualTo("staff");
+        assertThat(request.getValue().getItems()).singleElement().satisfies(line -> {
+            assertThat(line.getProductId()).isEqualTo("product-1");
+            assertThat(line.getLotNumber()).isEqualTo("LOT-2026-001");
+            assertThat(line.getExpiryDate()).isEqualTo(LocalDate.of(2999, 6, 30));
+        });
+    }
+
+    @Test
+    @DisplayName("POST /api/purchase-orders/{id}/receive không có body -> 400, không gọi service")
+    void receiveWithoutBody() throws Exception {
+        mockMvc.perform(post("/api/purchase-orders/{id}/receive", PO_ID))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(purchaseOrderService);
+    }
+
+    @Test
+    @DisplayName("POST /api/purchase-orders/{id}/receive thiếu lotNumber, hạn đã qua, trùng product -> 400 Validation failed, không gọi service")
+    void receiveWithInvalidLines() throws Exception {
+        // given
+        String body = """
+                {"items": [{"productId": "product-1", "expiryDate": "2000-01-01"},
+                           {"productId": "product-1", "lotNumber": "LOT-1"}]}
+                """;
+
+        // when / then
+        mockMvc.perform(post("/api/purchase-orders/{id}/receive", PO_ID).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(errorResponse(400, "Bad Request", "Validation failed", "/api/purchase-orders/po-1/receive"))
+                .andExpect(jsonPath("$.detail", containsInAnyOrder(
+                        "items[0].lotNumber: Lot number is required",
+                        "items[0].expiryDate: Expiry date must not be in the past",
+                        "items: Each product can appear only once when receiving")));
+        verifyNoInteractions(purchaseOrderService);
+    }
+
+    @Test
+    @DisplayName("POST /api/purchase-orders/{id}/receive items rỗng -> 400 Validation failed")
+    void receiveWithEmptyItems() throws Exception {
+        mockMvc.perform(post("/api/purchase-orders/{id}/receive", PO_ID).contentType(MediaType.APPLICATION_JSON).content("{\"items\": []}"))
+                .andExpect(errorResponse(400, "Bad Request", "Validation failed", "/api/purchase-orders/po-1/receive"))
+                .andExpect(jsonPath("$.detail[0]").value("items: Receive must list the lot of every item"));
+        verifyNoInteractions(purchaseOrderService);
     }
 
     @Test
     @DisplayName("POST /api/purchase-orders/{id}/receive lần hai -> 409, data có status hiện tại")
     void receiveTwice() throws Exception {
         // given
-        when(purchaseOrderService.receivePurchaseOrder(eq(PO_ID), any(Principal.class)))
+        when(purchaseOrderService.receivePurchaseOrder(eq(PO_ID), any(ReceivePurchaseOrderRequest.class), any(Principal.class)))
                 .thenThrow(new InvalidStateException("Cannot receive: purchase order is not PENDING", Map.of("purchaseOrderId", PO_ID, "status", "RECEIVED")));
 
         // when / then
-        mockMvc.perform(post("/api/purchase-orders/{id}/receive", PO_ID))
+        mockMvc.perform(post("/api/purchase-orders/{id}/receive", PO_ID).contentType(MediaType.APPLICATION_JSON).content(RECEIVE_BODY))
                 .andExpect(errorResponse(409, "Conflict", "Cannot receive: purchase order is not PENDING",
                         "/api/purchase-orders/po-1/receive"))
                 .andExpect(jsonPath("$.data.purchaseOrderId").value(PO_ID))
@@ -174,11 +221,11 @@ class PurchaseOrderControllerTest extends ControllerSliceTestSupport {
     @DisplayName("POST /api/purchase-orders/{id}/receive PO rỗng -> 400")
     void receiveEmpty() throws Exception {
         // given
-        when(purchaseOrderService.receivePurchaseOrder(eq(PO_ID), any(Principal.class)))
+        when(purchaseOrderService.receivePurchaseOrder(eq(PO_ID), any(ReceivePurchaseOrderRequest.class), any(Principal.class)))
                 .thenThrow(new BadRequestException("Cannot receive purchase order without items"));
 
         // when / then
-        mockMvc.perform(post("/api/purchase-orders/{id}/receive", PO_ID))
+        mockMvc.perform(post("/api/purchase-orders/{id}/receive", PO_ID).contentType(MediaType.APPLICATION_JSON).content(RECEIVE_BODY))
                 .andExpect(errorResponse(400, "Bad Request", "Cannot receive purchase order without items",
                         "/api/purchase-orders/po-1/receive"));
     }

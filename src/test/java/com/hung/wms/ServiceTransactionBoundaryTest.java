@@ -1,11 +1,12 @@
 package com.hung.wms;
 
 import com.hung.wms.inventory.service.InventoryService;
+import com.hung.wms.inventory.service.LotReceipt;
 import com.hung.wms.product.service.ProductLookupService;
 import com.hung.wms.stockmovement.service.StockMovementService;
 import com.hung.wms.supplier.service.SupplierLookupService;
 import com.hung.wms.warehouse.service.WarehouseLookupService;
-import java.util.Map;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -30,13 +31,13 @@ class ServiceTransactionBoundaryTest {
 
     @Test
     void inventoryUpdateRequiresTheCallingBusinessTransaction() {
-        assertThatThrownBy(() -> inventoryService.addQuantities("warehouse-1", Map.of("product-1", 5)))
+        assertThatThrownBy(() -> inventoryService.receive("warehouse-1", List.of(new LotReceipt("product-1", "LOT-1", null, 5))))
                 .isInstanceOf(IllegalTransactionStateException.class);
     }
 
     @Test
     void stockMovementRequiresTheCallingBusinessTransaction() {
-        assertThatThrownBy(() -> stockMovementService.recordInboundMovement(null, null, null, 5, "receive"))
+        assertThatThrownBy(() -> stockMovementService.recordInboundMovement(null, null, null, null, 5, "receive"))
                 .isInstanceOf(IllegalTransactionStateException.class);
     }
 

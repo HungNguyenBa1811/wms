@@ -5,7 +5,6 @@ import com.hung.wms.category.repository.CategoryRepository;
 import com.hung.wms.product.entity.ProductEntity;
 import com.hung.wms.product.repository.ProductRepository;
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -36,9 +35,9 @@ class SpecificationUtilsTest {
         category = new CategoryEntity();
         category.setName("Spec test category");
         category = categoryRepository.save(category);
-        product("SPEC-001", "Fresh milk", "10.00", LocalDate.of(2026, 11, 1), false);
-        product("SPEC-002", "Milk 100% fat", "20.00", null, false);
-        product("XSPEC-003", "Old milk", "30.00", LocalDate.of(2026, 10, 1), true);
+        product("SPEC-001", "Fresh milk", "10.00", false);
+        product("SPEC-002", "Milk 100% fat", "20.00", false);
+        product("XSPEC-003", "Old milk", "30.00", true);
     }
 
     @Test
@@ -49,7 +48,7 @@ class SpecificationUtilsTest {
                 SpecificationUtils.startsWith("productCode", null),
                 SpecificationUtils.equal("category.id", ""),
                 SpecificationUtils.range("price", null, null),
-                SpecificationUtils.lessThan("expiryDate", null))))
+                SpecificationUtils.lessThan("price", null))))
                 .containsExactlyInAnyOrder("SPEC-001", "SPEC-002", "XSPEC-003");
     }
 
@@ -75,22 +74,20 @@ class SpecificationUtilsTest {
     }
 
     @Test
-    @DisplayName("equal theo quan hệ (category.id), range 2 đầu, lessThan bỏ dòng null")
+    @DisplayName("equal theo quan hệ (category.id), range 2 đầu, lessThan là nhỏ hơn hẳn")
     void equalRangeLessThan() {
         assertThat(codes(SpecificationUtils.equal("category.id", category.getId()))).hasSize(3);
         assertThat(codes(SpecificationUtils.range("price", new BigDecimal("15"), null))).containsExactlyInAnyOrder("SPEC-002", "XSPEC-003");
         assertThat(codes(SpecificationUtils.range("price", new BigDecimal("15"), new BigDecimal("20")))).containsExactly("SPEC-002");
-        assertThat(codes(SpecificationUtils.lessThan("expiryDate", LocalDate.of(2026, 11, 1)))).containsExactly("XSPEC-003");
+        assertThat(codes(SpecificationUtils.lessThan("price", new BigDecimal("20")))).containsExactly("SPEC-001");
     }
 
-    private void product(String code, String name, String price, LocalDate expiryDate, boolean deleted) {
+    private void product(String code, String name, String price, boolean deleted) {
         ProductEntity product = new ProductEntity();
         product.setProductCode(code);
         product.setName(name);
         product.setPrice(new BigDecimal(price));
         product.setCategory(category);
-        product.setImportedAt(LocalDate.of(2026, 9, 1));
-        product.setExpiryDate(expiryDate);
         product.setIsDeleted(deleted);
         productRepository.save(product);
     }
