@@ -1,16 +1,14 @@
 package com.hung.wms.concurrency;
 
-import com.hung.wms.exception.ResourceDuplicateException;
-import com.hung.wms.dto.request.product.ProductRequest;
-import com.hung.wms.dto.request.warehouse.WarehouseRequest;
+import com.hung.wms.common.exception.ResourceDuplicateException;
+import com.hung.wms.product.dto.request.ProductRequest;
+import com.hung.wms.warehouse.dto.request.WarehouseRequest;
+import java.math.BigDecimal;
+import java.util.concurrent.Future;
+import java.util.UUID;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
-import java.math.BigDecimal;
-import java.util.UUID;
-import java.util.concurrent.Future;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
 @DisplayName("Tạo trùng mã song song")

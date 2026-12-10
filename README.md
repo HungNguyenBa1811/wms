@@ -408,28 +408,69 @@ Mọi lỗi nghiệp vụ là `AppException` (mang `HttpStatus`, `message` và `
 
 ## Cấu trúc project
 
+Ứng dụng chạy theo modular monolith: một Spring Boot application, một database và một file JAR. Code được chia theo feature trong project Maven ở root.
+
 ```text
-src/main/java/com/hung/wms
-|-- controller     Controller (REST endpoint)
-|-- service        Interface service
-|   `-- impl       Business logic
-|-- repository     Spring Data JPA repository (BaseRepository: CRUD + Specification + lock theo id;
-|   |              SoftDeleteRepository: thêm findByIdAndIsDeletedFalse[ForUpdate] cho 4 dữ liệu nền)
-|   |-- custom     Fragment viết tay (upsert inventory bằng native SQL)
-|   `-- specification  SpecificationUtils (contains / startsWith / equal / range / lessThan / notDeleted)
-|                  + mỗi entity 1 XxxSpecification.search(request)
-|-- entity         JPA entity, BaseEntity (id + audit) / SoftDeleteEntity (isDeleted)
-|-- dto
-|   |-- request    Request DTO
-|   `-- response   Response DTO
-|-- mapper         Chuyển đổi Entity <-> DTO (ModelMapper)
-|-- exception      Custom exception + GlobalExceptionHandler
-|-- validation     Validation group OnCreate, constraint MaxBytes, UniqueProductIds
-|-- enums          PurchaseOrderStatus, MovementType, Role
-`-- config         ModelMapper, Spring Security + JwtAuthenticationFilter, OpenAPI, JPA Auditing
+src/main/java/com/hung/wms/
+|-- WmsApplication.java
+|-- auth/             Đăng ký, đăng nhập
+|-- user/             User, Role, UserDetailsService
+|-- category/
+|-- product/
+|-- supplier/
+|-- warehouse/
+|-- inventory/        Tồn kho, native upsert
+|-- stockmovement/    Lịch sử kho
+|-- purchaseorder/    PO, item, receive, validation trùng product
+`-- common/
+    |-- config/       ModelMapper chung, JPA auditing, OpenAPI
+    |-- security/     JWT, filter, SecurityFilterChain, xử lý 401/403, auditor
+    |-- entity/       BaseEntity, SoftDeleteEntity
+    |-- repository/   BaseRepository, SoftDeleteRepository, base specification
+    |-- dto/response/ PageResponse, ErrorResponse
+    |-- exception/
+    `-- validation/   OnCreate, MaxBytes
+
+src/main/java/com/hung/wms/<feature>/
+|-- controller/
+|-- service/
+|   `-- impl/
+|-- repository/
+|   |-- specification/  Khi feature có search
+|   `-- custom/         Khi feature có native SQL
+|-- entity/
+|-- dto/
+|   |-- request/
+|   `-- response/
+|-- mapper/
+`-- config/, enums/, validation/ khi feature sử dụng
+
+src/test/java/com/hung/wms/
+|-- <feature>/        Unit test, controller slice theo feature
+|-- common/           Test specification, JWT và hỗ trợ controller test
+|-- catalog/          Controller slice chung cho Category/Warehouse/Supplier
+|-- concurrency/      Test xuyên feature, cần MySQL thật
+`-- ...               Test context, ranh giới repository/transaction và mapping
+
+src/main/resources/   Cấu hình ứng dụng và seed data
+src/test/resources/   Profile test H2
+services/             Bộ khung Maven cho hướng microservice sau này
 ```
 
-Luồng xử lý: `Controller -> Service -> Repository -> Entity`. Business rule nằm ở Service, Controller chỉ nhận request và trả response.
+Luồng xử lý: `Controller -> Service -> Repository -> Entity`. Business rule nằm ở Service, Controller nhận request và trả response. Mỗi feature chỉ truy cập repository của mình; feature khác gọi qua service. Các service tra cứu và kiểm tra sử dụng được tách khỏi service CRUD để tránh vòng phụ thuộc bean.
+
+ModelMapper giữ cấu hình STRICT và skip null trong `common`; từng feature đăng ký mapping riêng qua `ModelMapperCustomizer`. Quan hệ JPA và schema vẫn được giữ trong cùng database.
+
+Receive PO vẫn chạy trong một transaction: lock PO/product, cộng tồn kho, tạo StockMovement rồi cập nhật trạng thái. Các method lock product, cộng tồn kho và ghi StockMovement yêu cầu transaction đang có (`Propagation.MANDATORY`), cùng tham gia transaction của nghiệp vụ gọi vào.
+
+Chạy từ root:
+
+```powershell
+.\mvnw.cmd clean verify
+.\mvnw.cmd spring-boot:run
+```
+
+Source và test đều ở `src/`, không còn cần Build Helper để gom source từ `services/`. Các POM trong `services/` được giữ làm bộ khung cho giai đoạn tách microservice; chúng chưa chứa ứng dụng độc lập và không tham gia build monolith.
 
 ## Chưa có
 

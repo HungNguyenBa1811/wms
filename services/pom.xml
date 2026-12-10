@@ -14,9 +14,12 @@
     <version>0.0.1-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>wms-services</name>
-    <description>Service scaffolding for CHECKLIST 7.6; the existing monolith remains at the repository root.</description>
+    <description>Future microservice scaffolding; the active modular monolith is built by the root POM from src/.</description>
 
-    <!-- From the repository root: .\mvnw.cmd -f services/pom.xml verify -->
+    <!-- Active application: .\mvnw.cmd clean verify at the repository root.
+         These modules are reserved for a future microservice migration.
+         Business source/tests currently live under root src/ in feature packages.
+         This POM is not part of the active application's build. -->
     <modules>
         <module>auth-service</module>
         <module>catalog-service</module>
@@ -66,7 +69,6 @@
         </dependencies>
     </dependencyManagement>
 
-    <!-- No source migration or runtime configuration yet.
-         Enable spring-boot-maven-plugin in each service when it has an application main class.
-         Until then, Maven can validate/compile/package the empty scaffolding as ordinary JARs. -->
+    <!-- No application code or runtime boundary is implemented in these modules.
+         Enable spring-boot-maven-plugin per service after a future extraction. -->
 </project>

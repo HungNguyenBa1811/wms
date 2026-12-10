@@ -11,7 +11,7 @@
 
     <artifactId>purchase-order-service</artifactId>
     <name>purchase-order-service</name>
-    <description>Purchase orders, items and receiving (scaffolding only).</description>
+    <description>Future purchase order service scaffolding. Active code is in the root monolith's purchaseorder package.</description>
 
     <dependencies>
         <dependency>

@@ -1,18 +1,16 @@
 package com.hung.wms.concurrency;
 
-import com.hung.wms.enums.PurchaseOrderStatus;
-import com.hung.wms.exception.ResourceInUseException;
-import com.hung.wms.exception.ResourceNotFoundException;
-import com.hung.wms.entity.ProductEntity;
-import com.hung.wms.entity.SupplierEntity;
-import com.hung.wms.entity.WarehouseEntity;
+import com.hung.wms.common.exception.ResourceInUseException;
+import com.hung.wms.common.exception.ResourceNotFoundException;
+import com.hung.wms.product.entity.ProductEntity;
+import com.hung.wms.purchaseorder.enums.PurchaseOrderStatus;
+import com.hung.wms.supplier.entity.SupplierEntity;
+import com.hung.wms.warehouse.entity.WarehouseEntity;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
-import java.util.concurrent.Future;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
 @DisplayName("Xóa mềm song song với tạo PO / add item")
