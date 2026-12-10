@@ -4,5 +4,5 @@ import com.hung.wms.warehouse.entity.WarehouseEntity;
 import java.util.Optional;
 
 public interface WarehouseLookupService {
-    Optional<WarehouseEntity> findActiveById(String id);
+    Optional<WarehouseEntity> findActiveByIdForShare(String id);
 }

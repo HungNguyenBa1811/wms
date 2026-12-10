@@ -117,8 +117,8 @@ class PurchaseOrderServiceImplTest {
             WarehouseEntity warehouse = warehouse();
             ProductEntity productA = product(PRODUCT_A);
             ProductEntity productB = product(PRODUCT_B);
-            when(supplierLookupService.findActiveById(SUPPLIER_ID)).thenReturn(Optional.of(supplier));
-            when(warehouseLookupService.findActiveById(WAREHOUSE_ID)).thenReturn(Optional.of(warehouse));
+            when(supplierLookupService.findActiveByIdForShare(SUPPLIER_ID)).thenReturn(Optional.of(supplier));
+            when(warehouseLookupService.findActiveByIdForShare(WAREHOUSE_ID)).thenReturn(Optional.of(warehouse));
             // 1 locking query for all products of the request
             when(productLookupService.findAllActiveByIdInForUpdate(Set.of(PRODUCT_A, PRODUCT_B)))
                     .thenReturn(List.of(productA, productB));
@@ -150,7 +150,7 @@ class PurchaseOrderServiceImplTest {
         @DisplayName("supplier không tồn tại hoặc đã xóa mềm -> ResourceNotFoundException (404)")
         void supplierNotFound() {
             // given
-            when(supplierLookupService.findActiveById(SUPPLIER_ID)).thenReturn(Optional.empty());
+            when(supplierLookupService.findActiveByIdForShare(SUPPLIER_ID)).thenReturn(Optional.empty());
             PurchaseOrderRequest request = poRequest(itemRequest(PRODUCT_A, 1, "1.00"));
 
             // when / then
@@ -165,8 +165,8 @@ class PurchaseOrderServiceImplTest {
         @DisplayName("warehouse không tồn tại hoặc đã xóa mềm -> ResourceNotFoundException (404)")
         void warehouseNotFound() {
             // given
-            when(supplierLookupService.findActiveById(SUPPLIER_ID)).thenReturn(Optional.of(supplier()));
-            when(warehouseLookupService.findActiveById(WAREHOUSE_ID)).thenReturn(Optional.empty());
+            when(supplierLookupService.findActiveByIdForShare(SUPPLIER_ID)).thenReturn(Optional.of(supplier()));
+            when(warehouseLookupService.findActiveByIdForShare(WAREHOUSE_ID)).thenReturn(Optional.empty());
             PurchaseOrderRequest request = poRequest(itemRequest(PRODUCT_A, 1, "1.00"));
 
             // when / then
@@ -180,8 +180,8 @@ class PurchaseOrderServiceImplTest {
         @DisplayName("product không tồn tại hoặc đã xóa mềm -> ResourceNotFoundException (404)")
         void productNotFound() {
             // given
-            when(supplierLookupService.findActiveById(SUPPLIER_ID)).thenReturn(Optional.of(supplier()));
-            when(warehouseLookupService.findActiveById(WAREHOUSE_ID)).thenReturn(Optional.of(warehouse()));
+            when(supplierLookupService.findActiveByIdForShare(SUPPLIER_ID)).thenReturn(Optional.of(supplier()));
+            when(warehouseLookupService.findActiveByIdForShare(WAREHOUSE_ID)).thenReturn(Optional.of(warehouse()));
             when(productLookupService.findAllActiveByIdInForUpdate(Set.of(PRODUCT_A))).thenReturn(List.of());
             PurchaseOrderRequest request = poRequest(itemRequest(PRODUCT_A, 1, "1.00"));
 

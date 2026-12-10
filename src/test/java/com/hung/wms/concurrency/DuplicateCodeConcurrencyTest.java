@@ -6,7 +6,6 @@ import com.hung.wms.warehouse.dto.request.WarehouseRequest;
 import java.math.BigDecimal;
 import java.util.concurrent.Future;
 import java.util.UUID;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -15,9 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class DuplicateCodeConcurrencyTest extends ConcurrencyTestSupport {
 
     @Test
-    @Disabled("Chưa fix: request thua nhận DataIntegrityViolationException (500) thay vì ResourceDuplicateException (409). "
-            + "Bỏ @Disabled khi bắt đầu sửa.")
-    @DisplayName("[Chưa fix] 2 request tạo product cùng productCode: 1 thành công, 1 nhận 409")
+    @DisplayName("2 request tạo product cùng productCode: 1 thành công, 1 nhận 409")
     void createProductWithSameCode_loserGetsDuplicate() {
         String code = "DUP-" + UUID.randomUUID().toString().substring(0, 8);
 
@@ -34,9 +31,7 @@ class DuplicateCodeConcurrencyTest extends ConcurrencyTestSupport {
     }
 
     @Test
-    @Disabled("Chưa fix: request thua nhận DataIntegrityViolationException (500) thay vì ResourceDuplicateException (409). "
-            + "Bỏ @Disabled khi bắt đầu sửa.")
-    @DisplayName("[Chưa fix] 2 request tạo warehouse cùng warehouseCode: 1 thành công, 1 nhận 409")
+    @DisplayName("2 request tạo warehouse cùng warehouseCode: 1 thành công, 1 nhận 409")
     void createWarehouseWithSameCode_loserGetsDuplicate() {
         String code = "DUP-" + UUID.randomUUID().toString().substring(0, 8);
 

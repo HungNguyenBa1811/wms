@@ -92,7 +92,7 @@ class SupplierServiceImplTest {
         @DisplayName("không tồn tại hoặc đã xóa -> ResourceNotFoundException (404)")
         void notFound() {
             // given
-            when(supplierRepository.findByIdAndIsDeletedFalse(SUPPLIER_ID)).thenReturn(Optional.empty());
+            when(supplierRepository.findByIdAndIsDeletedFalseForUpdate(SUPPLIER_ID)).thenReturn(Optional.empty());
 
             // when / then
             assertThatThrownBy(() -> supplierService.deleteSupplierById(SUPPLIER_ID))
@@ -104,7 +104,7 @@ class SupplierServiceImplTest {
         void hasPendingPurchaseOrder() {
             // given
             SupplierEntity entity = supplier();
-            when(supplierRepository.findByIdAndIsDeletedFalse(SUPPLIER_ID)).thenReturn(Optional.of(entity));
+            when(supplierRepository.findByIdAndIsDeletedFalseForUpdate(SUPPLIER_ID)).thenReturn(Optional.of(entity));
             when(purchaseOrderUsageService.hasPendingOrdersForSupplier(SUPPLIER_ID)).thenReturn(true);
 
             // when / then
@@ -120,7 +120,7 @@ class SupplierServiceImplTest {
         void softDeletes() {
             // given
             SupplierEntity entity = supplier();
-            when(supplierRepository.findByIdAndIsDeletedFalse(SUPPLIER_ID)).thenReturn(Optional.of(entity));
+            when(supplierRepository.findByIdAndIsDeletedFalseForUpdate(SUPPLIER_ID)).thenReturn(Optional.of(entity));
             when(purchaseOrderUsageService.hasPendingOrdersForSupplier(SUPPLIER_ID)).thenReturn(false);
 
             // when

@@ -3,6 +3,8 @@ package com.hung.wms;
 import com.hung.wms.inventory.service.InventoryService;
 import com.hung.wms.product.service.ProductLookupService;
 import com.hung.wms.stockmovement.service.StockMovementService;
+import com.hung.wms.supplier.service.SupplierLookupService;
+import com.hung.wms.warehouse.service.WarehouseLookupService;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +23,10 @@ class ServiceTransactionBoundaryTest {
     private StockMovementService stockMovementService;
     @Autowired
     private ProductLookupService productLookupService;
+    @Autowired
+    private SupplierLookupService supplierLookupService;
+    @Autowired
+    private WarehouseLookupService warehouseLookupService;
 
     @Test
     void inventoryUpdateRequiresTheCallingBusinessTransaction() {
@@ -40,4 +46,15 @@ class ServiceTransactionBoundaryTest {
                 .isInstanceOf(IllegalTransactionStateException.class);
     }
 
+    @Test
+    void supplierShareLockCannotBeAcquiredOutsideTheCallingTransaction() {
+        assertThatThrownBy(() -> supplierLookupService.findActiveByIdForShare("supplier-1"))
+                .isInstanceOf(IllegalTransactionStateException.class);
+    }
+
+    @Test
+    void warehouseShareLockCannotBeAcquiredOutsideTheCallingTransaction() {
+        assertThatThrownBy(() -> warehouseLookupService.findActiveByIdForShare("warehouse-1"))
+                .isInstanceOf(IllegalTransactionStateException.class);
+    }
 }

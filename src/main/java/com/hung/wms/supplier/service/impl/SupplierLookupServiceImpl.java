@@ -6,6 +6,7 @@ import com.hung.wms.supplier.service.SupplierLookupService;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -13,9 +14,10 @@ public class SupplierLookupServiceImpl implements SupplierLookupService {
     @Autowired
     private SupplierRepository repository;
 
+    // MANDATORY: the shared lock only means something inside the caller's transaction (create PO)
     @Override
-    @Transactional(readOnly = true)
-    public Optional<SupplierEntity> findActiveById(String id) {
-        return repository.findByIdAndIsDeletedFalse(id);
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<SupplierEntity> findActiveByIdForShare(String id) {
+        return repository.findByIdAndIsDeletedFalseForShare(id);
     }
 }

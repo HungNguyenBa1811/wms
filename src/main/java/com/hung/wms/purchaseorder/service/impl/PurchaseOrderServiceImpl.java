@@ -71,11 +71,13 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
     @Transactional
     public PurchaseOrderResponse createPurchaseOrder(PurchaseOrderRequest request) {
         PurchaseOrderEntity purchaseOrder = purchaseOrderMapper.toEntity(request);
+        // FOR SHARE until commit: a delete of this supplier / warehouse (FOR UPDATE) running at the same time
+        // either waits for this PO and then sees it as PENDING (409), or finishes first and this lookup gets 404
         SupplierEntity supplier = supplierLookupService
-                .findActiveById(request.getSupplierId())
+                .findActiveByIdForShare(request.getSupplierId())
                 .orElseThrow(() -> new ResourceNotFoundException("Supplier not found with id: " + request.getSupplierId()));
         WarehouseEntity warehouse = warehouseLookupService
-                .findActiveById(request.getWarehouseId())
+                .findActiveByIdForShare(request.getWarehouseId())
                 .orElseThrow(() -> new ResourceNotFoundException("Warehouse not found with id: " + request.getWarehouseId()));
         purchaseOrder.setSupplier(supplier);
         purchaseOrder.setWarehouse(warehouse);

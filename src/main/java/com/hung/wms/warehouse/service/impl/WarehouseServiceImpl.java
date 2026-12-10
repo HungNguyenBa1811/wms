@@ -2,6 +2,7 @@ package com.hung.wms.warehouse.service.impl;
 
 import com.hung.wms.common.dto.response.PageResponse;
 import com.hung.wms.common.exception.ResourceDuplicateException;
+import com.hung.wms.common.repository.ConstraintViolations;
 import com.hung.wms.common.exception.ResourceInUseException;
 import com.hung.wms.common.exception.ResourceNotFoundException;
 import com.hung.wms.inventory.service.InventoryService;
@@ -16,6 +17,7 @@ import com.hung.wms.warehouse.repository.WarehouseRepository;
 import com.hung.wms.warehouse.service.WarehouseService;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -44,7 +46,15 @@ public class WarehouseServiceImpl implements WarehouseService {
         if (warehouseRepository.existsByWarehouseCode(warehouse.getWarehouseCode()))
             throw new ResourceDuplicateException("Warehouse already exists");
         WarehouseEntity warehouseEntity = warehouseMapper.toEntity(warehouse);
-        return warehouseMapper.toResponse(warehouseRepository.save(warehouseEntity));
+        // existsByWarehouseCode does not see a warehouse another request is creating right now. Flush here so the
+        // unique key on warehouse_code fails inside this method (409) instead of at commit (500)
+        try {
+            return warehouseMapper.toResponse(warehouseRepository.saveAndFlush(warehouseEntity));
+        } catch (DataIntegrityViolationException ex) {
+            if (ConstraintViolations.isUniqueViolation(ex))
+                throw new ResourceDuplicateException("Warehouse already exists");
+            throw ex;
+        }
     }
 
     @Override
@@ -79,8 +89,9 @@ public class WarehouseServiceImpl implements WarehouseService {
     @Override
     @Transactional
     public void deleteWarehouseById(String id) {
+        // FOR UPDATE: waits for a create PO holding this row (FOR SHARE), so the pending PO check below sees it
         WarehouseEntity warehouse = warehouseRepository
-                .findByIdAndIsDeletedFalse(id)
+                .findByIdAndIsDeletedFalseForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Warehouse not found with id: " + id));
         if (inventoryService.hasStockForWarehouse(id))
             throw new ResourceInUseException("Cannot delete warehouse " + id + ": it still has stock in inventory");

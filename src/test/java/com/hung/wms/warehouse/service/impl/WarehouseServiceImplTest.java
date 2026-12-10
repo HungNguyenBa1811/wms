@@ -57,7 +57,7 @@ class WarehouseServiceImplTest {
             // when / then
             assertThatThrownBy(() -> warehouseService.createWarehouse(request("WH-001")))
                     .isInstanceOf(ResourceDuplicateException.class);
-            verify(warehouseRepository, never()).save(any());
+            verify(warehouseRepository, never()).saveAndFlush(any());
         }
 
         @Test
@@ -69,7 +69,7 @@ class WarehouseServiceImplTest {
             WarehouseResponse response = new WarehouseResponse();
             when(warehouseRepository.existsByWarehouseCode("WH-009")).thenReturn(false);
             when(warehouseMapper.toEntity(request)).thenReturn(entity);
-            when(warehouseRepository.save(entity)).thenReturn(entity);
+            when(warehouseRepository.saveAndFlush(entity)).thenReturn(entity);
             when(warehouseMapper.toResponse(entity)).thenReturn(response);
 
             // when
@@ -144,7 +144,7 @@ class WarehouseServiceImplTest {
         @DisplayName("không tồn tại hoặc đã xóa -> ResourceNotFoundException (404)")
         void notFound() {
             // given
-            when(warehouseRepository.findByIdAndIsDeletedFalse(WAREHOUSE_ID)).thenReturn(Optional.empty());
+            when(warehouseRepository.findByIdAndIsDeletedFalseForUpdate(WAREHOUSE_ID)).thenReturn(Optional.empty());
 
             // when / then
             assertThatThrownBy(() -> warehouseService.deleteWarehouseById(WAREHOUSE_ID))
@@ -156,7 +156,7 @@ class WarehouseServiceImplTest {
         void stillHasStock() {
             // given
             WarehouseEntity entity = warehouse();
-            when(warehouseRepository.findByIdAndIsDeletedFalse(WAREHOUSE_ID)).thenReturn(Optional.of(entity));
+            when(warehouseRepository.findByIdAndIsDeletedFalseForUpdate(WAREHOUSE_ID)).thenReturn(Optional.of(entity));
             when(inventoryService.hasStockForWarehouse(WAREHOUSE_ID)).thenReturn(true);
 
             // when / then
@@ -172,7 +172,7 @@ class WarehouseServiceImplTest {
         void hasPendingPurchaseOrder() {
             // given
             WarehouseEntity entity = warehouse();
-            when(warehouseRepository.findByIdAndIsDeletedFalse(WAREHOUSE_ID)).thenReturn(Optional.of(entity));
+            when(warehouseRepository.findByIdAndIsDeletedFalseForUpdate(WAREHOUSE_ID)).thenReturn(Optional.of(entity));
             when(inventoryService.hasStockForWarehouse(WAREHOUSE_ID)).thenReturn(false);
             when(purchaseOrderUsageService.hasPendingOrdersForWarehouse(WAREHOUSE_ID)).thenReturn(true);
 
@@ -189,7 +189,7 @@ class WarehouseServiceImplTest {
         void softDeletes() {
             // given
             WarehouseEntity entity = warehouse();
-            when(warehouseRepository.findByIdAndIsDeletedFalse(WAREHOUSE_ID)).thenReturn(Optional.of(entity));
+            when(warehouseRepository.findByIdAndIsDeletedFalseForUpdate(WAREHOUSE_ID)).thenReturn(Optional.of(entity));
             when(inventoryService.hasStockForWarehouse(WAREHOUSE_ID)).thenReturn(false);
             when(purchaseOrderUsageService.hasPendingOrdersForWarehouse(WAREHOUSE_ID)).thenReturn(false);
 

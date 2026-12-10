@@ -8,7 +8,6 @@ import com.hung.wms.supplier.entity.SupplierEntity;
 import com.hung.wms.warehouse.entity.WarehouseEntity;
 import java.util.concurrent.Future;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -87,46 +86,76 @@ class SoftDeleteConcurrencyTest extends ConcurrencyTestSupport {
                 product.getId(), PurchaseOrderStatus.PENDING)).isFalse();
     }
 
-    // ---------- Warehouse / Supplier: chưa có lock, còn khe hở ----------
+    // ---------- Warehouse / Supplier: xóa FOR UPDATE, tạo PO FOR SHARE ----------
 
     @Test
-    @Disabled("Chưa fix: deleteWarehouseById và createPurchaseOrder đọc warehouse không lock, "
-            + "cả hai cùng commit -> warehouse đã xóa nhưng vẫn có PO PENDING. Bỏ @Disabled khi bắt đầu sửa.")
-    @DisplayName("[Chưa fix] Xóa warehouse song song với tạo PO vào warehouse đó: không được cùng thành công")
-    void deleteWarehouseAndCreatePurchaseOrder_mustNotBothSucceed() {
+    @DisplayName("Xóa warehouse đang chạy thì tạo PO vào warehouse đó: tạo PO chờ lock rồi bị 404")
+    void deleteWarehouseThenCreatePurchaseOrder_createWaits_thenNotFound() {
         HeldTransaction deleting = holdTransaction(() -> warehouseService.deleteWarehouseById(warehouse.getId()));
         Future<String> creating = async(() -> newEmptyPurchaseOrder(supplier.getId(), warehouse.getId()));
 
-        letItRun(creating);
-        Throwable deleteResult = deleting.commit();
-        Throwable createResult = outcome(creating);
+        assertBlocked(creating);
+        assertThat(deleting.commit()).isNull();
+        assertThat(outcome(creating)).isInstanceOf(ResourceNotFoundException.class);
 
-        assertThat(deleteResult == null && createResult == null)
-                .as("delete (%s) and create PO (%s) both succeeded", deleteResult, createResult)
-                .isFalse();
-        boolean deleted = warehouseRepository.findById(warehouse.getId()).orElseThrow().getIsDeleted();
-        boolean hasPendingPo = purchaseOrderRepository.existsByWarehouse_IdAndStatus(warehouse.getId(), PurchaseOrderStatus.PENDING);
-        assertThat(deleted && hasPendingPo).as("deleted warehouse still has a PENDING purchase order").isFalse();
+        assertThat(isWarehouseDeleted()).isTrue();
+        assertThat(purchaseOrderRepository.existsByWarehouse_IdAndStatus(warehouse.getId(), PurchaseOrderStatus.PENDING)).isFalse();
     }
 
     @Test
-    @Disabled("Chưa fix: deleteSupplierById và createPurchaseOrder đọc supplier không lock, "
-            + "cả hai cùng commit -> supplier đã xóa nhưng vẫn có PO PENDING. Bỏ @Disabled khi bắt đầu sửa.")
-    @DisplayName("[Chưa fix] Xóa supplier song song với tạo PO của supplier đó: không được cùng thành công")
-    void deleteSupplierAndCreatePurchaseOrder_mustNotBothSucceed() {
+    @DisplayName("Tạo PO vào warehouse đang chạy thì xóa warehouse: xóa chờ lock rồi bị 409")
+    void createPurchaseOrderThenDeleteWarehouse_deleteWaits_thenInUse() {
+        HeldTransaction creating = holdTransaction(() -> newEmptyPurchaseOrder(supplier.getId(), warehouse.getId()));
+        Future<Void> deleting = async(() -> warehouseService.deleteWarehouseById(warehouse.getId()));
+
+        assertBlocked(deleting);
+        assertThat(creating.commit()).isNull();
+        assertThat(outcome(deleting)).isInstanceOf(ResourceInUseException.class);
+        assertThat(isWarehouseDeleted()).isFalse();
+    }
+
+    @Test
+    @DisplayName("Xóa supplier đang chạy thì tạo PO của supplier đó: tạo PO chờ lock rồi bị 404")
+    void deleteSupplierThenCreatePurchaseOrder_createWaits_thenNotFound() {
         HeldTransaction deleting = holdTransaction(() -> supplierService.deleteSupplierById(supplier.getId()));
         Future<String> creating = async(() -> newEmptyPurchaseOrder(supplier.getId(), warehouse.getId()));
 
-        letItRun(creating);
-        Throwable deleteResult = deleting.commit();
-        Throwable createResult = outcome(creating);
+        assertBlocked(creating);
+        assertThat(deleting.commit()).isNull();
+        assertThat(outcome(creating)).isInstanceOf(ResourceNotFoundException.class);
 
-        assertThat(deleteResult == null && createResult == null)
-                .as("delete (%s) and create PO (%s) both succeeded", deleteResult, createResult)
-                .isFalse();
-        boolean deleted = supplierRepository.findById(supplier.getId()).orElseThrow().getIsDeleted();
-        boolean hasPendingPo = purchaseOrderRepository.existsBySupplier_IdAndStatus(supplier.getId(), PurchaseOrderStatus.PENDING);
-        assertThat(deleted && hasPendingPo).as("deleted supplier still has a PENDING purchase order").isFalse();
+        assertThat(isSupplierDeleted()).isTrue();
+        assertThat(purchaseOrderRepository.existsBySupplier_IdAndStatus(supplier.getId(), PurchaseOrderStatus.PENDING)).isFalse();
+    }
+
+    @Test
+    @DisplayName("Tạo PO của supplier đang chạy thì xóa supplier: xóa chờ lock rồi bị 409")
+    void createPurchaseOrderThenDeleteSupplier_deleteWaits_thenInUse() {
+        HeldTransaction creating = holdTransaction(() -> newEmptyPurchaseOrder(supplier.getId(), warehouse.getId()));
+        Future<Void> deleting = async(() -> supplierService.deleteSupplierById(supplier.getId()));
+
+        assertBlocked(deleting);
+        assertThat(creating.commit()).isNull();
+        assertThat(outcome(deleting)).isInstanceOf(ResourceInUseException.class);
+        assertThat(isSupplierDeleted()).isFalse();
+    }
+
+    @Test
+    @DisplayName("2 PO cùng warehouse / supplier tạo song song: FOR SHARE không chặn nhau")
+    void twoPurchaseOrdersOnSameWarehouse_doNotBlockEachOther() {
+        HeldTransaction first = holdTransaction(() -> newEmptyPurchaseOrder(supplier.getId(), warehouse.getId()));
+        Future<String> second = async(() -> newEmptyPurchaseOrder(supplier.getId(), warehouse.getId()));
+
+        assertThat(outcome(second)).isNull();
+        assertThat(first.commit()).isNull();
+    }
+
+    private boolean isWarehouseDeleted() {
+        return warehouseRepository.findById(warehouse.getId()).orElseThrow().getIsDeleted();
+    }
+
+    private boolean isSupplierDeleted() {
+        return supplierRepository.findById(supplier.getId()).orElseThrow().getIsDeleted();
     }
 
     private boolean isProductDeleted() {

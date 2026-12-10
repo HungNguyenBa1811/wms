@@ -69,8 +69,9 @@ public class SupplierServiceImpl implements SupplierService {
     @Override
     @Transactional
     public void deleteSupplierById(String id) {
+        // FOR UPDATE: waits for a create PO holding this row (FOR SHARE), so the pending PO check below sees it
         SupplierEntity supplier = supplierRepository
-                .findByIdAndIsDeletedFalse(id)
+                .findByIdAndIsDeletedFalseForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Supplier not found with id: " + id));
         if (purchaseOrderUsageService.hasPendingOrdersForSupplier(id))
             throw new ResourceInUseException("Cannot delete supplier " + id + ": it has a pending purchase order");

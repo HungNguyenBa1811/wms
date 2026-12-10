@@ -21,4 +21,10 @@ public interface SoftDeleteRepository<T extends SoftDeleteEntity, ID> extends Ba
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT e FROM #{#entityName} e WHERE e.id = :id AND e.isDeleted = false")
     Optional<T> findByIdAndIsDeletedFalseForUpdate(@Param("id") ID id);
+
+    // Same as above + SELECT ... FOR SHARE (create PO reads its supplier / warehouse): many POs can hold it on
+    // the same row at once, but a delete (FOR UPDATE) waits for them and they wait for a running delete
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("SELECT e FROM #{#entityName} e WHERE e.id = :id AND e.isDeleted = false")
+    Optional<T> findByIdAndIsDeletedFalseForShare(@Param("id") ID id);
 }

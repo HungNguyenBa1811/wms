@@ -14,8 +14,11 @@ import com.hung.wms.product.mapper.ProductMapper;
 import com.hung.wms.product.repository.ProductRepository;
 import com.hung.wms.purchaseorder.service.PurchaseOrderUsageService;
 import java.math.BigDecimal;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.Optional;
+import org.hibernate.exception.ConstraintViolationException;
+import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.Nested;
@@ -24,6 +27,7 @@ import org.mockito.InjectMocks;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.Mock;
 import org.modelmapper.ModelMapper;
+import org.springframework.dao.DataIntegrityViolationException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -67,7 +71,7 @@ class ProductServiceImplTest {
             // when / then
             assertThatThrownBy(() -> productService.createProduct(request))
                     .isInstanceOf(ResourceDuplicateException.class);
-            verify(productRepository, never()).save(any());
+            verify(productRepository, never()).saveAndFlush(any());
         }
 
         @Test
@@ -83,7 +87,7 @@ class ProductServiceImplTest {
             assertThatThrownBy(() -> productService.createProduct(request))
                     .isInstanceOf(ResourceNotFoundException.class)
                     .hasMessageContaining(CATEGORY_ID);
-            verify(productRepository, never()).save(any());
+            verify(productRepository, never()).saveAndFlush(any());
         }
 
         @Test
@@ -97,7 +101,7 @@ class ProductServiceImplTest {
             when(productMapper.toEntity(request)).thenReturn(entity);
             when(productRepository.existsByProductCode("P-001")).thenReturn(false);
             when(categoryLookupService.findActiveById(CATEGORY_ID)).thenReturn(Optional.of(category));
-            when(productRepository.save(entity)).thenReturn(entity);
+            when(productRepository.saveAndFlush(entity)).thenReturn(entity);
             when(productMapper.toResponse(entity)).thenReturn(response);
 
             // when
@@ -109,6 +113,38 @@ class ProductServiceImplTest {
         }
 
         @Test
+        @DisplayName("request khác vừa tạo cùng productCode (unique key chặn lúc flush) -> ResourceDuplicateException (409)")
+        void duplicateCodeCreatedConcurrently() {
+            // given: existsByProductCode did not see the other request's row yet
+            ProductRequest request = request("P-001", CATEGORY_ID);
+            ProductEntity entity = new ProductEntity();
+            when(productMapper.toEntity(request)).thenReturn(entity);
+            when(productRepository.existsByProductCode("P-001")).thenReturn(false);
+            when(categoryLookupService.findActiveById(CATEGORY_ID)).thenReturn(Optional.of(category()));
+            when(productRepository.saveAndFlush(entity)).thenThrow(integrityViolation(ConstraintKind.UNIQUE));
+
+            // when / then
+            assertThatThrownBy(() -> productService.createProduct(request))
+                    .isInstanceOf(ResourceDuplicateException.class);
+        }
+
+        @Test
+        @DisplayName("lỗi ràng buộc khác unique lúc flush -> ném lại nguyên lỗi, không đổi thành 409")
+        void otherIntegrityViolationIsRethrown() {
+            // given
+            ProductRequest request = request("P-001", CATEGORY_ID);
+            ProductEntity entity = new ProductEntity();
+            DataIntegrityViolationException violation = integrityViolation(ConstraintKind.FOREIGN_KEY);
+            when(productMapper.toEntity(request)).thenReturn(entity);
+            when(productRepository.existsByProductCode("P-001")).thenReturn(false);
+            when(categoryLookupService.findActiveById(CATEGORY_ID)).thenReturn(Optional.of(category()));
+            when(productRepository.saveAndFlush(entity)).thenThrow(violation);
+
+            // when / then
+            assertThatThrownBy(() -> productService.createProduct(request)).isSameAs(violation);
+        }
+
+        @Test
         @DisplayName("không gửi importedAt -> mặc định hôm nay")
         void importedAtDefaultsToToday() {
             // given
@@ -117,7 +153,7 @@ class ProductServiceImplTest {
             when(productMapper.toEntity(request)).thenReturn(entity);
             when(productRepository.existsByProductCode("P-001")).thenReturn(false);
             when(categoryLookupService.findActiveById(CATEGORY_ID)).thenReturn(Optional.of(category()));
-            when(productRepository.save(entity)).thenReturn(entity);
+            when(productRepository.saveAndFlush(entity)).thenReturn(entity);
 
             // when
             productService.createProduct(request);
@@ -141,7 +177,7 @@ class ProductServiceImplTest {
             assertThatThrownBy(() -> productService.createProduct(request))
                     .isInstanceOf(BadRequestException.class)
                     .hasMessage("Expiry date must not be before imported date");
-            verify(productRepository, never()).save(any());
+            verify(productRepository, never()).saveAndFlush(any());
         }
     }
 
@@ -312,4 +348,10 @@ class ProductServiceImplTest {
         return product;
     }
 
+    // What Spring throws when a flush hits a database constraint: Hibernate's exception wrapped as the cause
+    private static DataIntegrityViolationException integrityViolation(ConstraintKind kind) {
+        ConstraintViolationException cause = new ConstraintViolationException(
+                "constraint violated", new SQLException("constraint violated"), kind, "some_constraint");
+        return new DataIntegrityViolationException("could not execute statement", cause);
+    }
 }

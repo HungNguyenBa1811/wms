@@ -5,6 +5,7 @@ import com.hung.wms.category.service.CategoryLookupService;
 import com.hung.wms.common.dto.response.PageResponse;
 import com.hung.wms.common.exception.BadRequestException;
 import com.hung.wms.common.exception.ResourceDuplicateException;
+import com.hung.wms.common.repository.ConstraintViolations;
 import com.hung.wms.common.exception.ResourceInUseException;
 import com.hung.wms.common.exception.ResourceNotFoundException;
 import com.hung.wms.inventory.service.InventoryService;
@@ -20,6 +21,7 @@ import com.hung.wms.purchaseorder.service.PurchaseOrderUsageService;
 import java.time.LocalDate;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -61,7 +63,15 @@ public class ProductServiceImpl implements ProductService {
         if (productEntity.getImportedAt() == null)
             productEntity.setImportedAt(LocalDate.now());
         checkExpiryDate(productEntity);
-        return productMapper.toResponse(productRepository.save(productEntity));
+        // existsByProductCode does not see a product another request is creating right now. Flush here so the
+        // unique key on product_code fails inside this method (409) instead of at commit (500)
+        try {
+            return productMapper.toResponse(productRepository.saveAndFlush(productEntity));
+        } catch (DataIntegrityViolationException ex) {
+            if (ConstraintViolations.isUniqueViolation(ex))
+                throw new ResourceDuplicateException("Product code already exists");
+            throw ex;
+        }
     }
 
     @Override
