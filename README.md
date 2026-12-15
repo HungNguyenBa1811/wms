@@ -34,6 +34,16 @@ Backend quản lý kho viết bằng Spring Boot. Project tập trung vào busin
 
 ## Cài đặt và chạy
 
+Hệ thống đang tách dần từ monolith sang microservices (strangler). Hiện chạy 3 tiến trình:
+
+| Tiến trình | Module | Cổng | Database (schema) | Việc |
+|---|---|---|---|---|
+| API Gateway | `api-gateway/` | 8080 | - | Cổng vào duy nhất, kiểm tra JWT (401 sớm), chuyển request theo path |
+| Identity service | `services/identity-service/` | 8081 | `wms_identity` | User, đăng ký, đăng nhập, ký JWT |
+| Monolith | `monolith/` | 8090 | `wms` | Dữ liệu nền, purchase order, tồn kho, lô, stock movement |
+
+Client (Postman, Swagger, frontend) chỉ gọi `http://localhost:8080`. Gateway chuyển `/api/auth/**` sang identity, các path còn lại (`/api/categories`, `/api/products`, `/api/warehouses`, `/api/suppliers`, `/api/purchase-orders`, `/api/inventory`, `/api/inventory-lots`, `/api/stock-movements`) sang monolith.
+
 1. Clone project
 
    ```bash
@@ -41,57 +51,54 @@ Backend quản lý kho viết bằng Spring Boot. Project tập trung vào busin
    cd wms
    ```
 
-2. Tạo database
+2. MySQL
+
+   Một MySQL, mỗi service một schema riêng. Identity tự tạo `wms_identity` khi khởi động (`createDatabaseIfNotExist=true`), monolith cần có sẵn `wms`:
 
    ```sql
    CREATE DATABASE wms;
    ```
 
-   Hoặc dùng Docker, MySQL sẽ tự tạo database `wms` với user `wms` / `wms`:
+   Hoặc dùng Docker (tạo database `wms`, user `wms` / `wms`):
 
    ```bash
-   docker compose up -d
+   docker compose -f infra/docker-compose.yml up -d
    ```
 
-3. Tạo file cấu hình kết nối DB và khóa ký JWT
+3. Tạo file cấu hình local cho từng module
 
-   Copy `src/main/resources/application-uat.example.yaml` thành `src/main/resources/application-uat.yaml` rồi điền username / password MySQL và một chuỗi bí mật Base64 (tạo bằng `openssl rand -base64 64`):
+   Copy file `application-uat.example.yaml` thành `application-uat.yaml` trong 3 thư mục sau rồi điền username / password MySQL và khóa ký JWT:
 
-   ```yaml
-   spring:
-     datasource:
-       url: jdbc:mysql://localhost:3306/wms
-       username: <username>
-       password: <password>
+   - `monolith/src/main/resources/`
+   - `services/identity-service/src/main/resources/`
+   - `api-gateway/src/main/resources/` (chỉ có `jwt.secret`)
 
-   jwt:
-     secret: <base64-secret>
-   ```
+   **`jwt.secret` phải giống nhau ở cả 3 file** (HS512, khóa dùng chung): identity ký token, gateway và monolith chỉ verify. Tạo khóa bằng `openssl rand -base64 64`. Các file `application-uat.yaml` đã nằm trong `.gitignore`. Thời hạn token đặt ở `jwt.expiration` trong `application.yaml` của identity (mặc định `10d`).
 
-   File `application-uat.yaml` đã nằm trong `.gitignore`, không bị commit lên repo. Thời hạn token đặt ở `jwt.expiration` trong `application.yaml` (mặc định `10d`).
+   File mẫu của monolith còn có `spring.datasource.hikari.data-source-properties.rewriteBatchedStatements: true`: driver MySQL gộp 1 JDBC batch thành 1 câu INSERT nhiều dòng. Nên giữ, thiếu cờ này thì batch của Hibernate vẫn chạy nhưng driver gửi từng câu một.
 
-   File mẫu còn có `spring.datasource.hikari.data-source-properties.rewriteBatchedStatements: true`: driver MySQL gộp 1 JDBC batch thành 1 câu INSERT nhiều dòng. Nên giữ, thiếu cờ này thì batch của Hibernate vẫn chạy nhưng driver gửi từng câu một.
-
-   Cấu hình chung trong `application.yaml`:
+   Cấu hình chung trong `monolith/src/main/resources/application.yaml`:
 
    - `spring.jpa.open-in-view: false`: mọi query chạy trong transaction của service, không lazy load ở tầng controller / JSON
    - `hibernate.jdbc.batch_size: 50`, `order_inserts`, `order_updates`: INSERT / UPDATE được gom thành JDBC batch khi flush (dùng ở tạo PO và receive)
 
-4. Chạy ứng dụng
+4. Build và chạy
 
    ```bash
-   # Linux / macOS / Git Bash
-   ./mvnw spring-boot:run
+   # Build mọi module từ root (gồm test)
+   ./mvnw clean verify
 
-   # Windows PowerShell / CMD
-   mvnw.cmd spring-boot:run
+   # Mỗi lệnh 1 terminal (Windows: mvnw.cmd)
+   ./mvnw spring-boot:run -pl services/identity-service
+   ./mvnw spring-boot:run -pl monolith
+   ./mvnw spring-boot:run -pl api-gateway
    ```
 
-   Server chạy tại `http://localhost:8081`.
+   Hoặc chạy 3 class `IdentityServiceApplication`, `WmsApplication`, `ApiGatewayApplication` trong IntelliJ. Thứ tự không bắt buộc; service nào chưa lên thì request tới nó qua gateway bị lỗi.
 
 ### Lưu ý về dữ liệu
 
-Cấu hình hiện tại dùng `spring.jpa.hibernate.ddl-auto: create`, nghĩa là **mỗi lần khởi động, toàn bộ bảng bị xóa và tạo lại**. Sau đó `data.sql` tự chạy để nạp dữ liệu mẫu (category, product, warehouse, supplier, hai user, PO đã nhận cùng tồn kho, lô và stock movement tương ứng). Các ID trong dữ liệu mẫu là cố định để Postman collection dùng lại được.
+Cấu hình hiện tại dùng `spring.jpa.hibernate.ddl-auto: create`, nghĩa là **mỗi lần khởi động, toàn bộ bảng bị xóa và tạo lại**. Sau đó `data.sql` tự chạy để nạp dữ liệu mẫu: monolith nạp category, product, warehouse, supplier, PO đã nhận cùng tồn kho, lô và stock movement tương ứng; identity nạp hai user (cùng id mà monolith lưu trong `received_by_id` / `performed_by`). Các ID trong dữ liệu mẫu là cố định để Postman collection dùng lại được.
 
 Hai tài khoản có sẵn để thử:
 
@@ -106,22 +113,22 @@ Hai tài khoản có sẵn để thử:
 ./mvnw test
 ```
 
-- Mặc định chạy trên profile `test` (H2 in-memory, MySQL mode, cấu hình ở `src/test/resources/application-test.yaml`), không cần MySQL và không cần `application-uat.yaml`
-- Gồm unit test service (JUnit 5 + Mockito), test controller bằng `@WebMvcTest` (status code, format `ErrorResponse`, 401 / 403) và `contextLoads`
-- Test concurrency (`src/test/java/com/hung/wms/concurrency`) gắn `@Tag("mysql")`, cần MySQL thật (row lock InnoDB) nên bị loại khỏi lần chạy mặc định. Chạy riêng khi MySQL đang bật và đã có `application-uat.yaml`:
+- Chạy test của mọi module: `common-web` (verify JWT), `monolith`, `identity-service` (auth, ký token), `api-gateway` (route + chặn 401, dùng 2 service giả bằng JDK `HttpServer`)
+- Mặc định dùng profile `test` (H2 in-memory, MySQL mode), không cần MySQL và không cần `application-uat.yaml`
+- Test concurrency của monolith (`monolith/src/test/java/com/hung/wms/concurrency`) gắn `@Tag("mysql")`, cần MySQL thật (row lock InnoDB) nên bị loại khỏi lần chạy mặc định. Chạy riêng khi MySQL đang bật và đã có `monolith/.../application-uat.yaml`:
 
 ```bash
-./mvnw test -Pmysql-tests
+./mvnw test -pl monolith -am -Pmysql-tests
 ```
 
 ## Kiểm thử API bằng Postman
 
-Import file `postman/wms.postman_collection.json` vào Postman. Collection gồm:
+Import file `postman/wms.postman_collection.json` vào Postman. `baseUrl` là gateway (`http://localhost:8080`), cần chạy cả 3 tiến trình. Collection gồm:
 
 - Product API: các case thành công và edge case (trùng code, category không tồn tại, ...)
 - Category API: CRUD, filter / phân trang, trùng tên 409, xóa category còn product 409
 - Auth: register, login, token sai / thiếu / sửa chữ ký -> 401, login kèm token hỏng vẫn 200, `STAFF` ghi dữ liệu nền -> 403, password quá 72 byte -> 400
-- Folder `JWT expiry`: chạy riêng khi server dùng token ngắn hạn, ví dụ `mvnw.cmd spring-boot:run -Dspring-boot.run.arguments=--jwt.expiration=10s`; token hết hạn -> 401. Với `jwt.expiration: 10d` mặc định thì test này được skip
+- Folder `JWT expiry`: chạy riêng khi server dùng token ngắn hạn, ví dụ `mvnw.cmd spring-boot:run -pl services/identity-service -Dspring-boot.run.arguments=--jwt.expiration=10s`; token hết hạn -> 401. Với `jwt.expiration: 10d` mặc định thì test này được skip
 - Purchase order flow: tạo PO, thêm item, các lỗi receive (không body, thiếu lô, product ngoài PO, hạn đã qua, trùng product), receive, receive lần hai, kiểm tra inventory, lô (FEFO, `expiryBefore`, tổng lô = tồn kho), stock movement có lô, PO thứ hai cùng số lô khác hạn (409) rồi cùng hạn (cộng vào lô)
 - Collection giả định DB mới khởi động (`ddl-auto: create`): chạy lại lần hai trên cùng DB thì folder Category fail vì tên `Toys` đã tồn tại
 
@@ -129,12 +136,14 @@ Import file `postman/wms.postman_collection.json` vào Postman. Collection gồm
 
 Mọi endpoint ngoài `/api/auth/**` và Swagger đều cần header `Authorization: Bearer <accessToken>`. Thiếu hoặc sai token trả 401, đúng token nhưng không đủ quyền trả 403. Cả hai trả body `ErrorResponse` giống các lỗi khác (do `SecurityErrorHandler` ghi, vì lỗi sinh ra trong security filter chain nên `GlobalExceptionHandler` không bắt được).
 
+Token được kiểm tra 2 lớp: gateway verify chữ ký và hạn, sai thì trả 401 ngay, không chuyển request đi; service nhận request (monolith, identity) verify lại và tự kiểm tra role. Gọi thẳng cổng 8090 / 8081 không có token vẫn bị 401. Gateway chỉ xác thực, không kiểm tra role.
+
 | Method | Endpoint | Mô tả |
 |---|---|---|
 | POST | `/auth/register` | Tạo tài khoản, role luôn là `STAFF` (server không nhận `role` từ client). Username 3 đến 50 ký tự, password 8 ký tự trở lên và tối đa 72 byte UTF-8 |
 | POST | `/auth/login` | Trả `{ accessToken, tokenType: "Bearer" }` |
 
-Có 2 role, lưu trong cột `role` của bảng `users`:
+Có 2 role, lưu trong cột `role` của bảng `users` (schema `wms_identity`, chỉ identity-service đọc / ghi):
 
 | Chức năng | `ADMIN` | `STAFF` |
 |---|---|---|
@@ -142,19 +151,19 @@ Có 2 role, lưu trong cột `role` của bảng `users`:
 | Tạo / sửa / xóa category, product, warehouse, supplier | x | - |
 | Tạo purchase order, thêm item, receive | x | x |
 
-Quy tắc nằm trong `WebSecurityConfig`: POST / PUT / DELETE lên 4 nhóm dữ liệu nền yêu cầu `hasRole("ADMIN")`, các request còn lại chỉ cần đăng nhập. Muốn nâng một user lên `ADMIN` thì sửa trực tiếp cột `role` trong DB, chưa có API, rồi user đó phải đăng nhập lại (xem dưới).
+Quy tắc nằm trong `WebSecurityConfig` của monolith: POST / PUT / DELETE lên 4 nhóm dữ liệu nền yêu cầu `hasRole("ADMIN")`, các request còn lại chỉ cần đăng nhập. Muốn nâng một user lên `ADMIN` thì sửa trực tiếp cột `role` trong DB, chưa có API, rồi user đó phải đăng nhập lại (xem dưới).
 
-Role nằm trong token: khi login, server ghi username (`sub`) và role (claim `role`) vào JWT. Mỗi request, `JwtAuthenticationFilter` chỉ verify chữ ký + hạn của token rồi lấy username và role từ đó, **không query bảng `users`**. Đánh đổi:
+User nằm trong token: khi login, identity ghi username (`sub`), role (claim `role`) và id user (claim `uid`) vào JWT. Mỗi request, `JwtAuthenticationFilter` (trong `common-web`, dùng chung cho gateway và các service) chỉ verify chữ ký + hạn của token rồi lấy user từ đó, **không query bảng `users`** (monolith không còn bảng này). Đánh đổi:
 
 - Đổi role trong DB chỉ có hiệu lực khi user đăng nhập lại để lấy token mới. Token cũ vẫn mang role cũ cho tới khi hết hạn (`jwt.expiration`, mặc định 10 ngày)
 - Tương tự, user bị xóa khỏi DB vẫn dùng được token cũ tới khi hết hạn (hiện chưa có API xóa user)
-- Token phát ra trước khi có claim `role` bị coi là không hợp lệ (401), chỉ cần đăng nhập lại
+- Token phát ra trước khi có claim `role` / `uid` bị coi là không hợp lệ (401), chỉ cần đăng nhập lại
 
-Swagger UI: `http://localhost:8081/swagger-ui.html`, bấm Authorize và dán `accessToken` để gọi thử các endpoint cần token.
+Swagger UI chưa đi qua gateway, mở trên từng service: monolith `http://localhost:8090/swagger-ui.html`, identity `http://localhost:8081/swagger-ui.html`; bấm Authorize và dán `accessToken` để gọi thử các endpoint cần token.
 
 ## API
 
-Base URL: `http://localhost:8081/api`
+Base URL: `http://localhost:8080/api` (gateway)
 
 ### Danh sách, filter và phân trang
 
@@ -342,7 +351,7 @@ Các cột audit được điền tự động bằng Spring Data JPA Auditing (
 - `createdBy` / `updatedBy`: **username** của người đang đăng nhập (`SecurityAuditorAware` đọc từ `SecurityContext`, chính là `sub` của JWT). Lưu username (String) thay vì FK tới `users`: không cần JOIN, và hợp với hướng tách service sau này (service khác không có bảng `users`)
 - Không có người đăng nhập (đăng ký tài khoản, `data.sql`, test gọi thẳng service) -> `createdBy` = `null`. Không dùng giá trị giả như `"system"` để không trùng với username thật
 
-Response của category, product, warehouse, supplier, purchase order (và item), inventory, stock movement đều có `createdAt` và `createdBy`. `StockMovement.performedBy` (id user, FK) vẫn giữ vì là dữ liệu nghiệp vụ của API; `PurchaseOrder.receivedBy` / `receivedAt` khác nghĩa với `createdBy` (người tạo PO khác người nhận hàng).
+Response của category, product, warehouse, supplier, purchase order (và item), inventory, stock movement đều có `createdAt` và `createdBy`. `StockMovement.performedBy` (id user) vẫn giữ vì là dữ liệu nghiệp vụ của API; `PurchaseOrder.receivedBy` (`{ id, username }`) / `receivedAt` khác nghĩa với `createdBy` (người tạo PO khác người nhận hàng). Cả hai là cột thường, không có FK: bảng `users` nằm ở schema `wms_identity`, id và username được chép từ token lúc receive.
 
 ## Business rules
 
@@ -430,13 +439,33 @@ Mọi lỗi nghiệp vụ là `AppException` (mang `HttpStatus`, `message` và `
 
 ## Cấu trúc project
 
-Ứng dụng chạy theo modular monolith: một Spring Boot application, một database và một file JAR. Code được chia theo feature trong project Maven ở root.
+Maven multi-module, build từ root (`./mvnw clean verify`). Đang tách dần: tính năng nào đã tách thì gateway route sang service mới, phần còn lại vẫn ở monolith.
 
 ```text
-src/main/java/com/hung/wms/
+pom.xml                    Parent + aggregator: version Spring Boot / Spring Cloud / thư viện, danh sách module
+libs/common-web/           Thư viện dùng chung, không có entity JPA
+|   `-- com/hung/wms/common/
+|       |-- dto/response/  ErrorResponse, PageResponse
+|       |-- exception/     AppException + 5 lớp con, GlobalExceptionHandler
+|       |-- validation/    OnCreate, MaxBytes
+|       `-- security/      AuthenticatedUser, JwtAuthenticationFilter, JwtService (verify), SecurityErrorHandler 401/403, auditor
+api-gateway/               Spring Cloud Gateway Server Web MVC, cổng 8080, route tĩnh + kiểm tra JWT
+services/
+|-- identity-service/      Cổng 8081, schema wms_identity: auth/, user/, ký JWT (JwtIssuer)
+|-- catalog-service/       Khung, chưa có code (Mốc 3)
+|-- inventory-service/     Khung, chưa có code (Mốc 3)
+`-- purchasing-service/    Khung, chưa có code (Mốc 4)
+monolith/                  Cổng 8090, schema wms: các feature chưa tách
+infra/docker-compose.yml   MySQL cho local
+docs/                      Kế hoạch, sơ đồ DB
+postman/                   Collection chạy qua gateway
+```
+
+Bên trong monolith:
+
+```text
+monolith/src/main/java/com/hung/wms/
 |-- WmsApplication.java
-|-- auth/             Đăng ký, đăng nhập
-|-- user/             User, Role, UserDetailsService
 |-- category/
 |-- product/
 |-- supplier/
@@ -446,14 +475,11 @@ src/main/java/com/hung/wms/
 |-- purchaseorder/    PO, item, receive, validation trùng product
 `-- common/
     |-- config/       ModelMapper chung, JPA auditing, OpenAPI
-    |-- security/     JWT, filter, SecurityFilterChain, xử lý 401/403, auditor
+    |-- security/     WebSecurityConfig (quy tắc ADMIN / STAFF)
     |-- entity/       BaseEntity, SoftDeleteEntity
-    |-- repository/   BaseRepository, SoftDeleteRepository, base specification
-    |-- dto/response/ PageResponse, ErrorResponse
-    |-- exception/
-    `-- validation/   OnCreate, MaxBytes
+    `-- repository/   BaseRepository, SoftDeleteRepository, base specification
 
-src/main/java/com/hung/wms/<feature>/
+monolith/src/main/java/com/hung/wms/<feature>/
 |-- controller/
 |-- service/
 |   `-- impl/
@@ -466,35 +492,17 @@ src/main/java/com/hung/wms/<feature>/
 |   `-- response/
 |-- mapper/
 `-- config/, enums/, validation/ khi feature sử dụng
-
-src/test/java/com/hung/wms/
-|-- <feature>/        Unit test, controller slice theo feature
-|-- common/           Test specification, JWT và hỗ trợ controller test
-|-- catalog/          Controller slice chung cho Category/Warehouse/Supplier
-|-- concurrency/      Test xuyên feature, cần MySQL thật
-`-- ...               Test context, ranh giới repository/transaction và mapping
-
-src/main/resources/   Cấu hình ứng dụng và seed data
-src/test/resources/   Profile test H2
-services/             Bộ khung Maven cho hướng microservice sau này
 ```
 
 Luồng xử lý: `Controller -> Service -> Repository -> Entity`. Business rule nằm ở Service, Controller nhận request và trả response. Mỗi feature chỉ truy cập repository của mình; feature khác gọi qua service. Các service tra cứu và kiểm tra sử dụng được tách khỏi service CRUD để tránh vòng phụ thuộc bean.
 
-ModelMapper giữ cấu hình STRICT và skip null trong `common`; từng feature đăng ký mapping riêng qua `ModelMapperCustomizer`. Quan hệ JPA và schema vẫn được giữ trong cùng database.
+ModelMapper giữ cấu hình STRICT và skip null; từng feature đăng ký mapping riêng qua `ModelMapperCustomizer`. Mỗi service tự có `BaseEntity` / cấu hình JPA của mình, `common-web` không chứa entity.
 
-Receive PO vẫn chạy trong một transaction: lock PO, cộng tồn kho và lô, tạo StockMovement rồi cập nhật trạng thái. Các method lock product, cộng tồn kho và ghi StockMovement yêu cầu transaction đang có (`Propagation.MANDATORY`), cùng tham gia transaction của nghiệp vụ gọi vào.
-
-Chạy từ root:
-
-```powershell
-.\mvnw.cmd clean verify
-.\mvnw.cmd spring-boot:run
-```
-
-Source và test đều ở `src/`, không còn cần Build Helper để gom source từ `services/`. Các POM trong `services/` được giữ làm bộ khung cho giai đoạn tách microservice; chúng chưa chứa ứng dụng độc lập và không tham gia build monolith.
+Receive PO vẫn chạy trong một transaction của monolith: lock PO, cộng tồn kho và lô, tạo StockMovement rồi cập nhật trạng thái. Người nhận lấy từ token (`AuthenticatedUser`), không gọi sang identity. Các method lock product, cộng tồn kho và ghi StockMovement yêu cầu transaction đang có (`Propagation.MANDATORY`), cùng tham gia transaction của nghiệp vụ gọi vào.
 
 ## Chưa có
 
 - API quản lý user và đổi role
+- Gateway khi service phía sau không chạy: đang trả 500 với body mặc định của Spring, chưa phải `ErrorResponse` 502 / 503
+- Swagger gộp qua gateway
 - Integration test chạy không cần MySQL (test concurrency hiện vẫn cần MySQL thật)

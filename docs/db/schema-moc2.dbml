@@ -1,0 +1,199 @@
+// WMS sau Moc 2: tach identity-service. Bang users sang schema wms_identity, schema wms (monolith) khong con FK toi users
+// Dan vao https://dbdiagram.io/d
+// id la UUID luu dang varchar(255); moi bang deu co 4 cot audit created_at / created_by / updated_at / updated_by
+
+Project wms_moc2 {
+  database_type: 'MySQL'
+  Note: 'Moi service 1 schema: wms_identity (identity-service), wms (monolith). Khong co FK xuyen schema'
+}
+
+Enum wms_identity.role {
+  ADMIN
+  STAFF
+}
+
+Enum purchase_order_status {
+  PENDING
+  RECEIVED
+}
+
+Enum movement_type {
+  IN
+  OUT
+}
+
+Table wms_identity.users {
+  Note: 'Chi identity-service doc / ghi. Cac service khac lay id / username / role tu JWT (claim uid, sub, role)'
+  id varchar(255) [pk]
+  username varchar(255) [not null, unique]
+  email varchar(255) [not null, unique]
+  password varchar(255) [not null, note: 'BCrypt hash']
+  role wms_identity.role [not null]
+  created_at datetime [not null]
+  created_by varchar(255)
+  updated_at datetime
+  updated_by varchar(255)
+}
+
+Table categories {
+  id varchar(255) [pk]
+  name varchar(255) [not null, unique]
+  description varchar(255)
+  is_deleted boolean [not null, default: false]
+  created_at datetime [not null]
+  created_by varchar(255)
+  updated_at datetime
+  updated_by varchar(255)
+
+  indexes {
+    (is_deleted, created_at) [name: 'idx_category_deleted_created']
+  }
+}
+
+Table products {
+  id varchar(255) [pk]
+  product_code varchar(255) [not null, unique]
+  name varchar(255) [not null]
+  description varchar(255)
+  price decimal(15,2) [not null]
+  category_id varchar(255) [not null]
+  is_deleted boolean [not null, default: false]
+  created_at datetime [not null]
+  created_by varchar(255)
+  updated_at datetime
+  updated_by varchar(255)
+
+  indexes {
+    (is_deleted, created_at) [name: 'idx_product_deleted_created']
+  }
+}
+
+Table warehouses {
+  id varchar(255) [pk]
+  warehouse_code varchar(255) [not null, unique]
+  name varchar(255) [not null]
+  location varchar(255) [not null]
+  is_deleted boolean [not null, default: false]
+  created_at datetime [not null]
+  created_by varchar(255)
+  updated_at datetime
+  updated_by varchar(255)
+}
+
+Table suppliers {
+  id varchar(255) [pk]
+  name varchar(255) [not null]
+  phone varchar(255)
+  email varchar(255)
+  address varchar(255)
+  is_deleted boolean [not null, default: false]
+  created_at datetime [not null]
+  created_by varchar(255)
+  updated_at datetime
+  updated_by varchar(255)
+
+  indexes {
+    (is_deleted, created_at) [name: 'idx_supplier_deleted_created']
+  }
+}
+
+Table purchase_orders {
+  id varchar(255) [pk]
+  supplier_id varchar(255) [not null]
+  warehouse_id varchar(255) [not null]
+  status purchase_order_status [not null]
+  received_at datetime
+  received_by_id varchar(255) [note: 'id user (wms_identity.users), chep tu JWT, khong FK']
+  received_by_username varchar(255) [note: 'username chep tu JWT luc receive']
+  created_at datetime [not null]
+  created_by varchar(255)
+  updated_at datetime
+  updated_by varchar(255)
+
+  indexes {
+    created_at [name: 'idx_purchase_order_created']
+    (status, created_at) [name: 'idx_purchase_order_status_created']
+  }
+}
+
+Table purchase_order_items {
+  id varchar(255) [pk]
+  purchase_order_id varchar(255) [not null]
+  product_id varchar(255) [not null]
+  quantity int [not null]
+  unit_cost decimal(15,2) [not null]
+  created_at datetime [not null]
+  created_by varchar(255)
+  updated_at datetime
+  updated_by varchar(255)
+}
+
+Table inventory {
+  id varchar(255) [pk]
+  warehouse_id varchar(255) [not null]
+  product_id varchar(255) [not null]
+  quantity int [not null]
+  created_at datetime [not null]
+  created_by varchar(255)
+  updated_at datetime
+  updated_by varchar(255)
+
+  indexes {
+    (warehouse_id, product_id) [unique, name: 'uk_inventory_warehouse_product']
+  }
+}
+
+Table inventory_lots {
+  id varchar(255) [pk]
+  warehouse_id varchar(255) [not null]
+  product_id varchar(255) [not null]
+  lot_number varchar(100) [not null, note: 'nhap luc receive']
+  expiry_date date [note: 'nhap luc receive, null = khong het han']
+  quantity int [not null]
+  created_at datetime [not null]
+  created_by varchar(255)
+  updated_at datetime
+  updated_by varchar(255)
+
+  indexes {
+    (warehouse_id, product_id, lot_number) [unique, name: 'uk_inventory_lot_warehouse_product_lot']
+    (warehouse_id, product_id, expiry_date) [name: 'idx_inventory_lot_warehouse_product_expiry']
+    expiry_date [name: 'idx_inventory_lot_expiry']
+  }
+
+  Note: 'Tong quantity cac lo cua (warehouse, product) = inventory.quantity. API xem lo sap xep FEFO: expiry_date ASC, null cuoi'
+}
+
+Table stock_movements {
+  id varchar(255) [pk]
+  product_id varchar(255) [not null]
+  warehouse_id varchar(255) [not null]
+  lot_id varchar(255) [not null, note: 'moi movement thuoc dung 1 lo']
+  performed_by varchar(255) [not null, note: 'id user chep tu JWT, khong FK']
+  movement_type movement_type [not null]
+  quantity int [not null]
+  reason varchar(255) [not null]
+  created_at datetime [not null]
+  created_by varchar(255)
+  updated_at datetime
+  updated_by varchar(255)
+
+  indexes {
+    (warehouse_id, product_id, created_at) [name: 'idx_stock_movement_warehouse_product_created']
+    (product_id, created_at) [name: 'idx_stock_movement_product_created']
+    created_at [name: 'idx_stock_movement_created']
+  }
+}
+
+Ref: products.category_id > categories.id
+Ref: purchase_orders.supplier_id > suppliers.id
+Ref: purchase_orders.warehouse_id > warehouses.id
+Ref: purchase_order_items.purchase_order_id > purchase_orders.id
+Ref: purchase_order_items.product_id > products.id
+Ref: inventory.warehouse_id > warehouses.id
+Ref: inventory.product_id > products.id
+Ref: stock_movements.product_id > products.id
+Ref: stock_movements.warehouse_id > warehouses.id
+Ref: stock_movements.lot_id > inventory_lots.id
+Ref: inventory_lots.warehouse_id > warehouses.id
+Ref: inventory_lots.product_id > products.id
