@@ -1,0 +1,154 @@
+package com.hung.wms.gateway;
+
+import com.sun.net.httpserver.HttpServer;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.io.Decoders;
+import io.jsonwebtoken.security.Keys;
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.Date;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * Gateway with 2 fake downstream services (JDK HttpServer): checks the routing and that a bad token is stopped
+ * at the gateway with 401 (the downstream never sees the request).
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@DisplayName("API Gateway: routing + JWT")
+class ApiGatewayRoutingTest {
+    // Same dummy key as application-test.yaml, never use it outside tests
+    private static final String SECRET =
+            "dGVzdC1vbmx5LWp3dC1zZWNyZXQtZm9yLXdtcy11bml0LXRlc3RzLW5vdC1mb3ItcHJvZHVjdGlvbi11c2UhIQ==";
+
+    private static final List<String> identityCalls = new CopyOnWriteArrayList<>();
+    private static final List<String> monolithCalls = new CopyOnWriteArrayList<>();
+    private static final HttpServer identity = fakeService("identity", identityCalls);
+    private static final HttpServer monolith = fakeService("monolith", monolithCalls);
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @DynamicPropertySource
+    static void routes(DynamicPropertyRegistry registry) {
+        registry.add("wms.services.identity-url", () -> "http://localhost:" + identity.getAddress().getPort());
+        registry.add("wms.services.monolith-url", () -> "http://localhost:" + monolith.getAddress().getPort());
+    }
+
+    @AfterAll
+    static void stop() {
+        identity.stop(0);
+        monolith.stop(0);
+    }
+
+    @BeforeEach
+    void clear() {
+        identityCalls.clear();
+        monolithCalls.clear();
+    }
+
+    @Test
+    @DisplayName("/api/auth/** không cần token -> chuyển sang identity-service")
+    void authGoesToIdentityWithoutToken() throws Exception {
+        mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("identity"));
+        assertThat(identityCalls).containsExactly("POST /api/auth/login");
+        assertThat(monolithCalls).isEmpty();
+    }
+
+    @Test
+    @DisplayName("token hỏng gửi kèm /api/auth/login vẫn qua (bị bỏ qua, không chặn)")
+    void brokenTokenIgnoredOnAuth() throws Exception {
+        mockMvc.perform(post("/api/auth/login").header("Authorization", "Bearer broken.token")
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isOk());
+        assertThat(identityCalls).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("không token -> 401 ErrorResponse ngay ở gateway, monolith không nhận request")
+    void missingTokenStoppedAtGateway() throws Exception {
+        mockMvc.perform(get("/api/products"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.message").value("Authentication is required"))
+                .andExpect(jsonPath("$.path").value("/api/products"));
+        assertThat(monolithCalls).isEmpty();
+    }
+
+    @Test
+    @DisplayName("token sai chữ ký / hết hạn -> 401 ở gateway")
+    void invalidTokenStoppedAtGateway() throws Exception {
+        String foreign = Jwts.builder().subject("admin").claim("role", "ADMIN").claim("uid", "user-1")
+                .signWith(Jwts.SIG.HS512.key().build()).compact();
+        String expired = token(-1_000);
+
+        mockMvc.perform(get("/api/products").header("Authorization", "Bearer " + foreign))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/products").header("Authorization", "Bearer " + expired))
+                .andExpect(status().isUnauthorized());
+        assertThat(monolithCalls).isEmpty();
+    }
+
+    @Test
+    @DisplayName("token hợp lệ -> chuyển sang monolith, giữ nguyên path, query và header Authorization")
+    void validTokenForwardedToMonolith() throws Exception {
+        String token = token(60_000);
+
+        mockMvc.perform(get("/api/purchase-orders").queryParam("status", "PENDING").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(content().string("monolith"));
+        assertThat(monolithCalls).containsExactly("GET /api/purchase-orders?status=PENDING Bearer " + token);
+        assertThat(identityCalls).isEmpty();
+    }
+
+    private static String token(long validForMillis) {
+        return Jwts.builder().subject("admin").claim("role", "ADMIN").claim("uid", "user-1")
+                .expiration(new Date(System.currentTimeMillis() + validForMillis))
+                .signWith(Keys.hmacShaKeyFor(Decoders.BASE64.decode(SECRET))).compact();
+    }
+
+    // Answers 200 with its name and records "METHOD path[?query][ Authorization]"
+    private static HttpServer fakeService(String name, List<String> calls) {
+        try {
+            HttpServer server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+            server.createContext("/", exchange -> {
+                String query = exchange.getRequestURI().getRawQuery();
+                String auth = exchange.getRequestHeaders().getFirst("Authorization");
+                calls.add(exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath()
+                        + (query != null ? "?" + query : "") + (auth != null && name.equals("monolith") ? " " + auth : ""));
+                exchange.getRequestBody().readAllBytes();
+                byte[] body = name.getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(200, body.length);
+                exchange.getResponseBody().write(body);
+                exchange.close();
+            });
+            server.start();
+            return server;
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}

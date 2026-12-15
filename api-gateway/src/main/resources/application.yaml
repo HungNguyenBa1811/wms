@@ -1,0 +1,30 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+
+  profiles:
+    active: uat
+
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          # Static routes (no service discovery yet). Paths do not overlap, so the order does not matter.
+          # Strangler: each feature moved out of the monolith gets its own route here, the rest stays on the monolith
+          routes:
+            - id: identity-service
+              uri: ${wms.services.identity-url}
+              predicates:
+                - Path=/api/auth/**
+            - id: monolith
+              uri: ${wms.services.monolith-url}
+              predicates:
+                - Path=/api/categories/**,/api/products/**,/api/warehouses/**,/api/suppliers/**,/api/purchase-orders/**,/api/inventory/**,/api/inventory-lots/**,/api/stock-movements/**
+
+wms:
+  services:
+    identity-url: http://localhost:8081
+    monolith-url: http://localhost:8090
