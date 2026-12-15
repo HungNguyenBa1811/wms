@@ -1,0 +1,22 @@
+spring:
+  datasource:
+    # Own schema: only identity-service reads / writes users. createDatabaseIfNotExist creates it on first start
+    url: jdbc:mysql://localhost:3306/wms_identity?createDatabaseIfNotExist=true
+    username: <username>
+    password: <password>
+
+  # Dev only: recreates the schema and reloads data.sql (users admin / staff) on every startup
+  sql:
+    init:
+      mode: always
+
+  jpa:
+    defer-datasource-initialization: true
+    show-sql: true
+    hibernate:
+      ddl-auto: create
+
+jwt:
+  # Must be the same secret in identity-service, the monolith and api-gateway (HS512, shared key).
+  # Base64 of at least 64 random bytes. Generate with: openssl rand -base64 64
+  secret: <base64-secret>
