@@ -11,8 +11,7 @@
 
     <artifactId>wms-monolith</artifactId>
     <name>wms-monolith</name>
-    <description>Modular monolith (master data, purchase orders, inventory, stock movements). Features move out to
-        services/* one by one; users / login already live in identity-service.</description>
+    <description>Suppliers, purchase orders and receipt coordination with Inventory.</description>
 
     <properties>
         <!-- Tests tagged "mysql" need a real MySQL; skipped by default, run with: ./mvnw test -pl monolith -Pmysql-tests -->
@@ -21,6 +20,10 @@
     </properties>
 
     <dependencies>
+        <dependency>
+            <groupId>com.hung</groupId>
+            <artifactId>common-jpa</artifactId>
+        </dependency>
         <dependency>
             <groupId>com.hung</groupId>
             <artifactId>common-web</artifactId>

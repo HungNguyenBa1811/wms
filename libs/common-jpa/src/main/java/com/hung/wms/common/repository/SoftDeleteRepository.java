@@ -17,7 +17,7 @@ import org.springframework.data.repository.query.Param;
 public interface SoftDeleteRepository<T extends SoftDeleteEntity, ID> extends BaseRepository<T, ID> {
     Optional<T> findByIdAndIsDeletedFalse(ID id);
 
-    // Same as above + SELECT ... FOR UPDATE (update / delete product, add item to a PO)
+    // Same as above + SELECT ... FOR UPDATE (update / delete master data)
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT e FROM #{#entityName} e WHERE e.id = :id AND e.isDeleted = false")
     Optional<T> findByIdAndIsDeletedFalseForUpdate(@Param("id") ID id);

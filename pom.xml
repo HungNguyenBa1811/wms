@@ -20,6 +20,7 @@
          api-gateway routes the extracted paths to the new service and everything else to the monolith. -->
     <modules>
         <module>libs/common-web</module>
+        <module>libs/common-jpa</module>
         <module>monolith</module>
         <module>services/identity-service</module>
         <module>services/catalog-service</module>
@@ -44,6 +45,11 @@
             <dependency>
                 <groupId>com.hung</groupId>
                 <artifactId>common-web</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.hung</groupId>
+                <artifactId>common-jpa</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
