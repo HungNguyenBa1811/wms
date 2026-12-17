@@ -34,15 +34,28 @@ Backend quản lý kho viết bằng Spring Boot. Project tập trung vào busin
 
 ## Cài đặt và chạy
 
-Hệ thống đang tách dần từ monolith sang microservices (strangler). Hiện chạy 3 tiến trình:
+Hệ thống đang tách dần từ monolith sang microservices (strangler). Hiện chạy 5 tiến trình:
 
 | Tiến trình | Module | Cổng | Database (schema) | Việc |
 |---|---|---|---|---|
 | API Gateway | `api-gateway/` | 8080 | - | Cổng vào duy nhất, kiểm tra JWT (401 sớm), chuyển request theo path |
 | Identity service | `services/identity-service/` | 8081 | `wms_identity` | User, đăng ký, đăng nhập, ký JWT |
-| Monolith | `monolith/` | 8090 | `wms` | Dữ liệu nền, purchase order, tồn kho, lô, stock movement |
+| Catalog service | `services/catalog-service/` | 8082 | `wms_catalog` | Category, Product, kiểm tra sản phẩm cho PO |
+| Inventory service | `services/inventory-service/` | 8083 | `wms_inventory` | Kho, tồn, lô, biến động và phiếu nhận |
+| Monolith | `monolith/` | 8090 | `wms` | Nhà cung cấp, đơn mua hàng và điều phối nhận hàng |
 
-Client (Postman, Swagger, frontend) chỉ gọi `http://localhost:8080`. Gateway chuyển `/api/auth/**` sang identity, các path còn lại (`/api/categories`, `/api/products`, `/api/warehouses`, `/api/suppliers`, `/api/purchase-orders`, `/api/inventory`, `/api/inventory-lots`, `/api/stock-movements`) sang monolith.
+Client gọi Gateway tại `http://localhost:8080`. Gateway chuyển `/api/auth/**` sang Identity, `/api/categories/**` và `/api/products/**` sang Catalog. Inventory nhận `/api/warehouses/**`, `/api/inventory/**`, `/api/inventory-lots/**` và `/api/stock-movements/**`. Monolith nhận `/api/suppliers/**` và `/api/purchase-orders/**`.
+
+[Sơ đồ cơ sở dữ liệu sau khi tách Inventory](docs/db/schema-moc3.dbml)
+
+### Kiểm tra dữ liệu giữa các ứng dụng
+
+- Khi tạo PO, monolith kiểm tra kho qua Inventory và gửi danh sách sản phẩm tới Catalog. Chỉ ID được lưu bên ngoài schema sở hữu dữ liệu. ID thiếu hoặc đã xóa trả 404.
+- Khi xóa sản phẩm, Catalog khóa sản phẩm rồi hỏi monolith về các đơn đang mở. Nếu không có đơn đang mở, Catalog hỏi Inventory về tồn kho. Thứ tự này đảm bảo đơn đã nhận có tồn kho được ghi trước khi kiểm tra. Khi xóa kho, Inventory khóa kho, kiểm tra tồn và hỏi monolith về đơn đang mở.
+- Trong phạm vi **một instance monolith**, `OrderReferences` đếm các giao dịch tạo PO hoặc thêm item theo ID từ trước lúc kiểm tra đến khi commit hoặc rollback. Nếu thao tác xóa đã kiểm tra trước, truy vấn có khóa đọc bên Catalog hoặc Inventory sẽ chờ xóa xong. Cần cơ chế điều phối dùng chung trước khi chạy nhiều instance monolith.
+- API nội bộ chỉ nhận JWT hợp lệ và không có route trên Gateway. Các endpoint kiểm tra sử dụng để xóa yêu cầu ADMIN. Lệnh nhập hàng cần thêm khóa riêng. Các URL nằm trong `wms.services`. Timeout kết nối là 1 giây, timeout đọc là 3 giây. Gateway chờ đọc tối đa 6 giây.
+
+### Chạy trên máy local
 
 1. Clone project
 
@@ -53,7 +66,7 @@ Client (Postman, Swagger, frontend) chỉ gọi `http://localhost:8080`. Gateway
 
 2. MySQL
 
-   Một MySQL, mỗi service một schema riêng. Identity tự tạo `wms_identity` khi khởi động (`createDatabaseIfNotExist=true`), monolith cần có sẵn `wms`:
+   Một MySQL, mỗi service một schema riêng. Identity, Catalog và Inventory tự tạo `wms_identity`, `wms_catalog` và `wms_inventory` khi khởi động (`createDatabaseIfNotExist=true`), monolith cần có sẵn `wms`:
 
    ```sql
    CREATE DATABASE wms;
@@ -67,15 +80,19 @@ Client (Postman, Swagger, frontend) chỉ gọi `http://localhost:8080`. Gateway
 
 3. Tạo file cấu hình local cho từng module
 
-   Copy file `application-uat.example.yaml` thành `application-uat.yaml` trong 3 thư mục sau rồi điền username / password MySQL và khóa ký JWT:
+   Copy file `application-uat.example.yaml` thành `application-uat.yaml` trong 5 thư mục sau rồi điền username / password MySQL và khóa ký JWT:
 
    - `monolith/src/main/resources/`
    - `services/identity-service/src/main/resources/`
+   - `services/catalog-service/src/main/resources/`
+   - `services/inventory-service/src/main/resources/`
    - `api-gateway/src/main/resources/` (chỉ có `jwt.secret`)
 
-   **`jwt.secret` phải giống nhau ở cả 3 file** (HS512, khóa dùng chung): identity ký token, gateway và monolith chỉ verify. Tạo khóa bằng `openssl rand -base64 64`. Các file `application-uat.yaml` đã nằm trong `.gitignore`. Thời hạn token đặt ở `jwt.expiration` trong `application.yaml` của identity (mặc định `10d`).
+   **`jwt.secret` phải giống nhau ở cả 5 file** (HS512, khóa dùng chung): identity ký token, gateway, catalog, inventory và monolith chỉ verify. Tạo khóa bằng `openssl rand -base64 64`. Các file `application-uat.yaml` đã nằm trong `.gitignore`. Thời hạn token đặt ở `jwt.expiration` trong `application.yaml` của identity (mặc định `10d`).
 
-   File mẫu của monolith còn có `spring.datasource.hikari.data-source-properties.rewriteBatchedStatements: true`: driver MySQL gộp 1 JDBC batch thành 1 câu INSERT nhiều dòng. Nên giữ, thiếu cờ này thì batch của Hibernate vẫn chạy nhưng driver gửi từng câu một.
+   **`wms.receipt-key` phải giống nhau trong monolith và Inventory**. Dùng `openssl rand -hex 32` để tạo một khóa mới, độc lập với JWT. Nếu đã có cấu hình local từ trước, thêm mục này vào cả hai file `application-uat.yaml`. Không đưa khóa vào Postman hoặc Git.
+
+   File mẫu của monolith và Inventory còn có `spring.datasource.hikari.data-source-properties.rewriteBatchedStatements: true`: driver MySQL gộp 1 JDBC batch thành 1 câu INSERT nhiều dòng. Nên giữ, thiếu cờ này thì batch của Hibernate vẫn chạy nhưng driver gửi từng câu một.
 
    Cấu hình chung trong `monolith/src/main/resources/application.yaml`:
 
@@ -87,18 +104,24 @@ Client (Postman, Swagger, frontend) chỉ gọi `http://localhost:8080`. Gateway
    ```bash
    # Build mọi module từ root (gồm test)
    ./mvnw clean verify
+   # Cài thư viện nội bộ vào Maven local trước khi chạy riêng từng module
+   ./mvnw install -pl libs/common-web,libs/common-jpa -am -DskipTests
 
    # Mỗi lệnh 1 terminal (Windows: mvnw.cmd)
    ./mvnw spring-boot:run -pl services/identity-service
+   ./mvnw spring-boot:run -pl services/catalog-service
+   ./mvnw spring-boot:run -pl services/inventory-service
    ./mvnw spring-boot:run -pl monolith
    ./mvnw spring-boot:run -pl api-gateway
    ```
 
-   Hoặc chạy 3 class `IdentityServiceApplication`, `WmsApplication`, `ApiGatewayApplication` trong IntelliJ. Thứ tự không bắt buộc; service nào chưa lên thì request tới nó qua gateway bị lỗi.
+   Hoặc chạy 5 class `InventoryServiceApplication`, `IdentityServiceApplication`, `CatalogServiceApplication`, `WmsApplication`, `ApiGatewayApplication` trong IntelliJ. Thứ tự không bắt buộc; service nào chưa lên thì request tới nó qua gateway bị lỗi.
 
 ### Lưu ý về dữ liệu
 
-Cấu hình hiện tại dùng `spring.jpa.hibernate.ddl-auto: create`, nghĩa là **mỗi lần khởi động, toàn bộ bảng bị xóa và tạo lại**. Sau đó `data.sql` tự chạy để nạp dữ liệu mẫu: monolith nạp category, product, warehouse, supplier, PO đã nhận cùng tồn kho, lô và stock movement tương ứng; identity nạp hai user (cùng id mà monolith lưu trong `received_by_id` / `performed_by`). Các ID trong dữ liệu mẫu là cố định để Postman collection dùng lại được.
+**Chỉ dùng cấu hình UAT với dữ liệu thử nghiệm.** Dữ liệu cũ trong `wms` không được tự động chuyển sang `wms_catalog` hoặc `wms_inventory`. Sao lưu dữ liệu cần giữ trước khi chạy.
+
+Cấu hình hiện tại dùng `spring.jpa.hibernate.ddl-auto: create`, nghĩa là **mỗi lần khởi động, các bảng do ứng dụng quản lý bị xóa và tạo lại**. `data.sql` nạp dữ liệu mẫu với ID cố định tương ứng giữa các service. Khi cần thử lại phiếu chờ xác nhận, giữ nguyên cơ sở dữ liệu cả hai bên. Khởi động lại với `ddl-auto: create` sẽ xóa cả lịch sử chống cộng trùng. Nếu schema đã được khởi tạo và cần giữ dữ liệu khi khởi động lại, dùng `--spring.jpa.hibernate.ddl-auto=validate --spring.sql.init.mode=never` cho từng ứng dụng có DB.
 
 Hai tài khoản có sẵn để thử:
 
@@ -113,17 +136,17 @@ Hai tài khoản có sẵn để thử:
 ./mvnw test
 ```
 
-- Chạy test của mọi module: `common-web` (verify JWT), `monolith`, `identity-service` (auth, ký token), `api-gateway` (route + chặn 401, dùng 2 service giả bằng JDK `HttpServer`)
+- Chạy test của mọi module: `common-web` (verify JWT), `monolith`, `catalog-service`, `inventory-service`, `identity-service` (auth, ký token), `api-gateway` (route + chặn 401, dùng 4 service giả bằng JDK `HttpServer`)
 - Mặc định dùng profile `test` (H2 in-memory, MySQL mode), không cần MySQL và không cần `application-uat.yaml`
-- Test concurrency của monolith (`monolith/src/test/java/com/hung/wms/concurrency`) gắn `@Tag("mysql")`, cần MySQL thật (row lock InnoDB) nên bị loại khỏi lần chạy mặc định. Chạy riêng khi MySQL đang bật và đã có `monolith/.../application-uat.yaml`:
+- Test concurrency gắn `@Tag("mysql")` chạy riêng trên MySQL. Cần cấu hình UAT của monolith, Catalog và Inventory. Bảng trong schema test được tạo lại mỗi lần chạy. Mặc định dùng `wms_test`, `wms_catalog_test` và `wms_inventory_test`. Các bộ test mô phỏng lời gọi REST sang service khác.
 
 ```bash
-./mvnw test -pl monolith -am -Pmysql-tests
+./mvnw test -pl monolith,services/catalog-service,services/inventory-service -am -Pmysql-tests
 ```
 
 ## Kiểm thử API bằng Postman
 
-Import file `postman/wms.postman_collection.json` vào Postman. `baseUrl` là gateway (`http://localhost:8080`), cần chạy cả 3 tiến trình. Collection gồm:
+Import file `postman/wms.postman_collection.json` vào Postman. `baseUrl` là gateway (`http://localhost:8080`), cần chạy cả 5 tiến trình. Collection gồm:
 
 - Product API: các case thành công và edge case (trùng code, category không tồn tại, ...)
 - Category API: CRUD, filter / phân trang, trùng tên 409, xóa category còn product 409
@@ -136,7 +159,7 @@ Import file `postman/wms.postman_collection.json` vào Postman. `baseUrl` là ga
 
 Mọi endpoint ngoài `/api/auth/**` và Swagger đều cần header `Authorization: Bearer <accessToken>`. Thiếu hoặc sai token trả 401, đúng token nhưng không đủ quyền trả 403. Cả hai trả body `ErrorResponse` giống các lỗi khác (do `SecurityErrorHandler` ghi, vì lỗi sinh ra trong security filter chain nên `GlobalExceptionHandler` không bắt được).
 
-Token được kiểm tra 2 lớp: gateway verify chữ ký và hạn, sai thì trả 401 ngay, không chuyển request đi; service nhận request (monolith, identity) verify lại và tự kiểm tra role. Gọi thẳng cổng 8090 / 8081 không có token vẫn bị 401. Gateway chỉ xác thực, không kiểm tra role.
+Token được kiểm tra 2 lớp: gateway verify chữ ký và hạn, sai thì trả 401 ngay, không chuyển request đi; service nhận request (monolith, catalog, inventory, identity) verify lại và tự kiểm tra role. Gọi thẳng cổng 8090 / 8083 / 8082 / 8081 không có token vẫn bị 401. Gateway chỉ xác thực, không kiểm tra role.
 
 | Method | Endpoint | Mô tả |
 |---|---|---|
@@ -151,7 +174,7 @@ Có 2 role, lưu trong cột `role` của bảng `users` (schema `wms_identity`,
 | Tạo / sửa / xóa category, product, warehouse, supplier | x | - |
 | Tạo purchase order, thêm item, receive | x | x |
 
-Quy tắc nằm trong `WebSecurityConfig` của monolith: POST / PUT / DELETE lên 4 nhóm dữ liệu nền yêu cầu `hasRole("ADMIN")`, các request còn lại chỉ cần đăng nhập. Muốn nâng một user lên `ADMIN` thì sửa trực tiếp cột `role` trong DB, chưa có API, rồi user đó phải đăng nhập lại (xem dưới).
+Quy tắc nằm trong `WebSecurityConfig` của monolith, Catalog và Inventory. POST / PUT / DELETE lên 4 nhóm dữ liệu nền yêu cầu `hasRole("ADMIN")`, các request còn lại chỉ cần đăng nhập. Muốn nâng một user lên `ADMIN` thì sửa trực tiếp cột `role` trong DB, chưa có API, rồi user đó phải đăng nhập lại (xem dưới).
 
 User nằm trong token: khi login, identity ghi username (`sub`), role (claim `role`) và id user (claim `uid`) vào JWT. Mỗi request, `JwtAuthenticationFilter` (trong `common-web`, dùng chung cho gateway và các service) chỉ verify chữ ký + hạn của token rồi lấy user từ đó, **không query bảng `users`** (monolith không còn bảng này). Đánh đổi:
 
@@ -159,7 +182,7 @@ User nằm trong token: khi login, identity ghi username (`sub`), role (claim `r
 - Tương tự, user bị xóa khỏi DB vẫn dùng được token cũ tới khi hết hạn (hiện chưa có API xóa user)
 - Token phát ra trước khi có claim `role` / `uid` bị coi là không hợp lệ (401), chỉ cần đăng nhập lại
 
-Swagger UI chưa đi qua gateway, mở trên từng service: monolith `http://localhost:8090/swagger-ui.html`, identity `http://localhost:8081/swagger-ui.html`; bấm Authorize và dán `accessToken` để gọi thử các endpoint cần token.
+Swagger UI chưa đi qua gateway, mở trên từng service: monolith `http://localhost:8090/swagger-ui.html`, inventory `http://localhost:8083/swagger-ui.html`, catalog `http://localhost:8082/swagger-ui.html`, identity `http://localhost:8081/swagger-ui.html`. Bấm Authorize và dán `accessToken` để gọi thử các endpoint cần token.
 
 ## API
 
@@ -196,7 +219,7 @@ Cách so khớp filter:
 | `/products` | `name`, `productCode`, `categoryId`, `priceFrom`, `priceTo` | `createdAt,desc` |
 | `/warehouses` | `warehouseCode`, `name`, `location` | `createdAt,desc` |
 | `/suppliers` | `name`, `phone`, `email`, `address` | `createdAt,desc` |
-| `/purchase-orders` | `status` (`PENDING`, `RECEIVED`), `supplierId`, `warehouseId` | `createdAt,desc` |
+| `/purchase-orders` | `status` (`PENDING`, `RECEIVING`, `RECEIVED`), `supplierId`, `warehouseId` | `createdAt,desc` |
 | `/inventory` | `warehouseId`, `productId` | `updatedAt,desc` |
 | `/inventory-lots` | `warehouseId`, `productId`, `lotNumber` (tiền tố), `expiryBefore` | `expiryDate,asc` (lô không có hạn xếp cuối) |
 | `/stock-movements` | `warehouseId`, `productId`, `movementType` (`IN`, `OUT`) | `createdAt,desc` |
@@ -270,6 +293,7 @@ Response có thêm `createdAt`, `createdBy`.
 | POST | `/purchase-orders` | Tạo đơn nhập (có thể kèm items) |
 | POST | `/purchase-orders/{id}/items` | Thêm item vào đơn |
 | POST | `/purchase-orders/{id}/receive` | Nhận hàng vào lô, cập nhật tồn kho |
+| POST | `/purchase-orders/{id}/receive/retry` | Người nhận ban đầu gửi lại phiếu đang `RECEIVING`. Không cần body |
 
 Tạo đơn:
 
@@ -357,33 +381,23 @@ Response của category, product, warehouse, supplier, purchase order (và item)
 
 ### Vòng đời Purchase Order
 
-```text
-PENDING
-   |
-   +-- Add item
-   |
-   +-- Receive
-         |
-         +-- Cộng Inventory và lô (tạo lô nếu chưa có)
-         +-- Tạo Stock Movement (IN)
-         +-- Chuyển sang RECEIVED
-```
+1. `PENDING` cho phép thêm item. Khi nhận, monolith khóa PO, kiểm tra lô, lấy số lượng từ đơn và lưu phiếu vào `pending_receipt` cùng trạng thái `RECEIVING`. Giao dịch này kết thúc trước khi gọi Inventory.
+2. Inventory dùng ID đơn làm mã phiếu vì mỗi PO chỉ nhận một lần. Khóa chính của `inventory_receipts` ngăn hai giao dịch cùng xử lý một mã. Ghi phiếu, cộng tổng, cộng lô và ghi biến động nằm trong cùng một giao dịch MySQL. Cùng mã và cùng dữ liệu trả lại xác nhận cũ, khác dữ liệu bị từ chối.
+3. Khi nhận đúng mã xác nhận, monolith khóa lại đơn, ghi `RECEIVED`, người nhận, thời điểm xác nhận và xóa phiếu tạm. Nếu Inventory từ chối vì lô cùng số có hạn khác, toàn bộ giao dịch kho rollback và PO về `PENDING` để sửa.
+4. Nếu mất kết nối hoặc chưa ghi được xác nhận, đơn giữ `RECEIVING` và chặn sửa item. Người nhận ban đầu có thể gửi lại cùng nội dung hoặc gọi `POST /api/purchase-orders/{id}/receive/retry` để dùng phiếu đã lưu. Kiểm tra trạng thái đơn trước khi thử lại. Chưa có tác vụ tự động thử lại.
 
-- Chỉ PO ở trạng thái `PENDING` mới được thêm item và receive.
 - PO đã `RECEIVED` không thể thêm item hay receive lại (409).
 - PO phải có ít nhất một item mới được receive (400).
 - Receive phải chỉ rõ lô cho từng item; số lô đã có với hạn khác -> 409 (xem Inventory lot).
 - `quantity` phải lớn hơn 0, `unitCost` không được âm (400).
 - Mỗi product chỉ có 1 item trong PO (400): trùng ngay trong request tạo PO bị chặn ở controller bằng constraint `@UniqueProductIds` (`detail`: `items: Each product can appear only once in a purchase order`); thêm item trùng với item đã lưu trong PO thì service kiểm tra (cần dữ liệu DB), message `Product already exists in this purchase order`.
 - Nguyên tắc: controller (Bean Validation) kiểm tra input thuần, service chỉ kiểm tra nghiệp vụ cần dữ liệu DB (404, 409, trạng thái PO, trùng với dữ liệu đã lưu).
-- Mọi ID từ client (`supplierId`, `warehouseId`, `productId`) đều được tra lại trong DB, không tồn tại thì trả về 404.
+- Monolith kiểm tra `supplierId` cục bộ, `warehouseId` qua Inventory và `productId` qua Catalog. ID không tồn tại trả 404.
 - `receivedBy` không nhận từ client: lấy theo username trong token của người gọi receive.
 
 ### Transaction và concurrency
 
-Receive PO thay đổi nhiều bảng (inventory, inventory_lots, stock_movements, purchase_orders), nên toàn bộ chạy trong một `@Transactional`: thành công hết hoặc rollback hết.
-
-PO được đọc bằng `PESSIMISTIC_WRITE` lock, nên hai request receive cùng một PO chạy lần lượt và request sau nhận 409.
+Hai lần khóa PO chỉ bao quanh các thay đổi cục bộ. Nhiều yêu cầu có thể gửi cùng phiếu sang Inventory, nhưng chỉ một lần cộng kho và một yêu cầu chuyển PO sang `RECEIVED`. Các yêu cầu còn lại nhận 409.
 
 Receive cộng tồn kho cho mọi item của PO bằng **1 câu upsert** (`InventoryRepositoryCustomImpl.addQuantities`):
 
@@ -402,7 +416,7 @@ ON DUPLICATE KEY UPDATE quantity = inventory.quantity + incoming.quantity,
 
 Lô được cộng theo cùng cách, ngay sau inventory (`InventoryLotRepositoryCustomImpl.addLotQuantities`, unique key `(warehouse_id, product_id, lot_number)`, VALUES sắp theo `product_id` rồi `lot_number`). Thứ tự này quan trọng: dòng inventory của `(warehouse, product)` đã bị lock trước, nên 2 receive cùng product vào cùng kho chạy lần lượt trước khi chạm tới lô, không deadlock ở bảng lô. `ON DUPLICATE KEY UPDATE` chỉ cộng `quantity`, không ghi đè `expiry_date`; sau upsert, service đọc lại các lô (`FOR UPDATE`) và so hạn sử dụng, lệch thì ném 409 và rollback toàn bộ.
 
-Tạo PO lock tất cả product của request bằng 1 query (`id IN (...) ORDER BY id FOR UPDATE`), sắp theo id cùng lý do trên. Sau khi lock xong không còn SELECT nào nữa, nên các INSERT / UPDATE còn lại (stock movement, item, PO) được gửi thành JDBC batch lúc commit.
+Catalog kiểm tra tất cả ID sản phẩm của PO trong một truy vấn có khóa đọc. Monolith ghi PO và item theo JDBC batch khi commit.
 
 Test concurrency (`./mvnw test -Pmysql-tests`, cần MySQL thật) chạy nhiều thread receive cùng lúc, cả khi inventory đã có lẫn chưa có, và kiểm tra tồn kho = tổng, đúng 1 dòng inventory, đủ stock movement, tổng các lô = tồn kho. Có thêm test nhận song song vào cùng 1 lô mới (đúng 1 dòng lô, số lượng = tổng) và cùng số lô nhưng khác hạn (request sau 409, rollback, PO vẫn `PENDING`).
 
@@ -426,10 +440,11 @@ Mọi lỗi nghiệp vụ là `AppException` (mang `HttpStatus`, `message` và `
 - `data`: chỉ có khi exception mang dữ liệu (hiện tại: 409 khi thêm item / receive PO không còn `PENDING` trả status hiện tại; 409 khi receive vào lô đã có với hạn khác trả cả 2 hạn), không có thì field này không xuất hiện trong JSON
 - 5 exception bên dưới là lớp con mỏng của `AppException`, chỉ cố định status, nên service vẫn viết `throw new ResourceNotFoundException("...")`. Case mới cùng status không cần class mới: `throw new AppException(HttpStatus.XXX, "...", data)`
 
-| `ResourceNotFoundException` | 404 | Resource được tham chiếu không tồn tại (kể cả user trong token đã bị xóa khi receive PO) |
+| `ResourceNotFoundException` | 404 | Resource được tham chiếu không tồn tại (kể cả sản phẩm hoặc kho đã xóa mềm) |
 | `BadRequestException` | 400 | Dữ liệu đúng định dạng nhưng sai quy tắc cần dữ liệu DB (vd receive PO rỗng, receive thiếu lô cho 1 item) |
 | `InvalidStateException` | 409 | Trạng thái hiện tại không cho phép thao tác: PO không còn `PENDING` (`data` có status), lô đã có với hạn khác (`data` có 2 hạn) |
 | `ResourceDuplicateException` | 409 | Trùng dữ liệu unique (ví dụ `warehouseCode`, `name` của category) |
+| `AppException` | 503 | Không liên lạc được với service cần thiết hoặc thiếu xác nhận nhập hàng |
 | `ResourceInUseException` | 409 | Xóa resource đang được dùng (category còn product, product / warehouse còn tồn kho, supplier / product trong PO `PENDING`) |
 | `BadCredentialsException` | 401 | Login sai username hoặc password, message luôn là `Invalid username or password` |
 | Thiếu / sai token | 401 | Trả bởi `SecurityErrorHandler` trước khi vào controller, message `Authentication is required` |
@@ -443,17 +458,18 @@ Maven multi-module, build từ root (`./mvnw clean verify`). Đang tách dần: 
 
 ```text
 pom.xml                    Parent + aggregator: version Spring Boot / Spring Cloud / thư viện, danh sách module
-libs/common-web/           Thư viện dùng chung, không có entity JPA
+libs/common-web/           JWT, xử lý lỗi, phân trang và REST client
 |   `-- com/hung/wms/common/
 |       |-- dto/response/  ErrorResponse, PageResponse
 |       |-- exception/     AppException + 5 lớp con, GlobalExceptionHandler
 |       |-- validation/    OnCreate, MaxBytes
 |       `-- security/      AuthenticatedUser, JwtAuthenticationFilter, JwtService (verify), SecurityErrorHandler 401/403, auditor
+libs/common-jpa/           BaseEntity, repository cơ sở, specification, JPA auditing, ModelMapper
 api-gateway/               Spring Cloud Gateway Server Web MVC, cổng 8080, route tĩnh + kiểm tra JWT
 services/
 |-- identity-service/      Cổng 8081, schema wms_identity: auth/, user/, ký JWT (JwtIssuer)
-|-- catalog-service/       Khung, chưa có code (Mốc 3)
-|-- inventory-service/     Khung, chưa có code (Mốc 3)
+|-- catalog-service/       Cổng 8082, schema wms_catalog, quản lý category/ và product/
+|-- inventory-service/     Cổng 8083, schema wms_inventory, quản lý warehouse/, inventory/ và stockmovement/
 `-- purchasing-service/    Khung, chưa có code (Mốc 4)
 monolith/                  Cổng 8090, schema wms: các feature chưa tách
 infra/docker-compose.yml   MySQL cho local
@@ -466,18 +482,11 @@ Bên trong monolith:
 ```text
 monolith/src/main/java/com/hung/wms/
 |-- WmsApplication.java
-|-- category/
-|-- product/
 |-- supplier/
-|-- warehouse/
-|-- inventory/        Tồn kho và lô, native upsert
-|-- stockmovement/    Lịch sử kho
 |-- purchaseorder/    PO, item, receive, validation trùng product
 `-- common/
-    |-- config/       ModelMapper chung, JPA auditing, OpenAPI
-    |-- security/     WebSecurityConfig (quy tắc ADMIN / STAFF)
-    |-- entity/       BaseEntity, SoftDeleteEntity
-    `-- repository/   BaseRepository, SoftDeleteRepository, base specification
+    |-- config/       OpenAPI
+    `-- security/     WebSecurityConfig (quy tắc ADMIN / STAFF)
 
 monolith/src/main/java/com/hung/wms/<feature>/
 |-- controller/
@@ -496,13 +505,10 @@ monolith/src/main/java/com/hung/wms/<feature>/
 
 Luồng xử lý: `Controller -> Service -> Repository -> Entity`. Business rule nằm ở Service, Controller nhận request và trả response. Mỗi feature chỉ truy cập repository của mình; feature khác gọi qua service. Các service tra cứu và kiểm tra sử dụng được tách khỏi service CRUD để tránh vòng phụ thuộc bean.
 
-ModelMapper giữ cấu hình STRICT và skip null; từng feature đăng ký mapping riêng qua `ModelMapperCustomizer`. Mỗi service tự có `BaseEntity` / cấu hình JPA của mình, `common-web` không chứa entity.
-
-Receive PO vẫn chạy trong một transaction của monolith: lock PO, cộng tồn kho và lô, tạo StockMovement rồi cập nhật trạng thái. Người nhận lấy từ token (`AuthenticatedUser`), không gọi sang identity. Các method lock product, cộng tồn kho và ghi StockMovement yêu cầu transaction đang có (`Propagation.MANDATORY`), cùng tham gia transaction của nghiệp vụ gọi vào.
+ModelMapper giữ cấu hình STRICT và skip null; từng feature đăng ký mapping riêng qua `ModelMapperCustomizer`. Catalog, Inventory và monolith dùng chung các lớp cơ sở trong `common-jpa`. Entity nghiệp vụ và repository cụ thể thuộc từng ứng dụng.
 
 ## Chưa có
 
 - API quản lý user và đổi role
-- Gateway khi service phía sau không chạy: đang trả 500 với body mặc định của Spring, chưa phải `ErrorResponse` 502 / 503
 - Swagger gộp qua gateway
 - Integration test chạy không cần MySQL (test concurrency hiện vẫn cần MySQL thật)
