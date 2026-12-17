@@ -32,5 +32,9 @@ logging:
     org.hibernate.session.metrics: debug
 
 jwt:
-  # Base64 of at least 32 random bytes. Generate with: openssl rand -base64 64
+  # Base64 of at least 64 random bytes. Generate with: openssl rand -base64 64
   secret: <base64-secret>
+
+wms:
+  # Private key shared only by monolith and inventory-service. Generate with openssl rand -hex 32.
+  receipt-key: <receipt-key>

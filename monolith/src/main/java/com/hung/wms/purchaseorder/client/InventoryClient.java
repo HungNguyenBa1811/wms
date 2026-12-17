@@ -1,0 +1,45 @@
+package com.hung.wms.purchaseorder.client;
+
+import com.hung.wms.common.client.ServiceClient;
+import com.hung.wms.common.dto.response.ErrorResponse;
+import com.hung.wms.common.exception.AppException;
+import com.hung.wms.common.exception.InvalidStateException;
+import java.util.Map;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
+
+@Component
+public class InventoryClient {
+    private final ServiceClient inventory;
+    private final String receiptKey;
+
+    public InventoryClient(@Value("${wms.services.inventory-url}") String url,
+                           @Value("${wms.receipt-key}") String receiptKey) {
+        inventory = new ServiceClient("Inventory service", url);
+        this.receiptKey = receiptKey;
+    }
+
+    public boolean activeWarehouse(String id) {
+        return inventory.call(client -> client.get().uri("/internal/warehouses/{id}/active", id)
+                .retrieve().body(Boolean.class));
+    }
+
+    public void receive(InboundReceipt receipt) {
+        String acknowledged = inventory.call(client -> {
+            try {
+                return client.post().uri("/internal/receipts").header("X-WMS-Receipt-Key", receiptKey)
+                        .body(receipt).retrieve().body(String.class);
+            } catch (HttpClientErrorException.Conflict conflict) {
+                ErrorResponse error = conflict.getResponseBodyAs(ErrorResponse.class);
+                // Only a rejected lot guarantees there was no stock write. Unknown outcomes stay retryable.
+                if (error != null && error.getData() instanceof Map<?, ?> data && data.containsKey("lotNumber"))
+                    throw new InvalidStateException(error.getMessage(), data);
+                throw conflict;
+            }
+        });
+        if (!receipt.orderId().equals(acknowledged))
+            throw new AppException(HttpStatus.SERVICE_UNAVAILABLE, "Invalid receipt acknowledgement");
+    }
+}

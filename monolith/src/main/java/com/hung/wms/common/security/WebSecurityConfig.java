@@ -17,7 +17,7 @@ import org.springframework.security.web.SecurityFilterChain;
 @EnableWebSecurity
 public class WebSecurityConfig {
     private static final String[] MASTER_DATA = {
-            "/api/categories/**", "/api/products/**", "/api/warehouses/**", "/api/suppliers/**"
+            "/api/suppliers/**"
     };
 
     @Bean
@@ -33,6 +33,7 @@ public class WebSecurityConfig {
                         .requestMatchers("/error").permitAll()
                         // Swagger UI
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                        .requestMatchers("/internal/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, MASTER_DATA).hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, MASTER_DATA).hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, MASTER_DATA).hasRole("ADMIN")

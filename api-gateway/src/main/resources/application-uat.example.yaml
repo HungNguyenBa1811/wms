@@ -1,4 +1,4 @@
 jwt:
-  # Must be the same secret in identity-service, the monolith and api-gateway (HS512, shared key).
+  # Same JWT verification key across gateway, identity, catalog, inventory and monolith.
   # The gateway only verifies tokens, it never signs one
   secret: <base64-secret>

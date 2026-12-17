@@ -1,5 +1,4 @@
 server:
-  # 8080 is the gateway, 8081 identity-service
   port: 8090
 
 spring:
@@ -17,10 +16,15 @@ spring:
       hibernate:
         jdbc:
           # Group INSERT / UPDATE flushed together into JDBC batches (ids are UUIDs generated in the app,
-          # so INSERT can be batched). Used by create PO (items) and receive PO (inventory + stock movements)
+          # so INSERT can be batched). Used by create PO (items)
           batch_size: 50
         order_inserts: true
         order_updates: true
 
 jwt:
   expiration: 10d
+
+wms:
+  services:
+    catalog-url: http://localhost:8082
+    inventory-url: http://localhost:8083

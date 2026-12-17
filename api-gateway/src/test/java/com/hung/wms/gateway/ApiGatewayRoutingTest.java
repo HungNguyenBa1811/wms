@@ -30,7 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Gateway with 2 fake downstream services (JDK HttpServer): checks the routing and that a bad token is stopped
+ * Gateway with 4 fake downstream services (JDK HttpServer): checks the routing and that a bad token is stopped
  * at the gateway with 401 (the downstream never sees the request).
  */
 @SpringBootTest
@@ -44,6 +44,10 @@ class ApiGatewayRoutingTest {
 
     private static final List<String> identityCalls = new CopyOnWriteArrayList<>();
     private static final List<String> monolithCalls = new CopyOnWriteArrayList<>();
+    private static final List<String> catalogCalls = new CopyOnWriteArrayList<>();
+    private static final HttpServer catalog = fakeService("catalog", catalogCalls);
+    private static final List<String> inventoryCalls = new CopyOnWriteArrayList<>();
+    private static final HttpServer inventory = fakeService("inventory", inventoryCalls);
     private static final HttpServer identity = fakeService("identity", identityCalls);
     private static final HttpServer monolith = fakeService("monolith", monolithCalls);
 
@@ -52,18 +56,24 @@ class ApiGatewayRoutingTest {
 
     @DynamicPropertySource
     static void routes(DynamicPropertyRegistry registry) {
+        registry.add("wms.services.catalog-url", () -> "http://localhost:" + catalog.getAddress().getPort());
+        registry.add("wms.services.inventory-url", () -> "http://localhost:" + inventory.getAddress().getPort());
         registry.add("wms.services.identity-url", () -> "http://localhost:" + identity.getAddress().getPort());
         registry.add("wms.services.monolith-url", () -> "http://localhost:" + monolith.getAddress().getPort());
     }
 
     @AfterAll
     static void stop() {
+        catalog.stop(0);
+        inventory.stop(0);
         identity.stop(0);
         monolith.stop(0);
     }
 
     @BeforeEach
     void clear() {
+        catalogCalls.clear();
+        inventoryCalls.clear();
         identityCalls.clear();
         monolithCalls.clear();
     }
@@ -76,6 +86,7 @@ class ApiGatewayRoutingTest {
                 .andExpect(content().string("identity"));
         assertThat(identityCalls).containsExactly("POST /api/auth/login");
         assertThat(monolithCalls).isEmpty();
+        assertThat(catalogCalls).isEmpty();
     }
 
     @Test
@@ -96,6 +107,7 @@ class ApiGatewayRoutingTest {
                 .andExpect(jsonPath("$.message").value("Authentication is required"))
                 .andExpect(jsonPath("$.path").value("/api/products"));
         assertThat(monolithCalls).isEmpty();
+        assertThat(catalogCalls).isEmpty();
     }
 
     @Test
@@ -110,6 +122,7 @@ class ApiGatewayRoutingTest {
         mockMvc.perform(get("/api/products").header("Authorization", "Bearer " + expired))
                 .andExpect(status().isUnauthorized());
         assertThat(monolithCalls).isEmpty();
+        assertThat(catalogCalls).isEmpty();
     }
 
     @Test
@@ -124,6 +137,37 @@ class ApiGatewayRoutingTest {
         assertThat(identityCalls).isEmpty();
     }
 
+    @Test
+    void productsAndCategoriesGoOnlyToCatalog() throws Exception {
+        String auth = "Bearer " + token(60_000);
+        mockMvc.perform(get("/api/products").queryParam("name", "milk").header("Authorization", auth))
+                .andExpect(status().isOk()).andExpect(content().string("catalog"));
+        mockMvc.perform(get("/api/categories/c-1").header("Authorization", auth))
+                .andExpect(status().isOk()).andExpect(content().string("catalog"));
+        assertThat(catalogCalls).containsExactly("GET /api/products?name=milk " + auth, "GET /api/categories/c-1 " + auth);
+        assertThat(monolithCalls).isEmpty();
+    }
+
+    @Test
+    void connectionLostReturnsServiceUnavailable() throws Exception {
+        mockMvc.perform(get("/api/products/disconnect").header("Authorization", "Bearer " + token(60_000)))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.status").value(503))
+                .andExpect(jsonPath("$.path").value("/api/products/disconnect"));
+    }
+
+    @Test
+    void warehouseAndStockRoutesGoOnlyToInventory() throws Exception {
+        String auth = "Bearer " + token(60_000);
+        for (String route : List.of("warehouses", "inventory", "inventory-lots", "stock-movements")) {
+            mockMvc.perform(get("/api/" + route).header("Authorization", auth))
+                    .andExpect(status().isOk()).andExpect(content().string("inventory"));
+        }
+        mockMvc.perform(post("/internal/receipts").header("Authorization", auth)).andExpect(status().isNotFound());
+        assertThat(inventoryCalls).hasSize(4);
+        assertThat(monolithCalls).isEmpty();
+    }
+
     private static String token(long validForMillis) {
         return Jwts.builder().subject("admin").claim("role", "ADMIN").claim("uid", "user-1")
                 .expiration(new Date(System.currentTimeMillis() + validForMillis))
@@ -135,10 +179,14 @@ class ApiGatewayRoutingTest {
         try {
             HttpServer server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
             server.createContext("/", exchange -> {
+                if (exchange.getRequestURI().getPath().endsWith("/disconnect")) {
+                    exchange.close();
+                    return;
+                }
                 String query = exchange.getRequestURI().getRawQuery();
                 String auth = exchange.getRequestHeaders().getFirst("Authorization");
                 calls.add(exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath()
-                        + (query != null ? "?" + query : "") + (auth != null && name.equals("monolith") ? " " + auth : ""));
+                        + (query != null ? "?" + query : "") + (auth != null && !name.equals("identity") ? " " + auth : ""));
                 exchange.getRequestBody().readAllBytes();
                 byte[] body = name.getBytes(StandardCharsets.UTF_8);
                 exchange.sendResponseHeaders(200, body.length);

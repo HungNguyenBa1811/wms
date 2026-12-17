@@ -13,7 +13,7 @@ public class PurchaseOrderSpecification {
         return Specification.allOf(
                 equal("status", request.getStatus()),
                 equal("supplier.id", request.getSupplierId()),
-                equal("warehouse.id", request.getWarehouseId())
+                equal("warehouseId", request.getWarehouseId())
         );
     }
 }

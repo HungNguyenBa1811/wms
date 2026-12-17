@@ -3,7 +3,6 @@ package com.hung.wms.purchaseorder.entity;
 import com.hung.wms.common.entity.BaseEntity;
 import com.hung.wms.purchaseorder.enums.PurchaseOrderStatus;
 import com.hung.wms.supplier.entity.SupplierEntity;
-import com.hung.wms.warehouse.entity.WarehouseEntity;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -28,9 +27,12 @@ public class PurchaseOrderEntity extends BaseEntity {
     @JoinColumn(name = "supplier_id", nullable = false)
     private SupplierEntity supplier;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "warehouse_id", nullable = false)
-    private WarehouseEntity warehouse;
+    @Column(name = "warehouse_id", nullable = false)
+    private String warehouseId;
+
+    // Frozen only while RECEIVING. Cleared after acknowledgement or a definitive lot rejection.
+    @Column(name = "pending_receipt", columnDefinition = "LONGTEXT")
+    private String pendingReceipt;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)

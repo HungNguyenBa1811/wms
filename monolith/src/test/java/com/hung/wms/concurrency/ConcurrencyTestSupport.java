@@ -1,28 +1,21 @@
 package com.hung.wms.concurrency;
 
 import com.hung.wms.common.security.AuthenticatedUser;
-import com.hung.wms.category.repository.CategoryRepository;
-import com.hung.wms.common.repository.specification.SpecificationUtils;
-import com.hung.wms.inventory.entity.InventoryEntity;
-import com.hung.wms.inventory.entity.InventoryLotEntity;
-import com.hung.wms.inventory.repository.InventoryLotRepository;
-import com.hung.wms.inventory.repository.InventoryRepository;
-import com.hung.wms.product.entity.ProductEntity;
-import com.hung.wms.product.repository.ProductRepository;
-import com.hung.wms.product.service.ProductService;
+import com.hung.wms.purchaseorder.client.CatalogClient;
+import com.hung.wms.purchaseorder.client.InventoryClient;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import static org.mockito.ArgumentMatchers.anySet;
+import static org.mockito.Mockito.when;
+import static org.mockito.AdditionalAnswers.returnsFirstArg;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderItemRequest;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderRequest;
 import com.hung.wms.purchaseorder.dto.request.ReceiveItemRequest;
 import com.hung.wms.purchaseorder.dto.request.ReceivePurchaseOrderRequest;
 import com.hung.wms.purchaseorder.repository.PurchaseOrderRepository;
 import com.hung.wms.purchaseorder.service.PurchaseOrderService;
-import com.hung.wms.stockmovement.repository.StockMovementRepository;
 import com.hung.wms.supplier.entity.SupplierEntity;
 import com.hung.wms.supplier.repository.SupplierRepository;
 import com.hung.wms.supplier.service.SupplierService;
-import com.hung.wms.warehouse.entity.WarehouseEntity;
-import com.hung.wms.warehouse.repository.WarehouseRepository;
-import com.hung.wms.warehouse.service.WarehouseService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -45,9 +38,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.transaction.support.TransactionTemplate;
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.fail;
 
@@ -56,12 +47,11 @@ import static org.assertj.core.api.Assertions.fail;
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.NONE,
         properties = {
-                "spring.datasource.url=jdbc:mysql://localhost:3306/wms_test?createDatabaseIfNotExist=true",
+                "spring.datasource.url=jdbc:mysql://localhost:3306/${wms.test.schema:wms_test}?createDatabaseIfNotExist=true",
                 "spring.jpa.show-sql=false"
         }
 )
 abstract class ConcurrencyTestSupport {
-    protected static final String SEED_CATEGORY_ID = "11111111-1111-1111-1111-111111111111";
     protected static final String SEED_USERNAME = "admin";
     // Id of admin in the identity-service seed; this schema has no users table, it only stores the id
     protected static final String SEED_USER_ID = "e1e1e1e1-e1e1-e1e1-e1e1-e1e1e1e1e1e1";
@@ -74,11 +64,11 @@ abstract class ConcurrencyTestSupport {
     @Autowired
     protected PurchaseOrderService purchaseOrderService;
 
-    @Autowired
-    protected ProductService productService;
+    @MockitoBean
+    protected CatalogClient catalog;
 
-    @Autowired
-    protected WarehouseService warehouseService;
+    @MockitoBean
+    protected InventoryClient inventory;
 
     @Autowired
     protected SupplierService supplierService;
@@ -87,30 +77,12 @@ abstract class ConcurrencyTestSupport {
     protected PurchaseOrderRepository purchaseOrderRepository;
 
     @Autowired
-    protected ProductRepository productRepository;
-
-    @Autowired
-    protected WarehouseRepository warehouseRepository;
-
-    @Autowired
     protected SupplierRepository supplierRepository;
-
-    @Autowired
-    protected CategoryRepository categoryRepository;
-
-    @Autowired
-    protected InventoryRepository inventoryRepository;
-
-    @Autowired
-    protected InventoryLotRepository inventoryLotRepository;
 
     // Products of each PO created through the helpers below, so receive() can send one lot line per item without
     // reading the PO inside the caller's transaction (that would put a stale PO in the persistence context, which
     // the receive's SELECT ... FOR UPDATE would then return as is). Recorded only after a call succeeds
     private final Map<String, Set<String>> productsByPurchaseOrder = new ConcurrentHashMap<>();
-
-    @Autowired
-    protected StockMovementRepository stockMovementRepository;
 
     @Autowired
     protected TransactionTemplate transactionTemplate;
@@ -120,6 +92,8 @@ abstract class ConcurrencyTestSupport {
 
     @BeforeEach
     void startExecutor() {
+        when(inventory.activeWarehouse(org.mockito.ArgumentMatchers.anyString())).thenReturn(true);
+        when(catalog.activeIds(anySet())).thenAnswer(returnsFirstArg());
         executor = Executors.newCachedThreadPool();
     }
 
@@ -275,21 +249,12 @@ abstract class ConcurrencyTestSupport {
 
     // ---------- Fixtures ----------
 
-    protected WarehouseEntity newWarehouse() {
-        WarehouseEntity warehouse = new WarehouseEntity();
-        warehouse.setWarehouseCode("WH-T-" + shortId());
-        warehouse.setName("Concurrency test warehouse");
-        warehouse.setLocation("Test");
-        return warehouseRepository.save(warehouse);
+    protected String newWarehouse() {
+        return UUID.randomUUID().toString();
     }
 
-    protected ProductEntity newProduct() {
-        ProductEntity product = new ProductEntity();
-        product.setProductCode("P-T-" + shortId());
-        product.setName("Concurrency test product");
-        product.setPrice(BigDecimal.TEN);
-        product.setCategory(categoryRepository.findById(SEED_CATEGORY_ID).orElseThrow());
-        return productRepository.save(product);
+    protected String newProduct() {
+        return UUID.randomUUID().toString();
     }
 
     protected SupplierEntity newSupplier() {
@@ -364,38 +329,6 @@ abstract class ConcurrencyTestSupport {
     }
 
     // ---------- Reads ----------
-
-    protected List<InventoryLotEntity> lots(String warehouseId, String productId) {
-        return inventoryLotRepository.findAll(Specification.allOf(
-                SpecificationUtils.equal("warehouse.id", warehouseId),
-                SpecificationUtils.equal("product.id", productId)));
-    }
-
-    /** Invariant of receive: the lots of (warehouse, product) add up to its inventory total. */
-    protected void assertLotsMatchInventory(String warehouseId, String productId) {
-        int lotTotal = lots(warehouseId, productId).stream().mapToInt(InventoryLotEntity::getQuantity).sum();
-        assertThat(lotTotal).as("sum of lot quantities = inventory quantity").isEqualTo(inventoryQuantity(warehouseId, productId));
-    }
-
-    protected int inventoryQuantity(String warehouseId, String productId) {
-        List<InventoryEntity> rows = inventoryRepository.findAll(Specification.allOf(
-                SpecificationUtils.equal("warehouse.id", warehouseId),
-                SpecificationUtils.equal("product.id", productId)));
-        assertThat(rows).as("inventory rows for one warehouse + product").hasSizeLessThanOrEqualTo(1);
-        return rows.isEmpty() ? 0 : rows.get(0).getQuantity();
-    }
-
-    protected int inventoryRowCount(String warehouseId, String productId) {
-        return (int) inventoryRepository.count(Specification.allOf(
-                SpecificationUtils.equal("warehouse.id", warehouseId),
-                SpecificationUtils.equal("product.id", productId)));
-    }
-
-    protected int stockMovementCount(String warehouseId, String productId) {
-        return (int) stockMovementRepository.count(Specification.allOf(
-                SpecificationUtils.equal("warehouse.id", warehouseId),
-                SpecificationUtils.equal("product.id", productId)));
-    }
 
     protected int itemCount(String purchaseOrderId) {
         return purchaseOrderService.findPurchaseOrderById(purchaseOrderId).getItems().size();

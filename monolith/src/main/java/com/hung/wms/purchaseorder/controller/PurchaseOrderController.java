@@ -58,4 +58,9 @@ public class PurchaseOrderController {
         PurchaseOrderResponse result = purchaseOrderService.receivePurchaseOrder(id, request, user);
         return ResponseEntity.status(HttpStatus.OK).body(result);
     }
+
+    @PostMapping("/{id}/receive/retry")
+    public PurchaseOrderResponse retryReceipt(@PathVariable String id, @AuthenticationPrincipal AuthenticatedUser user) {
+        return purchaseOrderService.retryReceipt(id, user);
+    }
 }

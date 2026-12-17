@@ -21,7 +21,7 @@ public interface PurchaseOrderRepository extends BaseRepository<PurchaseOrderEnt
     // GET /purchase-orders/{id}: PO + items in 1 query instead of 2
     @EntityGraph(attributePaths = {"purchaseOrderItems"})
     Optional<PurchaseOrderEntity> findById(String id);
-    boolean existsBySupplier_IdAndStatus(String supplierId, PurchaseOrderStatus status);
-    boolean existsByWarehouse_IdAndStatus(String warehouseId, PurchaseOrderStatus status);
-    boolean existsByPurchaseOrderItems_Product_IdAndStatus(String productId, PurchaseOrderStatus status);
+    boolean existsBySupplier_IdAndStatusNot(String supplierId, PurchaseOrderStatus status);
+    boolean existsByWarehouseIdAndStatusNot(String warehouseId, PurchaseOrderStatus status);
+    boolean existsByPurchaseOrderItems_ProductIdAndStatusNot(String productId, PurchaseOrderStatus status);
 }

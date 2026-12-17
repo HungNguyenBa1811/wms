@@ -8,6 +8,11 @@ spring:
   profiles:
     active: uat
 
+  http:
+    clients:
+      connect-timeout: 1s
+      read-timeout: 6s
+
   cloud:
     gateway:
       server:
@@ -19,12 +24,22 @@ spring:
               uri: ${wms.services.identity-url}
               predicates:
                 - Path=/api/auth/**
+            - id: catalog-service
+              uri: ${wms.services.catalog-url}
+              predicates:
+                - Path=/api/categories/**,/api/products/**
+            - id: inventory-service
+              uri: ${wms.services.inventory-url}
+              predicates:
+                - Path=/api/warehouses/**,/api/inventory/**,/api/inventory-lots/**,/api/stock-movements/**
             - id: monolith
               uri: ${wms.services.monolith-url}
               predicates:
-                - Path=/api/categories/**,/api/products/**,/api/warehouses/**,/api/suppliers/**,/api/purchase-orders/**,/api/inventory/**,/api/inventory-lots/**,/api/stock-movements/**
+                - Path=/api/suppliers/**,/api/purchase-orders/**
 
 wms:
   services:
     identity-url: http://localhost:8081
+    catalog-url: http://localhost:8082
+    inventory-url: http://localhost:8083
     monolith-url: http://localhost:8090

@@ -27,3 +27,6 @@ jwt:
   # Dummy key for tests only (Base64 of 64 bytes), never use it outside tests
   secret: dGVzdC1vbmx5LWp3dC1zZWNyZXQtZm9yLXdtcy11bml0LXRlc3RzLW5vdC1mb3ItcHJvZHVjdGlvbi11c2UhIQ==
   expiration: 1h
+
+wms:
+  receipt-key: test-only-receipt-key-never-use-outside-tests

@@ -17,6 +17,6 @@ spring:
       ddl-auto: create
 
 jwt:
-  # Must be the same secret in identity-service, the monolith and api-gateway (HS512, shared key).
+  # Same JWT verification key across gateway, identity, catalog, inventory and monolith.
   # Base64 of at least 64 random bytes. Generate with: openssl rand -base64 64
   secret: <base64-secret>

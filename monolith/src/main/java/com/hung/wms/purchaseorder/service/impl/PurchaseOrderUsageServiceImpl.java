@@ -15,18 +15,18 @@ public class PurchaseOrderUsageServiceImpl implements PurchaseOrderUsageService 
     @Override
     @Transactional(readOnly = true)
     public boolean hasPendingOrdersForProduct(String id) {
-        return purchaseOrderRepository.existsByPurchaseOrderItems_Product_IdAndStatus(id, PurchaseOrderStatus.PENDING);
+        return purchaseOrderRepository.existsByPurchaseOrderItems_ProductIdAndStatusNot(id, PurchaseOrderStatus.RECEIVED);
     }
 
     @Override
     @Transactional(readOnly = true)
     public boolean hasPendingOrdersForWarehouse(String id) {
-        return purchaseOrderRepository.existsByWarehouse_IdAndStatus(id, PurchaseOrderStatus.PENDING);
+        return purchaseOrderRepository.existsByWarehouseIdAndStatusNot(id, PurchaseOrderStatus.RECEIVED);
     }
 
     @Override
     @Transactional(readOnly = true)
     public boolean hasPendingOrdersForSupplier(String id) {
-        return purchaseOrderRepository.existsBySupplier_IdAndStatus(id, PurchaseOrderStatus.PENDING);
+        return purchaseOrderRepository.existsBySupplier_IdAndStatusNot(id, PurchaseOrderStatus.RECEIVED);
     }
 }
