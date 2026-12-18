@@ -36,5 +36,5 @@ jwt:
   secret: <base64-secret>
 
 wms:
-  # Private key shared only by monolith and inventory-service. Generate with openssl rand -hex 32.
+  # Private key shared only by purchasing and inventory-service. Generate with openssl rand -hex 32.
   receipt-key: <receipt-key>

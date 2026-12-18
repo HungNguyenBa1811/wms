@@ -16,7 +16,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 import static org.assertj.core.api.Assertions.assertThat;
 
-// Runs the generated SQL on H2 (profile "test"), each test rolls back. Same context as WmsApplicationTests (cached)
+// Runs the generated SQL on H2 (profile "test"), each test rolls back.
 @SpringBootTest
 @ActiveProfiles("test")
 @Transactional

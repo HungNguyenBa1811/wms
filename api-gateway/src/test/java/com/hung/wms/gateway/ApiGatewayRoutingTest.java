@@ -43,13 +43,13 @@ class ApiGatewayRoutingTest {
             "dGVzdC1vbmx5LWp3dC1zZWNyZXQtZm9yLXdtcy11bml0LXRlc3RzLW5vdC1mb3ItcHJvZHVjdGlvbi11c2UhIQ==";
 
     private static final List<String> identityCalls = new CopyOnWriteArrayList<>();
-    private static final List<String> monolithCalls = new CopyOnWriteArrayList<>();
+    private static final List<String> purchasingCalls = new CopyOnWriteArrayList<>();
     private static final List<String> catalogCalls = new CopyOnWriteArrayList<>();
     private static final HttpServer catalog = fakeService("catalog", catalogCalls);
     private static final List<String> inventoryCalls = new CopyOnWriteArrayList<>();
     private static final HttpServer inventory = fakeService("inventory", inventoryCalls);
     private static final HttpServer identity = fakeService("identity", identityCalls);
-    private static final HttpServer monolith = fakeService("monolith", monolithCalls);
+    private static final HttpServer purchasing = fakeService("purchasing", purchasingCalls);
 
     @Autowired
     private MockMvc mockMvc;
@@ -59,7 +59,7 @@ class ApiGatewayRoutingTest {
         registry.add("wms.services.catalog-url", () -> "http://localhost:" + catalog.getAddress().getPort());
         registry.add("wms.services.inventory-url", () -> "http://localhost:" + inventory.getAddress().getPort());
         registry.add("wms.services.identity-url", () -> "http://localhost:" + identity.getAddress().getPort());
-        registry.add("wms.services.monolith-url", () -> "http://localhost:" + monolith.getAddress().getPort());
+        registry.add("wms.services.purchasing-url", () -> "http://localhost:" + purchasing.getAddress().getPort());
     }
 
     @AfterAll
@@ -67,7 +67,7 @@ class ApiGatewayRoutingTest {
         catalog.stop(0);
         inventory.stop(0);
         identity.stop(0);
-        monolith.stop(0);
+        purchasing.stop(0);
     }
 
     @BeforeEach
@@ -75,7 +75,7 @@ class ApiGatewayRoutingTest {
         catalogCalls.clear();
         inventoryCalls.clear();
         identityCalls.clear();
-        monolithCalls.clear();
+        purchasingCalls.clear();
     }
 
     @Test
@@ -85,7 +85,7 @@ class ApiGatewayRoutingTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string("identity"));
         assertThat(identityCalls).containsExactly("POST /api/auth/login");
-        assertThat(monolithCalls).isEmpty();
+        assertThat(purchasingCalls).isEmpty();
         assertThat(catalogCalls).isEmpty();
     }
 
@@ -99,14 +99,14 @@ class ApiGatewayRoutingTest {
     }
 
     @Test
-    @DisplayName("không token -> 401 ErrorResponse ngay ở gateway, monolith không nhận request")
+    @DisplayName("không token -> 401 ErrorResponse ngay ở gateway, purchasing không nhận request")
     void missingTokenStoppedAtGateway() throws Exception {
         mockMvc.perform(get("/api/products"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.status").value(401))
                 .andExpect(jsonPath("$.message").value("Authentication is required"))
                 .andExpect(jsonPath("$.path").value("/api/products"));
-        assertThat(monolithCalls).isEmpty();
+        assertThat(purchasingCalls).isEmpty();
         assertThat(catalogCalls).isEmpty();
     }
 
@@ -121,19 +121,37 @@ class ApiGatewayRoutingTest {
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/products").header("Authorization", "Bearer " + expired))
                 .andExpect(status().isUnauthorized());
-        assertThat(monolithCalls).isEmpty();
+        assertThat(purchasingCalls).isEmpty();
         assertThat(catalogCalls).isEmpty();
     }
 
     @Test
-    @DisplayName("token hợp lệ -> chuyển sang monolith, giữ nguyên path, query và header Authorization")
-    void validTokenForwardedToMonolith() throws Exception {
+    @DisplayName("token hợp lệ -> chuyển sang purchasing, giữ nguyên path, query và header Authorization")
+    void validTokenForwardedToPurchasing() throws Exception {
         String token = token(60_000);
 
         mockMvc.perform(get("/api/purchase-orders").queryParam("status", "PENDING").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(content().string("monolith"));
-        assertThat(monolithCalls).containsExactly("GET /api/purchase-orders?status=PENDING Bearer " + token);
+                .andExpect(content().string("purchasing"));
+        assertThat(purchasingCalls).containsExactly("GET /api/purchase-orders?status=PENDING Bearer " + token);
+        assertThat(identityCalls).isEmpty();
+    }
+
+    @Test
+    void suppliersAndReceiptRetryGoOnlyToPurchasing() throws Exception {
+        String auth = "Bearer " + token(60_000);
+        mockMvc.perform(get("/api/suppliers").header("Authorization", auth))
+                .andExpect(status().isOk()).andExpect(content().string("purchasing"));
+        mockMvc.perform(post("/api/purchase-orders/po-1/receive/retry").header("Authorization", auth))
+                .andExpect(status().isOk()).andExpect(content().string("purchasing"));
+        mockMvc.perform(get("/internal/products/p-1/usage").header("Authorization", auth))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/internal/warehouses/w-1/in-use").header("Authorization", auth))
+                .andExpect(status().isNotFound());
+        assertThat(purchasingCalls).containsExactly("GET /api/suppliers " + auth,
+                "POST /api/purchase-orders/po-1/receive/retry " + auth);
+        assertThat(catalogCalls).isEmpty();
+        assertThat(inventoryCalls).isEmpty();
         assertThat(identityCalls).isEmpty();
     }
 
@@ -145,7 +163,7 @@ class ApiGatewayRoutingTest {
         mockMvc.perform(get("/api/categories/c-1").header("Authorization", auth))
                 .andExpect(status().isOk()).andExpect(content().string("catalog"));
         assertThat(catalogCalls).containsExactly("GET /api/products?name=milk " + auth, "GET /api/categories/c-1 " + auth);
-        assertThat(monolithCalls).isEmpty();
+        assertThat(purchasingCalls).isEmpty();
     }
 
     @Test
@@ -165,7 +183,7 @@ class ApiGatewayRoutingTest {
         }
         mockMvc.perform(post("/internal/receipts").header("Authorization", auth)).andExpect(status().isNotFound());
         assertThat(inventoryCalls).hasSize(4);
-        assertThat(monolithCalls).isEmpty();
+        assertThat(purchasingCalls).isEmpty();
     }
 
     private static String token(long validForMillis) {

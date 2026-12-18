@@ -2,7 +2,7 @@
   "info": {
     "name": "WMS API",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Run through the gateway with the identity, catalog, inventory and monolith seed data (UAT recreates tables on startup). Every endpoint except /api/auth/** needs a JWT: the collection sends `Authorization: Bearer {{accessToken}}`. Run the whole collection in order from a fresh start: the Auth folder runs first and ends with Login as admin, which saves `accessToken`. If you run a single request and `accessToken` is empty, the collection pre-request script logs in as admin / admin first. Create product saves `productId`, Create purchase order saves `purchaseOrderId`, and Soft delete - in use needs the stock added by the Purchase order flow."
+    "description": "Run through the gateway with the identity, catalog, inventory and purchasing seed data (UAT recreates tables on startup). Every endpoint except /api/auth/** needs a JWT: the collection sends `Authorization: Bearer {{accessToken}}`. Run the whole collection in order from a fresh start: the Auth folder runs first and ends with Login as admin, which saves `accessToken`. If you run a single request and `accessToken` is empty, the collection pre-request script logs in as admin / admin first. Create product saves `productId`, Create purchase order saves `purchaseOrderId`, and Soft delete - in use needs the stock added by the Purchase order flow."
   },
   "variable": [
     {

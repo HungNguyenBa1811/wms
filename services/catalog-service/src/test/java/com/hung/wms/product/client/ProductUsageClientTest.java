@@ -44,7 +44,7 @@ class ProductUsageClientTest {
     }
 
     @Test
-    void unavailableMonolithCannotAuthorizeDeletion() {
+    void unavailablePurchasingCannotAuthorizeDeletion() {
         respond(500, "{}");
         assertUnavailable();
     }

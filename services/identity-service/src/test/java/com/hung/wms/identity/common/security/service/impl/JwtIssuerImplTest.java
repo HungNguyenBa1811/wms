@@ -11,7 +11,7 @@ import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.test.util.ReflectionTestUtils;
 import static org.assertj.core.api.Assertions.assertThat;
 
-// Issuer (identity-service) and verifier (common-web, used by the monolith and the gateway) must agree on the claims
+// Issuer (identity-service) and verifier (common-web, used by the services and the gateway) must agree on the claims
 @DisplayName("JwtIssuerImpl")
 class JwtIssuerImplTest {
     // Same dummy key as application-test.yaml, never use it outside tests

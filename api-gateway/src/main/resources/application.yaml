@@ -18,7 +18,6 @@ spring:
       server:
         webmvc:
           # Static routes (no service discovery yet). Paths do not overlap, so the order does not matter.
-          # Strangler: each feature moved out of the monolith gets its own route here, the rest stays on the monolith
           routes:
             - id: identity-service
               uri: ${wms.services.identity-url}
@@ -32,8 +31,8 @@ spring:
               uri: ${wms.services.inventory-url}
               predicates:
                 - Path=/api/warehouses/**,/api/inventory/**,/api/inventory-lots/**,/api/stock-movements/**
-            - id: monolith
-              uri: ${wms.services.monolith-url}
+            - id: purchasing-service
+              uri: ${wms.services.purchasing-url}
               predicates:
                 - Path=/api/suppliers/**,/api/purchase-orders/**
 
@@ -42,4 +41,4 @@ wms:
     identity-url: http://localhost:8081
     catalog-url: http://localhost:8082
     inventory-url: http://localhost:8083
-    monolith-url: http://localhost:8090
+    purchasing-url: http://localhost:8084

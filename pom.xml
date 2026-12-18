@@ -16,12 +16,9 @@
     <name>wms-parent</name>
     <description>WMS: aggregator + parent POM. Build everything with ./mvnw clean verify at the repository root.</description>
 
-    <!-- Strangler migration: services/* take features out of the monolith one by one,
-         api-gateway routes the extracted paths to the new service and everything else to the monolith. -->
     <modules>
         <module>libs/common-web</module>
         <module>libs/common-jpa</module>
-        <module>monolith</module>
         <module>services/identity-service</module>
         <module>services/catalog-service</module>
         <module>services/inventory-service</module>

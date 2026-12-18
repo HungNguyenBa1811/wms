@@ -11,5 +11,5 @@ spring:
 
 wms:
   services:
-    monolith-url: http://localhost:8090
+    purchasing-url: http://localhost:8084
     inventory-url: http://localhost:8083

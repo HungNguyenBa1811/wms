@@ -18,7 +18,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
  * First check of the token, before the request is forwarded: missing / invalid / expired JWT -> 401 here
  * (same ErrorResponse as the services), the downstream service is not called.
  * Only authentication: roles (ADMIN / STAFF) are still checked by each service, which also verifies the token
- * itself, so calling a service port directly (8081, 8090) without a token is rejected too.
+ * itself, so calling a service port directly (8081, 8084) without a token is rejected too.
  */
 @Configuration
 @EnableWebSecurity

@@ -1,5 +1,5 @@
 # MySQL for local development. Start with: docker compose up -d
-# Credentials match application-uat.example.yaml; change both together.
+# Local credentials for application-uat.yaml. See init.sql for schema grants.
 services:
   mysql:
     image: mysql:8.4
@@ -7,13 +7,13 @@ services:
     restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: root
-      MYSQL_DATABASE: wms
       MYSQL_USER: wms
       MYSQL_PASSWORD: wms
     ports:
       - "3306:3306"
     volumes:
       - wms-mysql-data:/var/lib/mysql
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
       interval: 5s

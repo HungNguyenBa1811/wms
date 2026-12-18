@@ -1,4 +1,4 @@
 jwt:
-  # Same JWT verification key across gateway, identity, catalog, inventory and monolith.
+  # Same JWT verification key across gateway, identity, catalog, inventory and purchasing.
   # The gateway only verifies tokens, it never signs one
   secret: <base64-secret>

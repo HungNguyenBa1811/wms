@@ -1,6 +1,6 @@
 -- Seed users for local development (schema wms_identity).
 -- Runs on every startup after Hibernate creates the schema (ddl-auto: create).
--- Ids are fixed: the monolith seed stores them in purchase_orders.received_by_id / stock_movements.performed_by.
+-- Ids are fixed: the Purchasing and Inventory seeds store them in purchase_orders.received_by_id / stock_movements.performed_by.
 -- Passwords are BCrypt hashes of the username: login with admin / admin or staff / staff.
 -- ADMIN writes master data; STAFF can only read it and run the purchase order flow.
 INSERT INTO users (id, username, email, password, role, created_at, updated_at) VALUES

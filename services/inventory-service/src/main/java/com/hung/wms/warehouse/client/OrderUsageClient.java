@@ -8,8 +8,8 @@ import org.springframework.stereotype.Component;
 public class OrderUsageClient {
     private final ServiceClient orders;
 
-    public OrderUsageClient(@Value("${wms.services.monolith-url}") String url) {
-        orders = new ServiceClient("Purchase order service", url);
+    public OrderUsageClient(@Value("${wms.services.purchasing-url}") String url) {
+        orders = new ServiceClient("Purchasing service", url);
     }
 
     public boolean hasPendingOrdersForWarehouse(String id) {
