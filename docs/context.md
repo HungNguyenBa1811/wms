@@ -1,8 +1,8 @@
-# WMS – Quá trình thực hiện Mốc 2 và Mốc 3
+# WMS – Quá trình thực hiện Mốc 2 đến Mốc 4
 
-*Cập nhật ngày 17/12/2026.*
+*Cập nhật ngày 18/12/2026.*
 
-Sau Mốc 3, WMS đã tách được ba service nghiệp vụ là Identity, Catalog và Inventory. Monolith vẫn quản lý nhà cung cấp, đơn mua hàng (Purchase Order, viết tắt là PO) và điều phối việc nhận hàng. Phần chống nhập kho trùng của Mốc 4 đã được triển khai sớm vì từ lúc tách Inventory, việc cập nhật đơn và việc cộng kho diễn ra ở hai cơ sở dữ liệu khác nhau.
+WMS chạy bốn service nghiệp vụ sau API Gateway. [Sơ đồ hiện tại](db/schema-moc4.dbml) thể hiện quyền sở hữu dữ liệu. [Hướng dẫn chạy dự án](../README.md) có các cổng và cấu hình local.
 
 ## Điểm xuất phát
 
@@ -52,7 +52,7 @@ Khi tạo PO, monolith gom toàn bộ ID sản phẩm và gửi một lần tớ
 
 Chuyển Warehouse, Inventory, Inventory Lot và Stock Movement sang [inventory-service](../services/inventory-service/) ở cổng `8083`. Inventory tiếp quản dữ liệu mẫu, các truy vấn tồn kho, thứ tự xuất lô hết hạn trước (FEFO), cập nhật số lượng và ghi lịch sử nhập hàng. PO trong monolith chuyển từ tham chiếu `WarehouseEntity` sang cột `warehouse_id`. Khi tạo đơn, monolith kiểm tra nhà cung cấp trong schema của mình, kiểm tra kho qua `GET /internal/warehouses/{id}/active` và kiểm tra sản phẩm qua Catalog.
 
-Sau bước này, hệ thống chạy năm tiến trình. Các cổng dưới đây là cấu hình mặc định trong [cấu hình Gateway](../api-gateway/src/main/resources/application.yaml).
+[Sau Mốc 3](db/schema-moc3.dbml), hệ thống chạy năm tiến trình với các cổng dưới đây. Mốc 4 thay monolith ở cổng 8090 bằng Purchasing ở cổng 8084.
 
 | Ứng dụng | Cổng | Schema và bảng sở hữu | Đường dẫn công khai |
 |---|---:|---|---|
@@ -68,7 +68,7 @@ Sau bước này, hệ thống chạy năm tiến trình. Các cổng dưới đ
 
 **Xóa kho.** Inventory khóa dòng kho, kiểm tra tồn tại kho rồi hỏi monolith qua `GET /internal/warehouses/{id}/in-use`. Đơn ở cả hai trạng thái `PENDING` và `RECEIVING` đều chặn xóa. Nếu không xác minh được dữ liệu vì mất kết nối, yêu cầu trả 503 và giữ nguyên bản ghi.
 
-**Xử lý hai thao tác đồng thời.** Trước khi tách, một giao dịch MySQL có thể giữ khóa sản phẩm và kho cho tới khi PO được lưu. Sau khi tách, khóa đọc bên Catalog hoặc Inventory được giải phóng ngay khi lời gọi kiểm tra kết thúc. Để bảo vệ khoảng thời gian còn lại, [OrderReferences](../monolith/src/main/java/com/hung/wms/purchaseorder/service/OrderReferences.java) ghi nhận các ID đang được sử dụng trước khi gọi REST và bỏ ghi nhận sau khi giao dịch commit hoặc rollback. Nếu thao tác xóa giữ khóa trước, truy vấn kiểm tra của PO chờ xóa xong rồi trả về kết quả mới. Bộ đếm nằm trong bộ nhớ nên chỉ bảo vệ được **một instance monolith**.
+**Xử lý hai thao tác đồng thời.** Trước khi tách, một giao dịch MySQL có thể giữ khóa sản phẩm và kho cho tới khi PO được lưu. Sau khi tách, khóa đọc bên Catalog hoặc Inventory được giải phóng ngay khi lời gọi kiểm tra kết thúc. Để bảo vệ khoảng thời gian còn lại, [OrderReferences](../services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/OrderReferences.java) ghi nhận các ID đang được sử dụng trước khi gọi REST và bỏ ghi nhận sau khi giao dịch commit hoặc rollback. Nếu thao tác xóa giữ khóa trước, truy vấn kiểm tra của PO chờ xóa xong rồi trả về kết quả mới. Bộ đếm nằm trong bộ nhớ nên chỉ bảo vệ được **một instance monolith**.
 
 ### 7. Thiết lập giao tiếp nội bộ và xử lý mất kết nối
 
@@ -80,7 +80,7 @@ Thời gian chờ kết nối là 1 giây. Thời gian chờ đọc phản hồi
 
 Sau khi tách Inventory, một giao dịch JPA trong monolith chỉ có thể thay đổi dữ liệu của PO. Nếu Inventory đã cộng hàng nhưng phản hồi bị mất, client không thể dựa vào lỗi mạng để kết luận rằng kho chưa nhận hàng. Vì vậy, luồng `POST /api/purchase-orders/{id}/receive` được chia thành ba giao dịch cục bộ.
 
-1. **Monolith chuẩn bị phiếu.** [PurchaseOrderServiceImpl](../monolith/src/main/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImpl.java) khóa PO, kiểm tra mỗi dòng hàng có đúng một lô, lấy số lượng từ đơn và lấy người nhận từ JWT. Các dòng được sắp theo ID sản phẩm. Monolith lưu nội dung phiếu vào `pending_receipt`, chuyển `PENDING` sang `RECEIVING` và commit trước khi gọi Inventory. Trong thời gian chờ xác nhận, đơn không cho thêm dòng hoặc đổi nội dung phiếu.
+1. **Monolith chuẩn bị phiếu.** [PurchaseOrderServiceImpl](../services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImpl.java) khóa PO, kiểm tra mỗi dòng hàng có đúng một lô, lấy số lượng từ đơn và lấy người nhận từ JWT. Các dòng được sắp theo ID sản phẩm. Monolith lưu nội dung phiếu vào `pending_receipt`, chuyển `PENDING` sang `RECEIVING` và commit trước khi gọi Inventory. Trong thời gian chờ xác nhận, đơn không cho thêm dòng hoặc đổi nội dung phiếu.
 2. **Inventory ghi kho.** Monolith gửi phiếu tới `POST /internal/receipts`. Vì mỗi PO hiện chỉ nhận một lần, [InboundReceiptService](../services/inventory-service/src/main/java/com/hung/wms/inventory/service/InboundReceiptService.java) dùng `order_id` làm khóa chính của `inventory_receipts`. Giao dịch đầu tiên ghi phiếu, cộng tổng tồn, cộng lô và tạo biến động `IN`. Các thao tác này cùng thành công hoặc cùng rollback. Nếu nhận lại đúng phiếu đã ghi, Inventory xác nhận lại mã đơn và giữ nguyên số lượng. Nếu cùng mã nhưng khác nội dung, Inventory từ chối.
 3. **Monolith xác nhận đơn.** Khi nhận đúng mã xác nhận, monolith khóa lại PO, đối chiếu phiếu đang chờ, ghi người nhận và thời điểm xác nhận, chuyển sang `RECEIVED` rồi xóa phiếu tạm. Gọi nhận lại một PO đã hoàn tất trả 409.
 
@@ -93,8 +93,9 @@ Nếu Inventory xác nhận lô trùng số nhưng khác hạn sử dụng, giao
 | Mốc 2, ngày 15/12 | 140 đạt | 25 đạt | 120 request, 198 assertion, 0 lỗi |
 | Sau khi tách Catalog, ngày 17/12 | 149 đạt | 26 đạt | 120 request, 198 assertion, 0 lỗi |
 | Sau khi tách Inventory, ngày 17/12 | 153 đạt | 29 đạt | 120 request, 198 assertion, 0 lỗi |
+| Sau khi tách Purchasing, ngày 18/12 | 154 đạt | 30 đạt | 120 request, 198 assertion, 0 lỗi |
 
-Ở lần kiểm tra cuối, `clean verify` thành công trên cả 9 module Maven. Các bài test đồng thời dùng MySQL thật và mô phỏng lời gọi sang service khác. Bộ [Postman](../postman/wms.postman_collection.json) chạy riêng với năm tiến trình thật, Gateway thử nghiệm tại cổng `18080` và các schema tạm. Đã dừng các tiến trình thử nghiệm và dọn các schema này sau khi kiểm tra.
+Ở cuối Mốc 3, `clean verify` thành công trên cả 9 module Maven. Các bài test đồng thời dùng MySQL thật và mô phỏng lời gọi sang service khác. Bộ [Postman](../postman/wms.postman_collection.json) chạy riêng với năm tiến trình thật, Gateway thử nghiệm tại cổng `18080` và các schema tạm. Đã dừng các tiến trình thử nghiệm và dọn các schema này sau khi kiểm tra.
 
 Bốn tình huống dưới đây đã được kiểm tra thêm với các tiến trình thật.
 
@@ -103,8 +104,29 @@ Bốn tình huống dưới đây đã được kiểm tra thêm với các ti�
 - Giữ khóa kho để gây timeout và thử riêng lỗi ghi trạng thái PO sau khi kho đã commit. Cả hai trường hợp đều thử lại thành công với đúng một lần cộng tồn và một biến động.
 - Tắt Inventory rồi xóa sản phẩm chưa được sử dụng. API trả 503 và đọc lại vẫn thấy sản phẩm. Gọi thẳng API nhập kho bằng JWT nhưng thiếu khóa nội bộ trả 403.
 
-## Điểm tiếp tục ở Mốc 4
+## Mốc 4 – Tách Purchasing và hoàn tất chuyển đổi
 
-[Kiến trúc dữ liệu sau Mốc 3](db/schema-moc3.dbml) đã tách riêng Identity, Catalog và Inventory. Module `services/purchasing-service/` vẫn là khung. Bước tiếp theo là chuyển Supplier, Purchase Order và Purchase Order Item từ monolith sang schema `wms_purchasing`, đổi các đường dẫn Gateway và địa chỉ gọi nội bộ, rồi chạy lại các tình huống nhận hàng, mất xác nhận và xóa đồng thời. Khi đó cần giữ nguyên quy tắc một PO chỉ được cộng kho một lần.
+[Purchasing](../services/purchasing-service/) chạy ở cổng `8084`. Schema `wms_purchasing` sở hữu `suppliers`, `purchase_orders` và `purchase_order_items`. Các quan hệ JPA chỉ nằm trong schema này. Purchasing kiểm tra kho qua Inventory và gửi danh sách ID sản phẩm sang Catalog khi tạo đơn hoặc thêm dòng hàng.
+
+### Vai trò của façade trong Strangler Fig
+
+[API Gateway](../api-gateway/src/main/resources/application.yaml) giữ địa chỉ công khai ở `8080`. Trong Mốc 2 và 3, Gateway chuyển dần từng nhóm đường dẫn sang service mới. Ở Mốc 4, hai nhóm cuối là `/api/suppliers/**` và `/api/purchase-orders/**` chuyển sang Purchasing. Client vẫn dùng cùng URL và JWT. Đã bỏ module monolith và mọi route đến cổng `8090`.
+
+Catalog và Inventory dùng `wms.services.purchasing-url` để kiểm tra sản phẩm hoặc kho còn được đơn sử dụng hay không. Các đường dẫn `/internal/**` chỉ gọi trực tiếp giữa các service. Giới hạn một instance của `OrderReferences` hiện áp dụng cho Purchasing.
+
+Sau khi bỏ monolith, `clean verify` chạy trên 8 module. Bộ MySQL có 2 test Catalog, 11 test Inventory và 17 test Purchasing. [Test rollback khi xác nhận](../services/purchasing-service/src/test/java/com/hung/wms/concurrency/PurchaseOrderConcurrencyTest.java) kiểm tra cả nội dung phiếu gửi lại và việc nhả giao dịch trước khi gọi Inventory.
+
+### Nhận hàng qua Gateway
+
+[So sánh các cách xử lý giao dịch](receive-po.md) giải thích vì sao lưu phiếu trước khi gọi Inventory và cách khôi phục khi mất xác nhận. Bộ Postman đã chạy lại với năm tiến trình thật, Gateway ở `8080` và bốn schema MySQL thử nghiệm. Cả 120 request và 198 assertion đều đạt.
+
+Để kiểm tra riêng việc cộng kho, dùng một sản phẩm mới, cùng kho và cùng lô, mỗi đơn có hai đơn vị.
+
+| Lần thử | Kết quả | Tồn tổng | Tồn lô | Số biến động |
+|---|---|---:|---:|---:|
+| Gửi đồng thời 6 yêu cầu cho một PO | 1 lần thành công, 5 lần trả 409 | 2 | 2 | 1 |
+| Nhận đồng thời 6 PO khác nhau | Cả 6 đều thành công | 14 | 14 | 7 |
+| Chặn ghi `RECEIVED` bằng ràng buộc MySQL tạm thời | Inventory đã commit, Purchasing trả 500, PO ở `RECEIVING` | 16 | 16 | 8 |
+| Gỡ ràng buộc rồi gọi `/receive/retry` | PO chuyển sang `RECEIVED`, gọi retry lần nữa trả 409 | 16 | 16 | 8 |
 
 **Lưu ý khi chạy lại dự án.** Cấu hình UAT hiện dùng `ddl-auto: create`. Khởi động lại theo cấu hình này sẽ tạo lại các bảng do ứng dụng quản lý và xóa cả phiếu chờ lẫn lịch sử chống cộng trùng. Dữ liệu cũ chưa được tự động chuyển sang các schema mới. Xem [hướng dẫn cấu hình và chạy thử](../README.md) trước khi dùng cơ sở dữ liệu cần giữ lại.
