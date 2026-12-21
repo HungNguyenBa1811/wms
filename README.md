@@ -27,6 +27,11 @@ Backend quản lý kho viết bằng Spring Boot. Project tập trung vào busin
 - ModelMapper
 - Maven (có sẵn Maven Wrapper)
 
+## Quy ước cấu hình Spring
+
+- Mỗi service đặt cấu hình Spring, bảo mật, ModelMapper và các record `@ConfigurationProperties` trong `<package gốc>.common.config`. Package gốc là nơi chứa lớp `*ServiceApplication`.
+- Đăng ký các record mà service cần trong `PropertiesConfig`, rồi truyền qua constructor. Các record dùng chung như `JwtProperties` và `ReceiptProperties` nằm trong `libs/common-web`.
+
 ## Yêu cầu
 
 - JDK 17 trở lên
@@ -47,6 +52,8 @@ Gateway giữ nguyên URL của client trong suốt quá trình tách dịch v�
 Client gọi Gateway tại `http://localhost:8080`. Gateway chuyển `/api/auth/**` sang Identity, `/api/categories/**` và `/api/products/**` sang Catalog. Inventory nhận `/api/warehouses/**`, `/api/inventory/**`, `/api/inventory-lots/**` và `/api/stock-movements/**`. Purchasing nhận `/api/suppliers/**` và `/api/purchase-orders/**`.
 
 [Sơ đồ bốn schema](docs/db/schema-moc4.dbml) · [Cách xử lý khi nhận hàng bị gián đoạn](docs/receive-po.md)
+
+Mốc 5 · [Kiểm thử liên service](docs/moc5-test.md) · [Hiệu năng truy vấn và chi phí ghi](docs/moc5-query.md) · [Rà soát tham số Java](docs/moc5-code.md)
 
 Nếu nâng cấp từ Mốc 3, chuyển cấu hình local sang `services/purchasing-service/src/main/resources/application-uat.yaml` và đổi URL JDBC theo file mẫu. Nếu có cấu hình ghi đè, thay `wms.services.monolith-url` bằng `wms.services.purchasing-url` trên Gateway, Catalog và Inventory.
 

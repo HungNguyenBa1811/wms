@@ -1,0 +1,635 @@
+scope,parameters,path,method,arguments
+main,5,libs/common-web/src/main/java/com/hung/wms/common/exception/GlobalExceptionHandler.java,handleExceptionInternal,"ex, body, headers, statusCode, request"
+main,4,libs/common-web/src/main/java/com/hung/wms/common/exception/GlobalExceptionHandler.java,handleMethodArgumentNotValid,"ex, headers, status, request"
+main,4,libs/common-web/src/main/java/com/hung/wms/common/exception/GlobalExceptionHandler.java,handleHttpMessageNotReadable,"ex, headers, status, request"
+test,3,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImplTest.java,line,"productId, lotNumber, expiryDate"
+test,3,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImplTest.java,itemRequest,"productId, quantity, unitCost"
+test,3,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImplTest.java,item,"po, product, quantity"
+test,3,services/purchasing-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,receive,"purchaseOrderId, lotNumber, expiryDate"
+test,3,services/purchasing-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,newPurchaseOrder,"supplierId, warehouseId, items"
+test,3,services/purchasing-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,addItem,"purchaseOrderId, productId, quantity"
+test,3,services/purchasing-service/src/test/java/com/hung/wms/common/web/ControllerSliceTestSupport.java,errorResponse,"status, message, path"
+main,3,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/ReceivePurchaseOrderCommand.java,ReceivePurchaseOrderCommand,"orderId, items, receiver"
+main,3,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/controller/PurchaseOrderController.java,receivePurchaseOrder,"id, request, user"
+main,3,services/purchasing-service/src/main/java/com/hung/wms/common/security/WebSecurityConfig.java,securityFilterChain,"http, jwtAuthenticationFilter, securityErrorHandler"
+test,3,services/inventory-service/src/test/java/com/hung/wms/inventory/service/impl/InventoryServiceImplTest.java,lot,"productId, lotNumber, expiryDate"
+test,3,services/inventory-service/src/test/java/com/hung/wms/concurrency/InventoryConcurrencyTest.java,receive,"id, lot, expiry"
+test,3,services/inventory-service/src/test/java/com/hung/wms/common/web/ControllerSliceTestSupport.java,errorResponse,"status, message, path"
+main,3,services/inventory-service/src/main/java/com/hung/wms/stockmovement/mapper/StockMovementMapper.java,toInboundMovement,"receipt, lot, quantity"
+main,3,services/inventory-service/src/main/java/com/hung/wms/inventory/repository/InventoryLotRepository.java,findAllForReceiveForUpdate,"warehouseId, productIds, lotNumbers"
+main,3,services/inventory-service/src/main/java/com/hung/wms/inventory/controller/InventoryInternalController.java,receive,"receipt, key, user"
+main,3,services/inventory-service/src/main/java/com/hung/wms/common/security/WebSecurityConfig.java,securityFilterChain,"http, jwtAuthenticationFilter, securityErrorHandler"
+test,3,services/identity-service/src/test/java/com/hung/wms/identity/web/ControllerSliceTestSupport.java,errorResponse,"status, message, path"
+main,3,services/identity-service/src/main/java/com/hung/wms/identity/common/security/WebSecurityConfig.java,securityFilterChain,"http, jwtAuthenticationFilter, securityErrorHandler"
+test,3,services/catalog-service/src/test/java/com/hung/wms/common/web/ControllerSliceTestSupport.java,errorResponse,"status, message, path"
+test,3,services/catalog-service/src/test/java/com/hung/wms/common/repository/specification/SpecificationUtilsTest.java,product,"code, name, price"
+main,3,services/catalog-service/src/main/java/com/hung/wms/common/security/WebSecurityConfig.java,securityFilterChain,"http, jwtAuthenticationFilter, securityErrorHandler"
+main,3,libs/common-web/src/main/java/com/hung/wms/common/security/SecurityErrorHandler.java,handle,"request, response, accessDeniedException"
+main,3,libs/common-web/src/main/java/com/hung/wms/common/security/SecurityErrorHandler.java,commence,"request, response, authException"
+main,3,libs/common-web/src/main/java/com/hung/wms/common/security/JwtAuthenticationFilter.java,doFilterInternal,"request, response, filterChain"
+main,3,libs/common-web/src/main/java/com/hung/wms/common/exception/GlobalExceptionHandler.java,buildResponse,"status, message, request"
+main,3,libs/common-web/src/main/java/com/hung/wms/common/exception/GlobalExceptionHandler.java,buildErrorResponse,"status, message, request"
+main,3,libs/common-web/src/main/java/com/hung/wms/common/exception/AppException.java,AppException,"status, message, data"
+main,3,libs/common-web/src/main/java/com/hung/wms/common/dto/response/ErrorResponse.java,of,"status, message, path"
+main,3,libs/common-jpa/src/main/java/com/hung/wms/common/repository/specification/SpecificationUtils.java,range,"field, from, to"
+main,3,api-gateway/src/main/java/com/hung/wms/gateway/config/GatewaySecurityConfig.java,securityFilterChain,"http, jwtAuthenticationFilter, securityErrorHandler"
+test,2,services/purchasing-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,runTogether,"threads, task"
+test,2,services/purchasing-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,recordProducts,"purchaseOrderId, productIds"
+test,2,services/purchasing-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,purchaseOrderRequest,"supplierId, warehouseId"
+test,2,services/purchasing-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,newEmptyPurchaseOrder,"supplierId, warehouseId"
+test,2,services/purchasing-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,itemRequest,"productId, quantity"
+test,2,services/purchasing-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,ConcurrencyTestSupport,"release, result"
+main,2,services/purchasing-service/src/main/java/com/hung/wms/supplier/service/impl/SupplierServiceImpl.java,updateSupplier,"id, request"
+main,2,services/purchasing-service/src/main/java/com/hung/wms/supplier/service/impl/SupplierServiceImpl.java,findAllSuppliers,"supplierSearchRequest, pageable"
+main,2,services/purchasing-service/src/main/java/com/hung/wms/supplier/service/SupplierService.java,updateSupplier,"id, request"
+main,2,services/purchasing-service/src/main/java/com/hung/wms/supplier/service/SupplierService.java,findAllSuppliers,"request, pageable"
+main,2,services/purchasing-service/src/main/java/com/hung/wms/supplier/controller/SupplierController.java,updateSupplier,"id, supplierRequest"
+main,2,services/purchasing-service/src/main/java/com/hung/wms/supplier/controller/SupplierController.java,getSupplier,"supplierSearchRequest, pageable"
+main,2,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/validation/UniqueProductIdsValidator.java,isValid,"items, context"
+main,2,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImpl.java,retryReceipt,"id, user"
+main,2,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImpl.java,pendingReceipt,"order, user"
+main,2,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImpl.java,lotReceipts,"items, lines"
+main,2,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImpl.java,findAllPurchaseOrders,"request, pageable"
+main,2,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImpl.java,deliver,"receipt, user"
+main,2,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImpl.java,addPurchaseOrderItem,"id, request"
+main,2,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImpl.java,addItems,"order, requests"
+main,2,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/PurchaseOrderService.java,retryReceipt,"id, user"
+main,2,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/PurchaseOrderService.java,findAllPurchaseOrders,"request, pageable"
+main,2,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/PurchaseOrderService.java,addPurchaseOrderItem,"id, request"
+main,2,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/repository/PurchaseOrderRepository.java,findAll,"spec, pageable"
+main,2,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/repository/PurchaseOrderRepository.java,existsByWarehouseIdAndStatusNot,"warehouseId, status"
+main,2,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/repository/PurchaseOrderRepository.java,existsBySupplier_IdAndStatusNot,"supplierId, status"
+main,2,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/repository/PurchaseOrderRepository.java,existsByPurchaseOrderItems_ProductIdAndStatusNot,"productId, status"
+main,2,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/controller/PurchaseOrderController.java,retryReceipt,"id, user"
+main,2,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/controller/PurchaseOrderController.java,getPurchaseOrder,"purchaseOrderSearchRequest, pageable"
+main,2,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/controller/PurchaseOrderController.java,addPurchaseOrderItem,"id, purchaseOrderItemRequest"
+main,2,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/client/InventoryClient.java,InventoryClient,"url, receiptKey"
+test,2,services/inventory-service/src/test/java/com/hung/wms/concurrency/InventoryConcurrencyTest.java,newReceipt,"productId, quantity"
+test,2,services/inventory-service/src/test/java/com/hung/wms/concurrency/DuplicateCodeConcurrencyTest.java,assertOneWinsOtherDuplicate,"first, second"
+test,2,services/inventory-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,stockMovementCount,"warehouseId, productId"
+test,2,services/inventory-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,runTogether,"threads, task"
+test,2,services/inventory-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,lots,"warehouseId, productId"
+test,2,services/inventory-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,inventoryRowCount,"warehouseId, productId"
+test,2,services/inventory-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,inventoryQuantity,"warehouseId, productId"
+test,2,services/inventory-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,assertLotsMatchInventory,"warehouseId, productId"
+test,2,services/inventory-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,ConcurrencyTestSupport,"release, result"
+main,2,services/inventory-service/src/main/java/com/hung/wms/warehouse/service/impl/WarehouseServiceImpl.java,updateWarehouse,"id, warehouse"
+main,2,services/inventory-service/src/main/java/com/hung/wms/warehouse/service/impl/WarehouseServiceImpl.java,findAllWarehouses,"warehouseSearchRequest, pageable"
+main,2,services/inventory-service/src/main/java/com/hung/wms/warehouse/service/WarehouseService.java,updateWarehouse,"id, request"
+main,2,services/inventory-service/src/main/java/com/hung/wms/warehouse/service/WarehouseService.java,findAllWarehouses,"request, pageable"
+main,2,services/inventory-service/src/main/java/com/hung/wms/warehouse/repository/WarehouseRepository.java,existsByWarehouseCodeAndIdNot,"warehouseCode, id"
+main,2,services/inventory-service/src/main/java/com/hung/wms/warehouse/controller/WarehouseController.java,updateWarehouse,"id, warehouseRequest"
+main,2,services/inventory-service/src/main/java/com/hung/wms/warehouse/controller/WarehouseController.java,getWarehouse,"warehouseSearchRequest, pageable"
+main,2,services/inventory-service/src/main/java/com/hung/wms/stockmovement/service/impl/StockMovementServiceImpl.java,recordInboundMovements,"receipt, lotsByProduct"
+main,2,services/inventory-service/src/main/java/com/hung/wms/stockmovement/service/impl/StockMovementServiceImpl.java,findAllStockMovements,"request, pageable"
+main,2,services/inventory-service/src/main/java/com/hung/wms/stockmovement/service/StockMovementService.java,recordInboundMovements,"receipt, lotsByProduct"
+main,2,services/inventory-service/src/main/java/com/hung/wms/stockmovement/service/StockMovementService.java,findAllStockMovements,"request, pageable"
+main,2,services/inventory-service/src/main/java/com/hung/wms/stockmovement/repository/StockMovementRepository.java,findAll,"spec, pageable"
+main,2,services/inventory-service/src/main/java/com/hung/wms/stockmovement/controller/StockMovementController.java,getStockMovement,"stockMovementSearchRequest, pageable"
+main,2,services/inventory-service/src/main/java/com/hung/wms/inventory/service/impl/InventoryServiceImpl.java,receive,"warehouseId, receipts"
+main,2,services/inventory-service/src/main/java/com/hung/wms/inventory/service/impl/InventoryServiceImpl.java,lotMismatchData,"receipt, lot"
+main,2,services/inventory-service/src/main/java/com/hung/wms/inventory/service/impl/InventoryServiceImpl.java,lotKey,"productId, lotNumber"
+main,2,services/inventory-service/src/main/java/com/hung/wms/inventory/service/impl/InventoryServiceImpl.java,findAllLots,"request, pageable"
+main,2,services/inventory-service/src/main/java/com/hung/wms/inventory/service/impl/InventoryServiceImpl.java,findAllInventories,"request, pageable"
+main,2,services/inventory-service/src/main/java/com/hung/wms/inventory/service/InventoryService.java,receive,"warehouseId, receipts"
+main,2,services/inventory-service/src/main/java/com/hung/wms/inventory/service/InventoryService.java,findAllLots,"request, pageable"
+main,2,services/inventory-service/src/main/java/com/hung/wms/inventory/service/InventoryService.java,findAllInventories,"request, pageable"
+main,2,services/inventory-service/src/main/java/com/hung/wms/inventory/repository/custom/InventoryRepositoryCustomImpl.java,addQuantities,"warehouseId, quantityByProductId"
+main,2,services/inventory-service/src/main/java/com/hung/wms/inventory/repository/custom/InventoryRepositoryCustom.java,addQuantities,"warehouseId, quantityByProductId"
+main,2,services/inventory-service/src/main/java/com/hung/wms/inventory/repository/custom/InventoryLotRepositoryCustomImpl.java,addLotQuantities,"warehouseId, receipts"
+main,2,services/inventory-service/src/main/java/com/hung/wms/inventory/repository/custom/InventoryLotRepositoryCustom.java,addLotQuantities,"warehouseId, receipts"
+main,2,services/inventory-service/src/main/java/com/hung/wms/inventory/repository/InventoryRepository.java,existsByWarehouse_IdAndQuantityGreaterThan,"warehouseId, quantity"
+main,2,services/inventory-service/src/main/java/com/hung/wms/inventory/repository/InventoryRepository.java,existsByProductIdAndQuantityGreaterThan,"productId, quantity"
+main,2,services/inventory-service/src/main/java/com/hung/wms/inventory/repository/InventoryLotRepository.java,findAll,"spec, pageable"
+main,2,services/inventory-service/src/main/java/com/hung/wms/inventory/entity/InventoryReceiptEntity.java,InventoryReceiptEntity,"orderId, payload"
+main,2,services/inventory-service/src/main/java/com/hung/wms/inventory/controller/InventoryLotController.java,getInventoryLots,"inventoryLotSearchRequest, pageable"
+main,2,services/inventory-service/src/main/java/com/hung/wms/inventory/controller/InventoryController.java,getInventory,"inventorySearchRequest, pageable"
+main,2,services/identity-service/src/main/java/com/hung/wms/identity/common/security/WebSecurityConfig.java,authenticationManager,"userDetailsService, passwordEncoder"
+test,2,services/catalog-service/src/test/java/com/hung/wms/product/service/impl/ProductServiceImplTest.java,request,"productCode, categoryId"
+test,2,services/catalog-service/src/test/java/com/hung/wms/product/client/ProductUsageClientTest.java,respond,"status, body"
+main,2,services/catalog-service/src/main/java/com/hung/wms/product/service/impl/ProductServiceImpl.java,updateProduct,"id, product"
+main,2,services/catalog-service/src/main/java/com/hung/wms/product/service/impl/ProductServiceImpl.java,findAllProducts,"productSearchRequest, pageable"
+main,2,services/catalog-service/src/main/java/com/hung/wms/product/service/ProductService.java,updateProduct,"id, product"
+main,2,services/catalog-service/src/main/java/com/hung/wms/product/service/ProductService.java,findAllProducts,"request, pageable"
+main,2,services/catalog-service/src/main/java/com/hung/wms/product/repository/ProductRepository.java,existsByProductCodeAndIdNot,"productCode, id"
+main,2,services/catalog-service/src/main/java/com/hung/wms/product/controller/ProductController.java,updateProduct,"id, productRequest"
+main,2,services/catalog-service/src/main/java/com/hung/wms/product/controller/ProductController.java,getProduct,"productRequest, pageable"
+main,2,services/catalog-service/src/main/java/com/hung/wms/product/client/ProductUsageClient.java,ProductUsageClient,"purchasingUrl, inventoryUrl"
+main,2,services/catalog-service/src/main/java/com/hung/wms/category/service/impl/CategoryServiceImpl.java,updateCategory,"id, request"
+main,2,services/catalog-service/src/main/java/com/hung/wms/category/service/impl/CategoryServiceImpl.java,findAllCategories,"request, pageable"
+main,2,services/catalog-service/src/main/java/com/hung/wms/category/service/CategoryService.java,updateCategory,"id, request"
+main,2,services/catalog-service/src/main/java/com/hung/wms/category/service/CategoryService.java,findAllCategories,"request, pageable"
+main,2,services/catalog-service/src/main/java/com/hung/wms/category/repository/CategoryRepository.java,existsByNameAndIdNot,"name, id"
+main,2,services/catalog-service/src/main/java/com/hung/wms/category/controller/CategoryController.java,updateCategory,"id, categoryRequest"
+main,2,services/catalog-service/src/main/java/com/hung/wms/category/controller/CategoryController.java,getCategory,"categorySearchRequest, pageable"
+main,2,libs/common-web/src/main/java/com/hung/wms/common/validation/MaxBytesValidator.java,isValid,"value, context"
+main,2,libs/common-web/src/main/java/com/hung/wms/common/security/SecurityErrorHandler.java,write,"response, errorResponse"
+main,2,libs/common-web/src/main/java/com/hung/wms/common/exception/InvalidStateException.java,InvalidStateException,"message, data"
+main,2,libs/common-web/src/main/java/com/hung/wms/common/exception/GlobalExceptionHandler.java,handleUnexpectedException,"ex, request"
+main,2,libs/common-web/src/main/java/com/hung/wms/common/exception/GlobalExceptionHandler.java,handlePropertyReferenceException,"ex, request"
+main,2,libs/common-web/src/main/java/com/hung/wms/common/exception/GlobalExceptionHandler.java,handleBadCredentialsException,"ex, request"
+main,2,libs/common-web/src/main/java/com/hung/wms/common/exception/GlobalExceptionHandler.java,handleAppException,"ex, request"
+main,2,libs/common-web/src/main/java/com/hung/wms/common/exception/GlobalExceptionHandler.java,handleAccessDeniedException,"ex, request"
+main,2,libs/common-web/src/main/java/com/hung/wms/common/exception/AppException.java,AppException,"status, message"
+main,2,libs/common-web/src/main/java/com/hung/wms/common/client/ServiceClient.java,ServiceClient,"service, url"
+main,2,libs/common-jpa/src/main/java/com/hung/wms/common/repository/specification/SpecificationUtils.java,startsWith,"field, value"
+main,2,libs/common-jpa/src/main/java/com/hung/wms/common/repository/specification/SpecificationUtils.java,path,"root, field"
+main,2,libs/common-jpa/src/main/java/com/hung/wms/common/repository/specification/SpecificationUtils.java,lessThan,"field, value"
+main,2,libs/common-jpa/src/main/java/com/hung/wms/common/repository/specification/SpecificationUtils.java,equal,"field, value"
+main,2,libs/common-jpa/src/main/java/com/hung/wms/common/repository/specification/SpecificationUtils.java,contains,"field, value"
+test,2,api-gateway/src/test/java/com/hung/wms/gateway/ApiGatewayRoutingTest.java,fakeService,"name, calls"
+test,1,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/validation/UniqueProductIdsValidatorTest.java,uniqueViolations,request
+test,1,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/validation/UniqueProductIdsValidatorTest.java,request,items
+test,1,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/validation/UniqueProductIdsValidatorTest.java,item,productId
+test,1,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImplTest.java,receiveCommand,lines
+test,1,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImplTest.java,purchaseOrder,status
+test,1,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImplTest.java,poRequest,items
+test,1,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/controller/PurchaseOrderControllerTest.java,response,status
+test,1,services/purchasing-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,successCount,outcomes
+test,1,services/purchasing-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,status,purchaseOrderId
+test,1,services/purchasing-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,runTogether,tasks
+test,1,services/purchasing-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,receive,purchaseOrderId
+test,1,services/purchasing-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,outcomes,futures
+test,1,services/purchasing-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,outcome,future
+test,1,services/purchasing-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,letItRun,future
+test,1,services/purchasing-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,itemCount,purchaseOrderId
+test,1,services/purchasing-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,holdTransaction,work
+test,1,services/purchasing-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,awaitQuietly,latch
+test,1,services/purchasing-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,async,task
+test,1,services/purchasing-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,async,task
+test,1,services/purchasing-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,assertBlocked,future
+main,1,services/purchasing-service/src/main/java/com/hung/wms/supplier/service/impl/SupplierServiceImpl.java,findSupplierById,id
+main,1,services/purchasing-service/src/main/java/com/hung/wms/supplier/service/impl/SupplierServiceImpl.java,deleteSupplierById,id
+main,1,services/purchasing-service/src/main/java/com/hung/wms/supplier/service/impl/SupplierServiceImpl.java,createSupplier,request
+main,1,services/purchasing-service/src/main/java/com/hung/wms/supplier/service/impl/SupplierLookupServiceImpl.java,findActiveByIdForShare,id
+main,1,services/purchasing-service/src/main/java/com/hung/wms/supplier/service/SupplierService.java,findSupplierById,id
+main,1,services/purchasing-service/src/main/java/com/hung/wms/supplier/service/SupplierService.java,deleteSupplierById,id
+main,1,services/purchasing-service/src/main/java/com/hung/wms/supplier/service/SupplierService.java,createSupplier,request
+main,1,services/purchasing-service/src/main/java/com/hung/wms/supplier/service/SupplierLookupService.java,findActiveByIdForShare,id
+main,1,services/purchasing-service/src/main/java/com/hung/wms/supplier/repository/specification/SupplierSpecification.java,search,request
+main,1,services/purchasing-service/src/main/java/com/hung/wms/supplier/repository/SupplierRepository.java,findById,id
+main,1,services/purchasing-service/src/main/java/com/hung/wms/supplier/repository/SupplierRepository.java,existsById,id
+main,1,services/purchasing-service/src/main/java/com/hung/wms/supplier/repository/SupplierRepository.java,deleteById,id
+main,1,services/purchasing-service/src/main/java/com/hung/wms/supplier/mapper/SupplierMapper.java,toResponse,supplier
+main,1,services/purchasing-service/src/main/java/com/hung/wms/supplier/mapper/SupplierMapper.java,toEntity,request
+main,1,services/purchasing-service/src/main/java/com/hung/wms/supplier/controller/SupplierController.java,getSupplierById,id
+main,1,services/purchasing-service/src/main/java/com/hung/wms/supplier/controller/SupplierController.java,deleteSupplier,id
+main,1,services/purchasing-service/src/main/java/com/hung/wms/supplier/controller/SupplierController.java,createSupplier,supplierRequest
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderUsageServiceImpl.java,hasPendingOrdersForWarehouse,id
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderUsageServiceImpl.java,hasPendingOrdersForSupplier,id
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderUsageServiceImpl.java,hasPendingOrdersForProduct,id
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImpl.java,statusData,purchaseOrder
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImpl.java,receivePurchaseOrder,command
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImpl.java,prepare,command
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImpl.java,lockedOrder,id
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImpl.java,findPurchaseOrderById,id
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImpl.java,createPurchaseOrder,request
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/PurchaseOrderUsageService.java,hasPendingOrdersForWarehouse,id
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/PurchaseOrderUsageService.java,hasPendingOrdersForSupplier,id
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/PurchaseOrderUsageService.java,hasPendingOrdersForProduct,id
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/PurchaseOrderService.java,receivePurchaseOrder,command
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/PurchaseOrderService.java,findPurchaseOrderById,id
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/PurchaseOrderService.java,createPurchaseOrder,request
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/OrderReferences.java,warehouseInProgress,id
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/OrderReferences.java,register,ids
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/OrderReferences.java,inProgress,id
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/OrderReferences.java,afterCompletion,status
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/OrderReferences.java,activeWarehouse,id
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/OrderReferences.java,activeIds,ids
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/repository/specification/PurchaseOrderSpecification.java,search,request
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/repository/PurchaseOrderRepository.java,findById,id
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/mapper/PurchaseOrderMapper.java,toResponse,purchaseOrder
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/mapper/PurchaseOrderMapper.java,toItemEntity,request
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/mapper/PurchaseOrderMapper.java,toEntity,request
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/controller/PurchaseOrderController.java,getPurchaseOrderById,id
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/controller/PurchaseOrderController.java,createPurchaseOrder,purchaseOrderRequest
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/controller/ProductUsageController.java,warehouseInUse,id
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/controller/ProductUsageController.java,usage,id
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/config/PurchaseOrderMappingConfig.java,customize,modelMapper
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/client/InventoryClient.java,receive,receipt
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/client/InventoryClient.java,activeWarehouse,id
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/client/CatalogClient.java,activeIds,ids
+main,1,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/client/CatalogClient.java,CatalogClient,url
+main,1,services/purchasing-service/src/main/java/com/hung/wms/common/security/WebSecurityConfig.java,jwtAuthenticationFilterRegistration,filter
+main,1,services/purchasing-service/src/main/java/com/hung/wms/PurchasingServiceApplication.java,main,args
+test,1,services/inventory-service/src/test/java/com/hung/wms/warehouse/service/impl/WarehouseServiceImplTest.java,request,code
+test,1,services/inventory-service/src/test/java/com/hung/wms/concurrency/InventoryConcurrencyTest.java,receive,id
+test,1,services/inventory-service/src/test/java/com/hung/wms/concurrency/InventoryConcurrencyTest.java,newReceipt,lines
+test,1,services/inventory-service/src/test/java/com/hung/wms/concurrency/DuplicateCodeConcurrencyTest.java,warehouseRequest,code
+test,1,services/inventory-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,successCount,outcomes
+test,1,services/inventory-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,runTogether,tasks
+test,1,services/inventory-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,outcomes,futures
+test,1,services/inventory-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,outcome,future
+test,1,services/inventory-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,letItRun,future
+test,1,services/inventory-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,holdTransaction,work
+test,1,services/inventory-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,awaitQuietly,latch
+test,1,services/inventory-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,async,task
+test,1,services/inventory-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,async,task
+test,1,services/inventory-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,assertBlocked,future
+main,1,services/inventory-service/src/main/java/com/hung/wms/warehouse/service/impl/WarehouseServiceImpl.java,findWarehouseById,id
+main,1,services/inventory-service/src/main/java/com/hung/wms/warehouse/service/impl/WarehouseServiceImpl.java,deleteWarehouseById,id
+main,1,services/inventory-service/src/main/java/com/hung/wms/warehouse/service/impl/WarehouseServiceImpl.java,createWarehouse,warehouse
+main,1,services/inventory-service/src/main/java/com/hung/wms/warehouse/service/impl/WarehouseLookupServiceImpl.java,findActiveByIdForShare,id
+main,1,services/inventory-service/src/main/java/com/hung/wms/warehouse/service/WarehouseService.java,findWarehouseById,id
+main,1,services/inventory-service/src/main/java/com/hung/wms/warehouse/service/WarehouseService.java,deleteWarehouseById,id
+main,1,services/inventory-service/src/main/java/com/hung/wms/warehouse/service/WarehouseService.java,createWarehouse,request
+main,1,services/inventory-service/src/main/java/com/hung/wms/warehouse/service/WarehouseLookupService.java,findActiveByIdForShare,id
+main,1,services/inventory-service/src/main/java/com/hung/wms/warehouse/repository/specification/WarehouseSpecification.java,search,request
+main,1,services/inventory-service/src/main/java/com/hung/wms/warehouse/repository/WarehouseRepository.java,findById,id
+main,1,services/inventory-service/src/main/java/com/hung/wms/warehouse/repository/WarehouseRepository.java,existsByWarehouseCode,warehouseCode
+main,1,services/inventory-service/src/main/java/com/hung/wms/warehouse/repository/WarehouseRepository.java,existsById,id
+main,1,services/inventory-service/src/main/java/com/hung/wms/warehouse/repository/WarehouseRepository.java,deleteById,id
+main,1,services/inventory-service/src/main/java/com/hung/wms/warehouse/mapper/WarehouseMapper.java,toResponse,warehouse
+main,1,services/inventory-service/src/main/java/com/hung/wms/warehouse/mapper/WarehouseMapper.java,toEntity,request
+main,1,services/inventory-service/src/main/java/com/hung/wms/warehouse/controller/WarehouseController.java,getWarehouseById,id
+main,1,services/inventory-service/src/main/java/com/hung/wms/warehouse/controller/WarehouseController.java,deleteWarehouse,id
+main,1,services/inventory-service/src/main/java/com/hung/wms/warehouse/controller/WarehouseController.java,createWarehouse,warehouseRequest
+main,1,services/inventory-service/src/main/java/com/hung/wms/warehouse/client/OrderUsageClient.java,hasPendingOrdersForWarehouse,id
+main,1,services/inventory-service/src/main/java/com/hung/wms/warehouse/client/OrderUsageClient.java,OrderUsageClient,url
+main,1,services/inventory-service/src/main/java/com/hung/wms/stockmovement/service/impl/StockMovementServiceImpl.java,findStockMovementById,id
+main,1,services/inventory-service/src/main/java/com/hung/wms/stockmovement/service/StockMovementService.java,findStockMovementById,id
+main,1,services/inventory-service/src/main/java/com/hung/wms/stockmovement/repository/specification/StockMovementSpecification.java,search,request
+main,1,services/inventory-service/src/main/java/com/hung/wms/stockmovement/repository/StockMovementRepository.java,findById,id
+main,1,services/inventory-service/src/main/java/com/hung/wms/stockmovement/mapper/StockMovementMapper.java,toResponse,stockMovement
+main,1,services/inventory-service/src/main/java/com/hung/wms/stockmovement/controller/StockMovementController.java,getStockMovementById,id
+main,1,services/inventory-service/src/main/java/com/hung/wms/stockmovement/config/StockMovementMappingConfig.java,customize,modelMapper
+main,1,services/inventory-service/src/main/java/com/hung/wms/inventory/service/impl/InventoryServiceImpl.java,hasStockForWarehouse,warehouseId
+main,1,services/inventory-service/src/main/java/com/hung/wms/inventory/service/impl/InventoryServiceImpl.java,hasStockForProduct,productId
+main,1,services/inventory-service/src/main/java/com/hung/wms/inventory/service/impl/InventoryServiceImpl.java,expiryNullsLast,pageable
+main,1,services/inventory-service/src/main/java/com/hung/wms/inventory/service/ReceiptPostingService.java,post,receipt
+main,1,services/inventory-service/src/main/java/com/hung/wms/inventory/service/InventoryService.java,hasStockForWarehouse,warehouseId
+main,1,services/inventory-service/src/main/java/com/hung/wms/inventory/service/InventoryService.java,hasStockForProduct,productId
+main,1,services/inventory-service/src/main/java/com/hung/wms/inventory/service/InboundReceiptService.java,receive,receipt
+main,1,services/inventory-service/src/main/java/com/hung/wms/inventory/repository/specification/InventorySpecification.java,search,request
+main,1,services/inventory-service/src/main/java/com/hung/wms/inventory/repository/specification/InventoryLotSpecification.java,search,request
+main,1,services/inventory-service/src/main/java/com/hung/wms/inventory/repository/InventoryRepository.java,findById,id
+main,1,services/inventory-service/src/main/java/com/hung/wms/inventory/repository/InventoryReceiptRepository.java,claim,receipt
+main,1,services/inventory-service/src/main/java/com/hung/wms/inventory/mapper/InventoryMapper.java,toResponse,inventory
+main,1,services/inventory-service/src/main/java/com/hung/wms/inventory/mapper/InventoryMapper.java,toLotResponse,lot
+main,1,services/inventory-service/src/main/java/com/hung/wms/inventory/controller/InventoryInternalController.java,inStock,id
+main,1,services/inventory-service/src/main/java/com/hung/wms/inventory/controller/InventoryInternalController.java,active,id
+main,1,services/inventory-service/src/main/java/com/hung/wms/inventory/config/InventoryMappingConfig.java,customize,modelMapper
+main,1,services/inventory-service/src/main/java/com/hung/wms/common/security/WebSecurityConfig.java,jwtAuthenticationFilterRegistration,filter
+main,1,services/inventory-service/src/main/java/com/hung/wms/InventoryServiceApplication.java,main,args
+main,1,services/identity-service/src/main/java/com/hung/wms/identity/user/service/impl/UserServiceImpl.java,save,user
+main,1,services/identity-service/src/main/java/com/hung/wms/identity/user/service/impl/UserServiceImpl.java,findByUsername,username
+main,1,services/identity-service/src/main/java/com/hung/wms/identity/user/service/impl/UserServiceImpl.java,existsByUsername,username
+main,1,services/identity-service/src/main/java/com/hung/wms/identity/user/service/impl/UserServiceImpl.java,existsByEmail,email
+main,1,services/identity-service/src/main/java/com/hung/wms/identity/user/service/impl/UserDetailsServiceImpl.java,loadUserByUsername,username
+main,1,services/identity-service/src/main/java/com/hung/wms/identity/user/service/UserService.java,save,user
+main,1,services/identity-service/src/main/java/com/hung/wms/identity/user/service/UserService.java,findByUsername,username
+main,1,services/identity-service/src/main/java/com/hung/wms/identity/user/service/UserService.java,existsByUsername,username
+main,1,services/identity-service/src/main/java/com/hung/wms/identity/user/service/UserService.java,existsByEmail,email
+main,1,services/identity-service/src/main/java/com/hung/wms/identity/user/repository/UserRepository.java,findByUsername,username
+main,1,services/identity-service/src/main/java/com/hung/wms/identity/user/repository/UserRepository.java,findById,id
+main,1,services/identity-service/src/main/java/com/hung/wms/identity/user/repository/UserRepository.java,existsByUsername,username
+main,1,services/identity-service/src/main/java/com/hung/wms/identity/user/repository/UserRepository.java,existsByEmail,email
+main,1,services/identity-service/src/main/java/com/hung/wms/identity/user/mapper/UserMapper.java,toResponse,user
+main,1,services/identity-service/src/main/java/com/hung/wms/identity/user/mapper/UserMapper.java,toEntity,request
+main,1,services/identity-service/src/main/java/com/hung/wms/identity/common/security/service/impl/JwtIssuerImpl.java,generateToken,user
+main,1,services/identity-service/src/main/java/com/hung/wms/identity/common/security/service/impl/JwtIssuerImpl.java,extractRole,user
+main,1,services/identity-service/src/main/java/com/hung/wms/identity/common/security/service/JwtIssuer.java,generateToken,user
+main,1,services/identity-service/src/main/java/com/hung/wms/identity/common/security/WebSecurityConfig.java,jwtAuthenticationFilterRegistration,filter
+main,1,services/identity-service/src/main/java/com/hung/wms/identity/common/security/UserPrincipal.java,UserPrincipal,user
+main,1,services/identity-service/src/main/java/com/hung/wms/identity/common/repository/BaseRepository.java,findByIdForUpdate,id
+main,1,services/identity-service/src/main/java/com/hung/wms/identity/common/config/ModelMapperCustomizer.java,customize,modelMapper
+main,1,services/identity-service/src/main/java/com/hung/wms/identity/common/config/ModelMapperConfig.java,modelMapper,customizers
+main,1,services/identity-service/src/main/java/com/hung/wms/identity/auth/service/impl/AuthServiceImpl.java,register,request
+main,1,services/identity-service/src/main/java/com/hung/wms/identity/auth/service/impl/AuthServiceImpl.java,login,request
+main,1,services/identity-service/src/main/java/com/hung/wms/identity/auth/service/AuthService.java,register,request
+main,1,services/identity-service/src/main/java/com/hung/wms/identity/auth/service/AuthService.java,login,request
+main,1,services/identity-service/src/main/java/com/hung/wms/identity/auth/controller/AuthController.java,register,registerRequest
+main,1,services/identity-service/src/main/java/com/hung/wms/identity/auth/controller/AuthController.java,login,loginRequest
+main,1,services/identity-service/src/main/java/com/hung/wms/identity/IdentityServiceApplication.java,main,args
+test,1,services/catalog-service/src/test/java/com/hung/wms/product/service/impl/ProductServiceImplTest.java,integrityViolation,kind
+test,1,services/catalog-service/src/test/java/com/hung/wms/common/repository/specification/SpecificationUtilsTest.java,codes,spec
+test,1,services/catalog-service/src/test/java/com/hung/wms/category/service/impl/CategoryServiceImplTest.java,request,name
+main,1,services/catalog-service/src/main/java/com/hung/wms/product/service/impl/ProductServiceImpl.java,findProductById,id
+main,1,services/catalog-service/src/main/java/com/hung/wms/product/service/impl/ProductServiceImpl.java,deleteProductById,id
+main,1,services/catalog-service/src/main/java/com/hung/wms/product/service/impl/ProductServiceImpl.java,createProduct,product
+main,1,services/catalog-service/src/main/java/com/hung/wms/product/service/impl/ProductLookupServiceImpl.java,hasActiveProductsInCategory,categoryId
+main,1,services/catalog-service/src/main/java/com/hung/wms/product/service/impl/ProductLookupServiceImpl.java,activeIds,ids
+main,1,services/catalog-service/src/main/java/com/hung/wms/product/service/ProductService.java,findProductById,id
+main,1,services/catalog-service/src/main/java/com/hung/wms/product/service/ProductService.java,deleteProductById,id
+main,1,services/catalog-service/src/main/java/com/hung/wms/product/service/ProductService.java,createProduct,product
+main,1,services/catalog-service/src/main/java/com/hung/wms/product/service/ProductLookupService.java,hasActiveProductsInCategory,categoryId
+main,1,services/catalog-service/src/main/java/com/hung/wms/product/service/ProductLookupService.java,activeIds,ids
+main,1,services/catalog-service/src/main/java/com/hung/wms/product/repository/specification/ProductSpecification.java,search,request
+main,1,services/catalog-service/src/main/java/com/hung/wms/product/repository/ProductRepository.java,findById,id
+main,1,services/catalog-service/src/main/java/com/hung/wms/product/repository/ProductRepository.java,findAllByIdInAndIsDeletedFalseForShare,ids
+main,1,services/catalog-service/src/main/java/com/hung/wms/product/repository/ProductRepository.java,existsByProductCode,productCode
+main,1,services/catalog-service/src/main/java/com/hung/wms/product/repository/ProductRepository.java,existsById,id
+main,1,services/catalog-service/src/main/java/com/hung/wms/product/repository/ProductRepository.java,existsByCategory_IdAndIsDeletedFalse,categoryId
+main,1,services/catalog-service/src/main/java/com/hung/wms/product/repository/ProductRepository.java,deleteById,id
+main,1,services/catalog-service/src/main/java/com/hung/wms/product/mapper/ProductMapper.java,toResponse,product
+main,1,services/catalog-service/src/main/java/com/hung/wms/product/mapper/ProductMapper.java,toEntity,request
+main,1,services/catalog-service/src/main/java/com/hung/wms/product/controller/ProductController.java,getProductById,id
+main,1,services/catalog-service/src/main/java/com/hung/wms/product/controller/ProductController.java,deleteProduct,id
+main,1,services/catalog-service/src/main/java/com/hung/wms/product/controller/ProductController.java,createProduct,productRequest
+main,1,services/catalog-service/src/main/java/com/hung/wms/product/controller/InternalProductController.java,activeIds,ids
+main,1,services/catalog-service/src/main/java/com/hung/wms/product/config/ProductMappingConfig.java,customize,modelMapper
+main,1,services/catalog-service/src/main/java/com/hung/wms/product/client/ProductUsageClient.java,usage,productId
+main,1,services/catalog-service/src/main/java/com/hung/wms/common/security/WebSecurityConfig.java,jwtAuthenticationFilterRegistration,filter
+main,1,services/catalog-service/src/main/java/com/hung/wms/category/service/impl/CategoryServiceImpl.java,findCategoryById,id
+main,1,services/catalog-service/src/main/java/com/hung/wms/category/service/impl/CategoryServiceImpl.java,deleteCategoryById,id
+main,1,services/catalog-service/src/main/java/com/hung/wms/category/service/impl/CategoryServiceImpl.java,createCategory,request
+main,1,services/catalog-service/src/main/java/com/hung/wms/category/service/impl/CategoryLookupServiceImpl.java,findActiveById,id
+main,1,services/catalog-service/src/main/java/com/hung/wms/category/service/CategoryService.java,findCategoryById,id
+main,1,services/catalog-service/src/main/java/com/hung/wms/category/service/CategoryService.java,deleteCategoryById,id
+main,1,services/catalog-service/src/main/java/com/hung/wms/category/service/CategoryService.java,createCategory,request
+main,1,services/catalog-service/src/main/java/com/hung/wms/category/service/CategoryLookupService.java,findActiveById,id
+main,1,services/catalog-service/src/main/java/com/hung/wms/category/repository/specification/CategorySpecification.java,search,request
+main,1,services/catalog-service/src/main/java/com/hung/wms/category/repository/CategoryRepository.java,findById,id
+main,1,services/catalog-service/src/main/java/com/hung/wms/category/repository/CategoryRepository.java,existsByName,name
+main,1,services/catalog-service/src/main/java/com/hung/wms/category/mapper/CategoryMapper.java,toResponse,categoryEntity
+main,1,services/catalog-service/src/main/java/com/hung/wms/category/mapper/CategoryMapper.java,toEntity,request
+main,1,services/catalog-service/src/main/java/com/hung/wms/category/controller/CategoryController.java,getCategoryById,id
+main,1,services/catalog-service/src/main/java/com/hung/wms/category/controller/CategoryController.java,deleteCategory,id
+main,1,services/catalog-service/src/main/java/com/hung/wms/category/controller/CategoryController.java,createCategory,categoryRequest
+main,1,services/catalog-service/src/main/java/com/hung/wms/CatalogServiceApplication.java,main,args
+main,1,libs/common-web/src/main/java/com/hung/wms/common/validation/MaxBytesValidator.java,initialize,constraintAnnotation
+main,1,libs/common-web/src/main/java/com/hung/wms/common/security/service/impl/JwtServiceImpl.java,extractUser,jwt
+main,1,libs/common-web/src/main/java/com/hung/wms/common/security/service/JwtService.java,extractUser,jwt
+main,1,libs/common-web/src/main/java/com/hung/wms/common/exception/ResourceNotFoundException.java,ResourceNotFoundException,message
+main,1,libs/common-web/src/main/java/com/hung/wms/common/exception/ResourceInUseException.java,ResourceInUseException,message
+main,1,libs/common-web/src/main/java/com/hung/wms/common/exception/ResourceDuplicateException.java,ResourceDuplicateException,message
+main,1,libs/common-web/src/main/java/com/hung/wms/common/exception/InvalidStateException.java,InvalidStateException,message
+main,1,libs/common-web/src/main/java/com/hung/wms/common/exception/GlobalExceptionHandler.java,toFieldPath,path
+main,1,libs/common-web/src/main/java/com/hung/wms/common/exception/BadRequestException.java,BadRequestException,message
+main,1,libs/common-web/src/main/java/com/hung/wms/common/dto/response/PageResponse.java,PageResponse,page
+main,1,libs/common-web/src/main/java/com/hung/wms/common/client/ServiceClient.java,call,request
+main,1,libs/common-jpa/src/main/java/com/hung/wms/common/repository/specification/SpecificationUtils.java,isBlank,value
+main,1,libs/common-jpa/src/main/java/com/hung/wms/common/repository/specification/LikePattern.java,startsWith,value
+main,1,libs/common-jpa/src/main/java/com/hung/wms/common/repository/specification/LikePattern.java,escape,value
+main,1,libs/common-jpa/src/main/java/com/hung/wms/common/repository/specification/LikePattern.java,contains,value
+main,1,libs/common-jpa/src/main/java/com/hung/wms/common/repository/SoftDeleteRepository.java,findByIdAndIsDeletedFalseForUpdate,id
+main,1,libs/common-jpa/src/main/java/com/hung/wms/common/repository/SoftDeleteRepository.java,findByIdAndIsDeletedFalseForShare,id
+main,1,libs/common-jpa/src/main/java/com/hung/wms/common/repository/SoftDeleteRepository.java,findByIdAndIsDeletedFalse,id
+main,1,libs/common-jpa/src/main/java/com/hung/wms/common/repository/ConstraintViolations.java,isUniqueViolation,ex
+main,1,libs/common-jpa/src/main/java/com/hung/wms/common/repository/BaseRepository.java,findByIdForUpdate,id
+main,1,libs/common-jpa/src/main/java/com/hung/wms/common/config/ModelMapperCustomizer.java,customize,modelMapper
+main,1,libs/common-jpa/src/main/java/com/hung/wms/common/config/ModelMapperConfig.java,modelMapper,customizers
+test,1,api-gateway/src/test/java/com/hung/wms/gateway/ApiGatewayRoutingTest.java,token,validForMillis
+test,1,api-gateway/src/test/java/com/hung/wms/gateway/ApiGatewayRoutingTest.java,routes,registry
+main,1,api-gateway/src/main/java/com/hung/wms/gateway/config/GatewaySecurityConfig.java,jwtAuthenticationFilterRegistration,filter
+main,1,api-gateway/src/main/java/com/hung/wms/gateway/DownstreamExceptionHandler.java,unavailable,request
+main,1,api-gateway/src/main/java/com/hung/wms/gateway/ApiGatewayApplication.java,main,args
+test,0,services/purchasing-service/src/test/java/com/hung/wms/supplier/service/impl/SupplierServiceImplTest.java,updateNotFound,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/supplier/service/impl/SupplierServiceImplTest.java,supplier,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/supplier/service/impl/SupplierServiceImplTest.java,softDeletes,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/supplier/service/impl/SupplierServiceImplTest.java,notFound,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/supplier/service/impl/SupplierServiceImplTest.java,hasPendingPurchaseOrder,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/supplier/service/impl/SupplierServiceImplTest.java,findByIdNotFound,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/supplier/service/impl/SupplierServiceImplTest.java,createsSupplier,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/supplier/controller/SupplierControllerTest.java,staffReadsButCannotWrite,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/supplier/controller/SupplierControllerTest.java,listSuppliers,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/supplier/controller/SupplierControllerTest.java,deleteSupplierInUse,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/supplier/controller/SupplierControllerTest.java,createSupplierInvalidContact,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/validation/UniqueProductIdsValidatorTest.java,tearDown,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/validation/UniqueProductIdsValidatorTest.java,setUp,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/validation/UniqueProductIdsValidatorTest.java,ignoresNullAndBlank,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/validation/UniqueProductIdsValidatorTest.java,duplicateProduct,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/validation/UniqueProductIdsValidatorTest.java,distinctProducts,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImplTest.java,warehouseNotFound,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImplTest.java,timeoutFreezesReceiptUntilOriginalReceiverRetries,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImplTest.java,supplierNotFound,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImplTest.java,supplier,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImplTest.java,stubMapper,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImplTest.java,sendsOneReceiptPerItem,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImplTest.java,receivedPurchaseOrderRejectsNewItem,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImplTest.java,purchaseOrderNotFound,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImplTest.java,purchaseOrderNotFound,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImplTest.java,productNotInPurchaseOrder,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImplTest.java,productNotFound,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImplTest.java,productNotFound,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImplTest.java,notFound,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImplTest.java,missingLotForItem,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImplTest.java,marksPurchaseOrderReceived,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImplTest.java,lotExpiryMismatchStopsReceive,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImplTest.java,found,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImplTest.java,emptyPurchaseOrder,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImplTest.java,duplicateProductInPurchaseOrder,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImplTest.java,createsPendingPurchaseOrderWithItems,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImplTest.java,alreadyReceived,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImplTest.java,addsItemToPendingPurchaseOrder,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/controller/PurchaseOrderControllerTest.java,receiveWithoutBody,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/controller/PurchaseOrderControllerTest.java,receiveWithInvalidLines,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/controller/PurchaseOrderControllerTest.java,receiveWithEmptyItems,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/controller/PurchaseOrderControllerTest.java,receiveTwice,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/controller/PurchaseOrderControllerTest.java,receivePurchaseOrder,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/controller/PurchaseOrderControllerTest.java,receiveEmpty,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/controller/PurchaseOrderControllerTest.java,listWithInvalidStatus,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/controller/PurchaseOrderControllerTest.java,getNotFound,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/controller/PurchaseOrderControllerTest.java,createWithoutItems,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/controller/PurchaseOrderControllerTest.java,createWithoutBody,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/controller/PurchaseOrderControllerTest.java,createWithMissingSupplier,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/controller/PurchaseOrderControllerTest.java,createWithInvalidItems,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/controller/PurchaseOrderControllerTest.java,createWithDuplicateProduct,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/controller/PurchaseOrderControllerTest.java,createPurchaseOrder,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/controller/PurchaseOrderControllerTest.java,addItemToReceivedPurchaseOrder,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/concurrency/SoftDeleteConcurrencyTest.java,warehouseReportedInUseBeforeAndAfterOrderCommit,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/concurrency/SoftDeleteConcurrencyTest.java,twoPurchaseOrdersOnSameWarehouse_doNotBlockEachOther,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/concurrency/SoftDeleteConcurrencyTest.java,setUp,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/concurrency/SoftDeleteConcurrencyTest.java,isSupplierDeleted,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/concurrency/SoftDeleteConcurrencyTest.java,deleteThenCreateRollsBackOrderAndReleasesReference,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/concurrency/SoftDeleteConcurrencyTest.java,deleteThenCreateCannotUseRemovedWarehouse,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/concurrency/SoftDeleteConcurrencyTest.java,deleteThenAddRollsBackItemAndReleasesReference,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/concurrency/SoftDeleteConcurrencyTest.java,deleteSupplierThenCreatePurchaseOrder_createWaits_thenNotFound,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/concurrency/SoftDeleteConcurrencyTest.java,createThenDeleteReportsUsageBeforeAndAfterCommit,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/concurrency/SoftDeleteConcurrencyTest.java,createPurchaseOrderThenDeleteSupplier_deleteWaits_thenInUse,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/concurrency/SoftDeleteConcurrencyTest.java,addThenDeleteReportsUsageBeforeAndAfterCommit,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/concurrency/PurchaseOrderConcurrencyTest.java,setUp,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/concurrency/PurchaseOrderConcurrencyTest.java,receiveThenAddItem_addItemWaits_thenInvalidState,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/concurrency/PurchaseOrderConcurrencyTest.java,receiveSamePurchaseOrder_secondWaitsForLock_thenInvalidState,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/concurrency/PurchaseOrderConcurrencyTest.java,receiveSamePurchaseOrder_manyThreads_onlyOneSucceeds,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/concurrency/PurchaseOrderConcurrencyTest.java,lostAcknowledgementLeavesReceiptFrozenUntilRetry,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/concurrency/PurchaseOrderConcurrencyTest.java,failedConfirmationKeepsCommittedReceiptForRetry,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/concurrency/PurchaseOrderConcurrencyTest.java,addSameProductToSamePurchaseOrder_secondWaitsForLock_thenDuplicate,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/concurrency/PurchaseOrderConcurrencyTest.java,addSameProductToSamePurchaseOrder_manyThreads_onlyOneItem,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/concurrency/PurchaseOrderConcurrencyTest.java,addItemThenReceive_receiveWaits_thenIncludesNewItem,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,stopExecutor,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,startExecutor,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,shortId,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,release,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,newWarehouse,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,newSupplier,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,newProduct,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,commit,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/ServiceTransactionBoundaryTest.java,supplierShareLockCannotBeAcquiredOutsideTheCallingTransaction,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/ServiceTransactionBoundaryTest.java,orderReferencesRequireTheCallingTransaction,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/PurchasingServiceApplicationTests.java,contextLoads,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/MappingConfigurationTest.java,purchaseOrderMappingLeavesRelationsToTheServiceAndPreservesResponseIdsAndItems,
+test,0,services/purchasing-service/src/test/java/com/hung/wms/FeatureRepositoryBoundaryTest.java,servicesAndControllersOnlyInjectRepositoriesFromTheirOwnFeature,
+main,0,services/purchasing-service/src/main/java/com/hung/wms/supplier/repository/specification/SupplierSpecification.java,SupplierSpecification,
+main,0,services/purchasing-service/src/main/java/com/hung/wms/supplier/repository/SupplierRepository.java,findAll,
+main,0,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/validation/UniqueProductIds.java,payload,
+main,0,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/validation/UniqueProductIds.java,message,
+main,0,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/validation/UniqueProductIds.java,groups,
+main,0,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/validation/HasProductId.java,getProductId,
+main,0,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/repository/specification/PurchaseOrderSpecification.java,PurchaseOrderSpecification,
+main,0,services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/repository/PurchaseOrderRepository.java,findAll,
+main,0,services/purchasing-service/src/main/java/com/hung/wms/common/config/OpenApiConfig.java,openAPI,
+test,0,services/inventory-service/src/test/java/com/hung/wms/warehouse/service/impl/WarehouseServiceImplTest.java,warehouse,
+test,0,services/inventory-service/src/test/java/com/hung/wms/warehouse/service/impl/WarehouseServiceImplTest.java,stillHasStock,
+test,0,services/inventory-service/src/test/java/com/hung/wms/warehouse/service/impl/WarehouseServiceImplTest.java,softDeletes,
+test,0,services/inventory-service/src/test/java/com/hung/wms/warehouse/service/impl/WarehouseServiceImplTest.java,notFound,
+test,0,services/inventory-service/src/test/java/com/hung/wms/warehouse/service/impl/WarehouseServiceImplTest.java,notFound,
+test,0,services/inventory-service/src/test/java/com/hung/wms/warehouse/service/impl/WarehouseServiceImplTest.java,mapsIntoExistingEntity,
+test,0,services/inventory-service/src/test/java/com/hung/wms/warehouse/service/impl/WarehouseServiceImplTest.java,hasPendingPurchaseOrder,
+test,0,services/inventory-service/src/test/java/com/hung/wms/warehouse/service/impl/WarehouseServiceImplTest.java,findByIdNotFound,
+test,0,services/inventory-service/src/test/java/com/hung/wms/warehouse/service/impl/WarehouseServiceImplTest.java,duplicateCode,
+test,0,services/inventory-service/src/test/java/com/hung/wms/warehouse/service/impl/WarehouseServiceImplTest.java,duplicateCode,
+test,0,services/inventory-service/src/test/java/com/hung/wms/warehouse/service/impl/WarehouseServiceImplTest.java,createsWarehouse,
+test,0,services/inventory-service/src/test/java/com/hung/wms/warehouse/controller/WarehouseControllerTest.java,updateWarehouseDuplicateCode,
+test,0,services/inventory-service/src/test/java/com/hung/wms/warehouse/controller/WarehouseControllerTest.java,staffCannotEditWarehouse,
+test,0,services/inventory-service/src/test/java/com/hung/wms/warehouse/controller/WarehouseControllerTest.java,getWarehouseNotFound,
+test,0,services/inventory-service/src/test/java/com/hung/wms/warehouse/controller/WarehouseControllerTest.java,createWarehouseMissingFields,
+test,0,services/inventory-service/src/test/java/com/hung/wms/stockmovement/service/impl/StockMovementServiceImplTest.java,recordsInboundMovementWithTheOriginalProductWarehouseLotAndUser,
+test,0,services/inventory-service/src/test/java/com/hung/wms/inventory/service/impl/InventoryServiceImplTest.java,upsertsTotalsThenLots,
+test,0,services/inventory-service/src/test/java/com/hung/wms/inventory/service/impl/InventoryServiceImplTest.java,sameLotNumberDifferentProducts,
+test,0,services/inventory-service/src/test/java/com/hung/wms/inventory/service/impl/InventoryServiceImplTest.java,nullVersusDateIsConflict,
+test,0,services/inventory-service/src/test/java/com/hung/wms/inventory/service/impl/InventoryServiceImplTest.java,expirySortPutsNullsLast,
+test,0,services/inventory-service/src/test/java/com/hung/wms/inventory/service/impl/InventoryServiceImplTest.java,differentExpiryIsConflict,
+test,0,services/inventory-service/src/test/java/com/hung/wms/concurrency/InventoryConcurrencyTest.java,setUp,
+test,0,services/inventory-service/src/test/java/com/hung/wms/concurrency/InventoryConcurrencyTest.java,receiveSameNewLot_secondWaits_thenAddsToSameLot,
+test,0,services/inventory-service/src/test/java/com/hung/wms/concurrency/InventoryConcurrencyTest.java,receiveSameNewLot_manyThreads_oneLotRow,
+test,0,services/inventory-service/src/test/java/com/hung/wms/concurrency/InventoryConcurrencyTest.java,receiveSameLotDifferentExpiry_secondGetsInvalidState_andRollsBack,
+test,0,services/inventory-service/src/test/java/com/hung/wms/concurrency/InventoryConcurrencyTest.java,receiveMultiProductPurchaseOrders_oppositeItemOrder_noDeadlock,
+test,0,services/inventory-service/src/test/java/com/hung/wms/concurrency/InventoryConcurrencyTest.java,receiveDifferentPurchaseOrders_inventoryNotCreatedYet_secondWaitsThenBothSucceed,
+test,0,services/inventory-service/src/test/java/com/hung/wms/concurrency/InventoryConcurrencyTest.java,receiveDifferentPurchaseOrders_inventoryNotCreatedYet_manyThreads_allSucceed,
+test,0,services/inventory-service/src/test/java/com/hung/wms/concurrency/InventoryConcurrencyTest.java,receiveDifferentPurchaseOrders_existingInventory_secondWaitsForInventoryLock,
+test,0,services/inventory-service/src/test/java/com/hung/wms/concurrency/InventoryConcurrencyTest.java,receiveDifferentPurchaseOrders_existingInventory_manyThreads_noLostUpdate,
+test,0,services/inventory-service/src/test/java/com/hung/wms/concurrency/InventoryConcurrencyTest.java,deleteWarehouseBlocksConcurrentValidation,
+test,0,services/inventory-service/src/test/java/com/hung/wms/concurrency/InventoryConcurrencyTest.java,concurrentRetriesApplyReceiptOnce,
+test,0,services/inventory-service/src/test/java/com/hung/wms/concurrency/DuplicateCodeConcurrencyTest.java,createWarehouseWithSameCode_loserGetsDuplicate,
+test,0,services/inventory-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,stopExecutor,
+test,0,services/inventory-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,startExecutor,
+test,0,services/inventory-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,shortId,
+test,0,services/inventory-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,release,
+test,0,services/inventory-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,newWarehouse,
+test,0,services/inventory-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,newProduct,
+test,0,services/inventory-service/src/test/java/com/hung/wms/concurrency/ConcurrencyTestSupport.java,commit,
+test,0,services/inventory-service/src/test/java/com/hung/wms/ServiceTransactionBoundaryTest.java,warehouseShareLockCannotBeAcquiredOutsideTheCallingTransaction,
+test,0,services/inventory-service/src/test/java/com/hung/wms/ServiceTransactionBoundaryTest.java,stockMovementRequiresTheCallingBusinessTransaction,
+test,0,services/inventory-service/src/test/java/com/hung/wms/ServiceTransactionBoundaryTest.java,inventoryUpdateRequiresTheCallingBusinessTransaction,
+test,0,services/inventory-service/src/test/java/com/hung/wms/MappingConfigurationTest.java,stockMovementResponsePreservesProductWarehouseAndUserIds,
+test,0,services/inventory-service/src/test/java/com/hung/wms/MappingConfigurationTest.java,inventoryResponsePreservesProductAndWarehouseIds,
+test,0,services/inventory-service/src/test/java/com/hung/wms/FeatureRepositoryBoundaryTest.java,servicesAndControllersOnlyInjectRepositoriesFromTheirOwnFeature,
+main,0,services/inventory-service/src/main/java/com/hung/wms/warehouse/repository/specification/WarehouseSpecification.java,WarehouseSpecification,
+main,0,services/inventory-service/src/main/java/com/hung/wms/warehouse/repository/WarehouseRepository.java,findAll,
+main,0,services/inventory-service/src/main/java/com/hung/wms/stockmovement/repository/specification/StockMovementSpecification.java,StockMovementSpecification,
+main,0,services/inventory-service/src/main/java/com/hung/wms/inventory/repository/specification/InventorySpecification.java,InventorySpecification,
+main,0,services/inventory-service/src/main/java/com/hung/wms/inventory/repository/specification/InventoryLotSpecification.java,InventoryLotSpecification,
+main,0,services/inventory-service/src/main/java/com/hung/wms/inventory/repository/InventoryRepository.java,findAll,
+main,0,services/inventory-service/src/main/java/com/hung/wms/inventory/entity/InventoryReceiptEntity.java,InventoryReceiptEntity,
+main,0,services/inventory-service/src/main/java/com/hung/wms/common/config/OpenApiConfig.java,openAPI,
+test,0,services/identity-service/src/test/java/com/hung/wms/identity/common/security/service/impl/JwtIssuerImplTest.java,tokenCarriesUsernameRoleAndUserId,
+test,0,services/identity-service/src/test/java/com/hung/wms/identity/common/security/service/impl/JwtIssuerImplTest.java,setUp,
+test,0,services/identity-service/src/test/java/com/hung/wms/identity/auth/controller/AuthControllerTest.java,registerPasswordTooLong,
+test,0,services/identity-service/src/test/java/com/hung/wms/identity/auth/controller/AuthControllerTest.java,registerDuplicate,
+test,0,services/identity-service/src/test/java/com/hung/wms/identity/auth/controller/AuthControllerTest.java,register,
+test,0,services/identity-service/src/test/java/com/hung/wms/identity/auth/controller/AuthControllerTest.java,loginMissingPassword,
+test,0,services/identity-service/src/test/java/com/hung/wms/identity/auth/controller/AuthControllerTest.java,loginBadCredentials,
+test,0,services/identity-service/src/test/java/com/hung/wms/identity/auth/controller/AuthControllerTest.java,login,
+main,0,services/identity-service/src/main/java/com/hung/wms/identity/common/security/service/impl/JwtIssuerImpl.java,init,
+main,0,services/identity-service/src/main/java/com/hung/wms/identity/common/security/WebSecurityConfig.java,passwordEncoder,
+main,0,services/identity-service/src/main/java/com/hung/wms/identity/common/config/OpenApiConfig.java,openAPI,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/service/impl/ProductServiceImplTest.java,stillHasStock,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/service/impl/ProductServiceImplTest.java,softDeletes,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/service/impl/ProductServiceImplTest.java,product,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/service/impl/ProductServiceImplTest.java,otherIntegrityViolationIsRethrown,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/service/impl/ProductServiceImplTest.java,notFound,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/service/impl/ProductServiceImplTest.java,notFound,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/service/impl/ProductServiceImplTest.java,keepsCategoryWhenNotSent,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/service/impl/ProductServiceImplTest.java,inPendingPurchaseOrder,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/service/impl/ProductServiceImplTest.java,findByIdNotFound,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/service/impl/ProductServiceImplTest.java,duplicateCodeCreatedConcurrently,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/service/impl/ProductServiceImplTest.java,duplicateCode,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/service/impl/ProductServiceImplTest.java,duplicateCode,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/service/impl/ProductServiceImplTest.java,deleteDuringOrderCreationIsRejected,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/service/impl/ProductServiceImplTest.java,createsProduct,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/service/impl/ProductServiceImplTest.java,categoryNotFound,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/service/impl/ProductServiceImplTest.java,category,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/controller/ProductControllerTest.java,validTokenUsesRoleClaim,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/controller/ProductControllerTest.java,tokenWithoutRoleClaim,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/controller/ProductControllerTest.java,staffCannotDelete,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/controller/ProductControllerTest.java,staffCannotCreate,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/controller/ProductControllerTest.java,partialUpdate,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/controller/ProductControllerTest.java,missingToken,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/controller/ProductControllerTest.java,methodNotAllowed,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/controller/ProductControllerTest.java,listWithInvalidQueryParam,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/controller/ProductControllerTest.java,listProducts,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/controller/ProductControllerTest.java,invalidToken,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/controller/ProductControllerTest.java,getNotFound,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/controller/ProductControllerTest.java,deleteProduct,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/controller/ProductControllerTest.java,deleteInUse,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/controller/ProductControllerTest.java,createProduct,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/controller/ProductControllerTest.java,createMalformedBody,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/controller/ProductControllerTest.java,createInvalidBody,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/controller/ProductControllerTest.java,createDuplicate,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/controller/ProductControllerTest.java,accessDeniedInsideControllerIs403,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/client/ProductUsageClientTest.java,unknownUsageCannotAuthorizeDeletion,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/client/ProductUsageClientTest.java,unavailablePurchasingCannotAuthorizeDeletion,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/client/ProductUsageClientTest.java,setUp,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/client/ProductUsageClientTest.java,noOpenOrdersStillRequiresInventoryToBeAvailable,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/client/ProductUsageClientTest.java,forwardsCallerTokenAndReadsPendingOrder,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/client/ProductUsageClientTest.java,emptySuccessCannotAuthorizeDeletion,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/client/ProductUsageClientTest.java,close,
+test,0,services/catalog-service/src/test/java/com/hung/wms/product/client/ProductUsageClientTest.java,assertUnavailable,
+test,0,services/catalog-service/src/test/java/com/hung/wms/concurrency/ProductConcurrencyTest.java,productRequest,
+test,0,services/catalog-service/src/test/java/com/hung/wms/concurrency/ProductConcurrencyTest.java,orderValidationWaitsForUncommittedDeletionThenExcludesProduct,
+test,0,services/catalog-service/src/test/java/com/hung/wms/concurrency/ProductConcurrencyTest.java,createProductWithSameCode_loserGetsDuplicate,
+test,0,services/catalog-service/src/test/java/com/hung/wms/common/repository/specification/SpecificationUtilsTest.java,startsWithIsPrefix,
+test,0,services/catalog-service/src/test/java/com/hung/wms/common/repository/specification/SpecificationUtilsTest.java,seed,
+test,0,services/catalog-service/src/test/java/com/hung/wms/common/repository/specification/SpecificationUtilsTest.java,notDeleted,
+test,0,services/catalog-service/src/test/java/com/hung/wms/common/repository/specification/SpecificationUtilsTest.java,equalRangeLessThan,
+test,0,services/catalog-service/src/test/java/com/hung/wms/common/repository/specification/SpecificationUtilsTest.java,containsEscapesWildcards,
+test,0,services/catalog-service/src/test/java/com/hung/wms/common/repository/specification/SpecificationUtilsTest.java,blankValuesAreUnrestricted,
+test,0,services/catalog-service/src/test/java/com/hung/wms/category/service/impl/CategoryServiceImplTest.java,stillHasProducts,
+test,0,services/catalog-service/src/test/java/com/hung/wms/category/service/impl/CategoryServiceImplTest.java,softDeletes,
+test,0,services/catalog-service/src/test/java/com/hung/wms/category/service/impl/CategoryServiceImplTest.java,partialUpdateSkipsDuplicateCheck,
+test,0,services/catalog-service/src/test/java/com/hung/wms/category/service/impl/CategoryServiceImplTest.java,notFound,
+test,0,services/catalog-service/src/test/java/com/hung/wms/category/service/impl/CategoryServiceImplTest.java,notFound,
+test,0,services/catalog-service/src/test/java/com/hung/wms/category/service/impl/CategoryServiceImplTest.java,duplicateName,
+test,0,services/catalog-service/src/test/java/com/hung/wms/category/service/impl/CategoryServiceImplTest.java,createDuplicateName,
+test,0,services/catalog-service/src/test/java/com/hung/wms/category/service/impl/CategoryServiceImplTest.java,category,
+test,0,services/catalog-service/src/test/java/com/hung/wms/category/controller/CategoryControllerTest.java,staffCannotDeleteCategory,
+test,0,services/catalog-service/src/test/java/com/hung/wms/category/controller/CategoryControllerTest.java,deleteCategoryInUse,
+test,0,services/catalog-service/src/test/java/com/hung/wms/category/controller/CategoryControllerTest.java,deleteCategory,
+test,0,services/catalog-service/src/test/java/com/hung/wms/category/controller/CategoryControllerTest.java,createDuplicateCategory,
+test,0,services/catalog-service/src/test/java/com/hung/wms/category/controller/CategoryControllerTest.java,createCategoryWithoutName,
+test,0,services/catalog-service/src/test/java/com/hung/wms/MappingConfigurationTest.java,productMappingLeavesCategoryResolutionToTheServiceAndReturnsItsId,
+test,0,services/catalog-service/src/test/java/com/hung/wms/FeatureRepositoryBoundaryTest.java,servicesAndControllersOnlyInjectRepositoriesFromTheirOwnFeature,
+main,0,services/catalog-service/src/main/java/com/hung/wms/product/repository/specification/ProductSpecification.java,ProductSpecification,
+main,0,services/catalog-service/src/main/java/com/hung/wms/product/repository/ProductRepository.java,findAll,
+main,0,services/catalog-service/src/main/java/com/hung/wms/product/dto/request/ProductSearchRequest.java,isPriceRange,
+main,0,services/catalog-service/src/main/java/com/hung/wms/common/config/OpenApiConfig.java,openAPI,
+main,0,services/catalog-service/src/main/java/com/hung/wms/category/repository/specification/CategorySpecification.java,CategorySpecification,
+main,0,services/catalog-service/src/main/java/com/hung/wms/category/repository/CategoryRepository.java,findAll,
+test,0,libs/common-web/src/test/java/com/hung/wms/common/security/service/impl/JwtServiceImplTest.java,validToken,
+test,0,libs/common-web/src/test/java/com/hung/wms/common/security/service/impl/JwtServiceImplTest.java,tokenWithoutClaims,
+test,0,libs/common-web/src/test/java/com/hung/wms/common/security/service/impl/JwtServiceImplTest.java,setUp,
+test,0,libs/common-web/src/test/java/com/hung/wms/common/security/service/impl/JwtServiceImplTest.java,expiredOrForeignToken,
+main,0,libs/common-web/src/main/java/com/hung/wms/common/validation/MaxBytes.java,value,
+main,0,libs/common-web/src/main/java/com/hung/wms/common/validation/MaxBytes.java,payload,
+main,0,libs/common-web/src/main/java/com/hung/wms/common/validation/MaxBytes.java,message,
+main,0,libs/common-web/src/main/java/com/hung/wms/common/validation/MaxBytes.java,groups,
+main,0,libs/common-web/src/main/java/com/hung/wms/common/security/service/impl/JwtServiceImpl.java,init,
+main,0,libs/common-web/src/main/java/com/hung/wms/common/security/SecurityAuditorAware.java,getCurrentAuditor,
+main,0,libs/common-web/src/main/java/com/hung/wms/common/security/JwtClaimNames.java,JwtClaimNames,
+main,0,libs/common-web/src/main/java/com/hung/wms/common/security/AuthenticatedUser.java,getName,
+main,0,libs/common-jpa/src/main/java/com/hung/wms/common/repository/specification/SpecificationUtils.java,notDeleted,
+main,0,libs/common-jpa/src/main/java/com/hung/wms/common/repository/specification/SpecificationUtils.java,SpecificationUtils,
+main,0,libs/common-jpa/src/main/java/com/hung/wms/common/repository/specification/LikePattern.java,LikePattern,
+main,0,libs/common-jpa/src/main/java/com/hung/wms/common/repository/ConstraintViolations.java,ConstraintViolations,
+test,0,api-gateway/src/test/java/com/hung/wms/gateway/ApiGatewayRoutingTest.java,warehouseAndStockRoutesGoOnlyToInventory,
+test,0,api-gateway/src/test/java/com/hung/wms/gateway/ApiGatewayRoutingTest.java,validTokenForwardedToPurchasing,
+test,0,api-gateway/src/test/java/com/hung/wms/gateway/ApiGatewayRoutingTest.java,suppliersAndReceiptRetryGoOnlyToPurchasing,
+test,0,api-gateway/src/test/java/com/hung/wms/gateway/ApiGatewayRoutingTest.java,stop,
+test,0,api-gateway/src/test/java/com/hung/wms/gateway/ApiGatewayRoutingTest.java,productsAndCategoriesGoOnlyToCatalog,
+test,0,api-gateway/src/test/java/com/hung/wms/gateway/ApiGatewayRoutingTest.java,missingTokenStoppedAtGateway,
+test,0,api-gateway/src/test/java/com/hung/wms/gateway/ApiGatewayRoutingTest.java,invalidTokenStoppedAtGateway,
+test,0,api-gateway/src/test/java/com/hung/wms/gateway/ApiGatewayRoutingTest.java,connectionLostReturnsServiceUnavailable,
+test,0,api-gateway/src/test/java/com/hung/wms/gateway/ApiGatewayRoutingTest.java,clear,
+test,0,api-gateway/src/test/java/com/hung/wms/gateway/ApiGatewayRoutingTest.java,brokenTokenIgnoredOnAuth,
+test,0,api-gateway/src/test/java/com/hung/wms/gateway/ApiGatewayRoutingTest.java,authGoesToIdentityWithoutToken,
