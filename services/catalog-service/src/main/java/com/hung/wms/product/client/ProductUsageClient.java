@@ -1,7 +1,7 @@
 package com.hung.wms.product.client;
 
 import com.hung.wms.common.client.ServiceClient;
-import org.springframework.beans.factory.annotation.Value;
+import com.hung.wms.common.config.CatalogClientProperties;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -11,10 +11,9 @@ public class ProductUsageClient {
     private final ServiceClient purchasing;
     private final ServiceClient inventory;
 
-    public ProductUsageClient(@Value("${wms.services.purchasing-url}") String purchasingUrl,
-                              @Value("${wms.services.inventory-url}") String inventoryUrl) {
-        inventory = new ServiceClient("Inventory service", inventoryUrl);
-        purchasing = new ServiceClient("Purchasing service", purchasingUrl);
+    public ProductUsageClient(CatalogClientProperties properties) {
+        inventory = new ServiceClient("Inventory service", properties.inventoryUrl());
+        purchasing = new ServiceClient("Purchasing service", properties.purchasingUrl());
     }
 
     public Usage usage(String productId) {

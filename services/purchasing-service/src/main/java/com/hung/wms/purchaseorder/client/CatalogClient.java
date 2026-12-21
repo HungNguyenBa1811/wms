@@ -1,8 +1,8 @@
 package com.hung.wms.purchaseorder.client;
 
 import com.hung.wms.common.client.ServiceClient;
+import com.hung.wms.common.config.PurchasingClientProperties;
 import java.util.Set;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
 
@@ -10,8 +10,8 @@ import org.springframework.stereotype.Component;
 public class CatalogClient {
     private final ServiceClient catalog;
 
-    public CatalogClient(@Value("${wms.services.catalog-url}") String url) {
-        catalog = new ServiceClient("Catalog service", url);
+    public CatalogClient(PurchasingClientProperties properties) {
+        catalog = new ServiceClient("Catalog service", properties.catalogUrl());
     }
 
     public Set<String> activeIds(Set<String> ids) {

@@ -1,5 +1,6 @@
 package com.hung.wms.product.client;
 
+import com.hung.wms.common.config.CatalogClientProperties;
 import com.hung.wms.common.exception.AppException;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -25,7 +26,7 @@ class ProductUsageClientTest {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.start();
         String url = "http://127.0.0.1:" + server.getAddress().getPort();
-        client = new ProductUsageClient(url, url);
+        client = new ProductUsageClient(new CatalogClientProperties(url, url));
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader("Authorization", "Bearer test-token");
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));

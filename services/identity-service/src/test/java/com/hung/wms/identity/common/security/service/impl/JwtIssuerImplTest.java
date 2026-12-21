@@ -1,14 +1,16 @@
 package com.hung.wms.identity.common.security.service.impl;
 
+import com.hung.wms.common.config.JwtProperties;
 import com.hung.wms.common.security.AuthenticatedUser;
 import com.hung.wms.common.security.service.impl.JwtServiceImpl;
+import com.hung.wms.identity.common.config.JwtIssuerProperties;
 import com.hung.wms.identity.common.security.UserPrincipal;
+import com.hung.wms.identity.user.entity.UserEntity;
+import com.hung.wms.identity.user.enums.Role;
 import java.time.Duration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.security.core.authority.AuthorityUtils;
-import org.springframework.test.util.ReflectionTestUtils;
 import static org.assertj.core.api.Assertions.assertThat;
 
 // Issuer (identity-service) and verifier (common-web, used by the services and the gateway) must agree on the claims
@@ -23,21 +25,21 @@ class JwtIssuerImplTest {
 
     @BeforeEach
     void setUp() {
-        jwtIssuer = new JwtIssuerImpl();
-        ReflectionTestUtils.setField(jwtIssuer, "secret", SECRET);
-        ReflectionTestUtils.setField(jwtIssuer, "expiration", Duration.ofHours(1));
-        jwtIssuer.init();
-
-        jwtService = new JwtServiceImpl();
-        ReflectionTestUtils.setField(jwtService, "secret", SECRET);
-        ReflectionTestUtils.invokeMethod(jwtService, "init");
+        JwtProperties jwt = new JwtProperties(SECRET);
+        jwtIssuer = new JwtIssuerImpl(jwt, new JwtIssuerProperties(Duration.ofHours(1)));
+        jwtService = new JwtServiceImpl(jwt);
     }
 
     @Test
     @DisplayName("token chứa username (subject), role (không có tiền tố ROLE_) và user id, verifier của common-web đọc lại được")
     void tokenCarriesUsernameRoleAndUserId() {
         // given
-        UserPrincipal admin = new UserPrincipal("user-1", "admin", "x", AuthorityUtils.createAuthorityList("ROLE_ADMIN"));
+        UserEntity user = new UserEntity();
+        user.setId("user-1");
+        user.setUsername("admin");
+        user.setPassword("x");
+        user.setRole(Role.ADMIN);
+        UserPrincipal admin = new UserPrincipal(user);
 
         // when
         String token = jwtIssuer.generateToken(admin);

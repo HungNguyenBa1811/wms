@@ -1,16 +1,16 @@
 package com.hung.wms.identity.common.security.service.impl;
 
+import com.hung.wms.common.config.JwtProperties;
 import com.hung.wms.common.security.JwtClaimNames;
+import com.hung.wms.identity.common.config.JwtIssuerProperties;
 import com.hung.wms.identity.common.security.UserPrincipal;
 import com.hung.wms.identity.common.security.service.JwtIssuer;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
-import jakarta.annotation.PostConstruct;
 import java.time.Duration;
 import java.util.Date;
 import javax.crypto.SecretKey;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Service;
 
@@ -18,17 +18,12 @@ import org.springframework.stereotype.Service;
 public class JwtIssuerImpl implements JwtIssuer {
     private static final String ROLE_PREFIX = "ROLE_";
 
-    @Value("${jwt.secret}")
-    private String secret;
+    private final Duration expiration;
+    private final SecretKey signingKey;
 
-    @Value("${jwt.expiration}")
-    private Duration expiration;
-
-    private SecretKey signingKey;
-
-    @PostConstruct
-    void init() {
-        signingKey = Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret));
+    public JwtIssuerImpl(JwtProperties jwt, JwtIssuerProperties issuer) {
+        expiration = issuer.expiration();
+        signingKey = Keys.hmacShaKeyFor(Decoders.BASE64.decode(jwt.secret()));
     }
 
     // Claims: sub = username, role (no ROLE_ prefix), uid = users.id.

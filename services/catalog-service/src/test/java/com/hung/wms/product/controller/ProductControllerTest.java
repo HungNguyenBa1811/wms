@@ -74,7 +74,7 @@ class ProductControllerTest extends ControllerSliceTestSupport {
     @DisplayName("GET /api/products?priceFrom=abc -> 400 detail chỉ ra field")
     void listWithInvalidQueryParam() throws Exception {
         mockMvc.perform(get("/api/products").param("priceFrom", "abc"))
-                .andExpect(errorResponse(400, "Bad Request", "Validation failed", "/api/products"))
+                .andExpect(errorResponse(400, "Validation failed", "/api/products"))
                 .andExpect(jsonPath("$.detail[0]").value("priceFrom: invalid value 'abc'"));
         verifyNoInteractions(productService);
     }
@@ -89,7 +89,7 @@ class ProductControllerTest extends ControllerSliceTestSupport {
 
         // when / then
         mockMvc.perform(get("/api/products/missing"))
-                .andExpect(errorResponse(404, "Not Found", "Product not found with id: missing", "/api/products/missing"))
+                .andExpect(errorResponse(404, "Product not found with id: missing", "/api/products/missing"))
                 .andExpect(jsonPath("$.detail").isEmpty())
                 .andExpect(jsonPath("$.data").doesNotExist());
     }
@@ -104,7 +104,7 @@ class ProductControllerTest extends ControllerSliceTestSupport {
 
         // when / then
         mockMvc.perform(get("/api/products/secret"))
-                .andExpect(errorResponse(403, "Forbidden", "You do not have permission to access this resource",
+                .andExpect(errorResponse(403, "You do not have permission to access this resource",
                         "/api/products/secret"));
     }
 
@@ -136,7 +136,7 @@ class ProductControllerTest extends ControllerSliceTestSupport {
 
         // when / then
         mockMvc.perform(post("/api/products").contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(errorResponse(400, "Bad Request", "Validation failed", "/api/products"))
+                .andExpect(errorResponse(400, "Validation failed", "/api/products"))
                 .andExpect(jsonPath("$.detail", containsInAnyOrder(
                         "productCode: Product code is required",
                         "categoryId: Category is required",
@@ -149,7 +149,7 @@ class ProductControllerTest extends ControllerSliceTestSupport {
     @DisplayName("POST /api/products body hỏng -> 400 Request body is missing or malformed")
     void createMalformedBody() throws Exception {
         mockMvc.perform(post("/api/products").contentType(MediaType.APPLICATION_JSON).content("{\"price\": \"abc\"}"))
-                .andExpect(errorResponse(400, "Bad Request", "Request body is missing or malformed", "/api/products"))
+                .andExpect(errorResponse(400, "Request body is missing or malformed", "/api/products"))
                 .andExpect(jsonPath("$.detail[0]").value("price: invalid value 'abc'"));
     }
 
@@ -163,7 +163,7 @@ class ProductControllerTest extends ControllerSliceTestSupport {
 
         // when / then
         mockMvc.perform(post("/api/products").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
-                .andExpect(errorResponse(409, "Conflict", "Product code already exists", "/api/products"));
+                .andExpect(errorResponse(409, "Product code already exists", "/api/products"));
     }
 
     @Test
@@ -198,7 +198,7 @@ class ProductControllerTest extends ControllerSliceTestSupport {
 
         // when / then
         mockMvc.perform(delete("/api/products/product-1"))
-                .andExpect(errorResponse(409, "Conflict",
+                .andExpect(errorResponse(409,
                         "Cannot delete product product-1: it still has stock in inventory", "/api/products/product-1"));
     }
 

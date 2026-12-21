@@ -59,7 +59,7 @@ class AuthControllerTest extends ControllerSliceTestSupport {
 
         // when / then
         mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(REGISTER_BODY))
-                .andExpect(errorResponse(409, "Conflict", "Username already exists: new.user", "/api/auth/register"));
+                .andExpect(errorResponse(409, "Username already exists: new.user", "/api/auth/register"));
     }
 
     @Test
@@ -71,7 +71,7 @@ class AuthControllerTest extends ControllerSliceTestSupport {
 
         // when / then
         mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(errorResponse(400, "Bad Request", "Validation failed", "/api/auth/register"))
+                .andExpect(errorResponse(400, "Validation failed", "/api/auth/register"))
                 .andExpect(jsonPath("$.detail[0]").value(startsWith("password: Password must be at most 72 bytes")));
         verifyNoInteractions(authService);
     }
@@ -101,14 +101,14 @@ class AuthControllerTest extends ControllerSliceTestSupport {
         // when / then
         mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\": \"admin\", \"password\": \"wrong\"}"))
-                .andExpect(errorResponse(401, "Unauthorized", "Invalid username or password", "/api/auth/login"));
+                .andExpect(errorResponse(401, "Invalid username or password", "/api/auth/login"));
     }
 
     @Test
     @DisplayName("POST /api/auth/login thiếu password -> 400")
     void loginMissingPassword() throws Exception {
         mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content("{\"username\": \"admin\"}"))
-                .andExpect(errorResponse(400, "Bad Request", "Validation failed", "/api/auth/login"))
+                .andExpect(errorResponse(400, "Validation failed", "/api/auth/login"))
                 .andExpect(jsonPath("$.detail[0]").value("password: Password is required"));
         verifyNoInteractions(authService);
     }

@@ -1,15 +1,15 @@
 package com.hung.wms.warehouse.client;
 
 import com.hung.wms.common.client.ServiceClient;
-import org.springframework.beans.factory.annotation.Value;
+import com.hung.wms.common.config.InventoryClientProperties;
 import org.springframework.stereotype.Component;
 
 @Component
 public class OrderUsageClient {
     private final ServiceClient orders;
 
-    public OrderUsageClient(@Value("${wms.services.purchasing-url}") String url) {
-        orders = new ServiceClient("Purchasing service", url);
+    public OrderUsageClient(InventoryClientProperties properties) {
+        orders = new ServiceClient("Purchasing service", properties.purchasingUrl());
     }
 
     public boolean hasPendingOrdersForWarehouse(String id) {

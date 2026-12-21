@@ -45,8 +45,7 @@ public class ProductController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ProductResponse> updateProduct(@PathVariable String id,
-                                         @Valid @RequestBody ProductRequest productRequest) {
+    public ResponseEntity<ProductResponse> updateProduct(@PathVariable String id, @Valid @RequestBody ProductRequest productRequest) {
         ProductResponse result = productService.updateProduct(id, productRequest);
         return ResponseEntity.status(HttpStatus.OK).body(result);
     }

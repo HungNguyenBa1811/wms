@@ -1,11 +1,12 @@
 package com.hung.wms.purchaseorder.client;
 
 import com.hung.wms.common.client.ServiceClient;
+import com.hung.wms.common.config.PurchasingClientProperties;
+import com.hung.wms.common.config.ReceiptProperties;
 import com.hung.wms.common.dto.response.ErrorResponse;
 import com.hung.wms.common.exception.AppException;
 import com.hung.wms.common.exception.InvalidStateException;
 import java.util.Map;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
@@ -15,10 +16,9 @@ public class InventoryClient {
     private final ServiceClient inventory;
     private final String receiptKey;
 
-    public InventoryClient(@Value("${wms.services.inventory-url}") String url,
-                           @Value("${wms.receipt-key}") String receiptKey) {
-        inventory = new ServiceClient("Inventory service", url);
-        this.receiptKey = receiptKey;
+    public InventoryClient(PurchasingClientProperties properties, ReceiptProperties receiptProperties) {
+        inventory = new ServiceClient("Inventory service", properties.inventoryUrl());
+        this.receiptKey = receiptProperties.receiptKey();
     }
 
     public boolean activeWarehouse(String id) {

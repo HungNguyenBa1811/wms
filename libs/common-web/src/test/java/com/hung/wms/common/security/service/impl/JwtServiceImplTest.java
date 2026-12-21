@@ -1,5 +1,6 @@
 package com.hung.wms.common.security.service.impl;
 
+import com.hung.wms.common.config.JwtProperties;
 import com.hung.wms.common.security.AuthenticatedUser;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
@@ -10,7 +11,6 @@ import javax.crypto.SecretKey;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -25,9 +25,7 @@ class JwtServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        jwtService = new JwtServiceImpl();
-        ReflectionTestUtils.setField(jwtService, "secret", SECRET);
-        jwtService.init();
+        jwtService = new JwtServiceImpl(new JwtProperties(SECRET));
     }
 
     @Test

@@ -2,11 +2,12 @@ package com.hung.wms.identity.web;
 
 import com.hung.wms.common.security.SecurityErrorHandler;
 import com.hung.wms.common.security.service.JwtService;
-import com.hung.wms.identity.common.security.WebSecurityConfig;
+import com.hung.wms.identity.common.config.WebSecurityConfig;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultMatcher;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -29,12 +30,12 @@ public abstract class ControllerSliceTestSupport {
     protected UserDetailsService userDetailsService;
 
     /** Status + every field of ErrorResponse (timestamp, status, error, message, path, detail). */
-    protected static ResultMatcher errorResponse(int status, String error, String message, String path) {
+    protected static ResultMatcher errorResponse(int status, String message, String path) {
         return result -> {
             status().is(status).match(result);
             jsonPath("$.timestamp").exists().match(result);
             jsonPath("$.status").value(status).match(result);
-            jsonPath("$.error").value(error).match(result);
+            jsonPath("$.error").value(HttpStatus.valueOf(status).getReasonPhrase()).match(result);
             jsonPath("$.message").value(message).match(result);
             jsonPath("$.path").value(path).match(result);
             jsonPath("$.detail").isArray().match(result);

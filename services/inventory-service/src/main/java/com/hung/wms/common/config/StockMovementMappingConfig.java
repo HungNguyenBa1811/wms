@@ -1,6 +1,5 @@
-package com.hung.wms.stockmovement.config;
+package com.hung.wms.common.config;
 
-import com.hung.wms.common.config.ModelMapperCustomizer;
 import com.hung.wms.stockmovement.dto.response.StockMovementResponse;
 import com.hung.wms.stockmovement.entity.StockMovementEntity;
 import org.modelmapper.ModelMapper;

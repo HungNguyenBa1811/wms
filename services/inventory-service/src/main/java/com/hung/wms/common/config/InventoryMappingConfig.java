@@ -1,6 +1,5 @@
-package com.hung.wms.inventory.config;
+package com.hung.wms.common.config;
 
-import com.hung.wms.common.config.ModelMapperCustomizer;
 import com.hung.wms.inventory.dto.response.InventoryLotResponse;
 import com.hung.wms.inventory.dto.response.InventoryResponse;
 import com.hung.wms.inventory.entity.InventoryEntity;

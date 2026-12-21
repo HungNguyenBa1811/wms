@@ -32,7 +32,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     // from the exception, so a new error case does not need a new handler
     @ExceptionHandler(AppException.class)
     public ResponseEntity<Object> handleAppException(AppException ex, WebRequest request) {
-        ErrorResponse errorResponse = buildErrorResponse(ex.getStatus(), ex.getMessage(), new ArrayList<>(), request);
+        ErrorResponse errorResponse = buildErrorResponse(ex.getStatus(), ex.getMessage(), request);
         errorResponse.setData(ex.getData());
         return new ResponseEntity<>(errorResponse, ex.getStatus());
     }
@@ -83,7 +83,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         for (ObjectError error : ex.getBindingResult().getGlobalErrors()) {
             detail.add(error.getDefaultMessage());
         }
-        return buildResponse(HttpStatus.BAD_REQUEST, "Validation failed", detail, request);
+        ErrorResponse error = buildErrorResponse(HttpStatus.BAD_REQUEST, "Validation failed", request);
+        error.setDetail(detail);
+        return ResponseEntity.badRequest().body(error);
     }
 
     @Override
@@ -101,7 +103,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             else
                 detail.add(field + ": invalid type");
         }
-        return buildResponse(HttpStatus.BAD_REQUEST, "Request body is missing or malformed", detail, request);
+        ErrorResponse error = buildErrorResponse(HttpStatus.BAD_REQUEST, "Request body is missing or malformed", request);
+        error.setDetail(detail);
+        return ResponseEntity.badRequest().body(error);
     }
 
     @Override
@@ -117,7 +121,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             return response;
         HttpStatus status = HttpStatus.valueOf(response.getStatusCode().value());
         String message = problemDetail.getDetail() != null ? problemDetail.getDetail() : status.getReasonPhrase();
-        return new ResponseEntity<>(buildErrorResponse(status, message, new ArrayList<>(), request), response.getHeaders(), status);
+        return new ResponseEntity<>(buildErrorResponse(status, message, request), response.getHeaders(), status);
     }
 
     private String toFieldPath(List<JacksonException.Reference> path) {
@@ -135,20 +139,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     private ResponseEntity<Object> buildResponse(HttpStatus status, String message, WebRequest request) {
-        return buildResponse(status, message, new ArrayList<>(), request);
+        return new ResponseEntity<>(buildErrorResponse(status, message, request), status);
     }
 
-    private ResponseEntity<Object> buildResponse(HttpStatus status, String message, List<String> detail, WebRequest request) {
-        return new ResponseEntity<>(buildErrorResponse(status, message, detail, request), status);
-    }
-
-    private ErrorResponse buildErrorResponse(HttpStatus status, String message, List<String> detail, WebRequest request) {
-        ErrorResponse errorResponse = new ErrorResponse();
-        errorResponse.setStatus(status.value());
-        errorResponse.setError(status.getReasonPhrase());
-        errorResponse.setMessage(message);
-        errorResponse.setDetail(detail);
-        errorResponse.setPath(request.getDescription(false).replaceFirst("^uri=", ""));
-        return errorResponse;
+    private ErrorResponse buildErrorResponse(HttpStatus status, String message, WebRequest request) {
+        return ErrorResponse.of(status, message, request.getDescription(false).replaceFirst("^uri=", ""));
     }
 }

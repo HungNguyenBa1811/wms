@@ -1,6 +1,5 @@
-package com.hung.wms.product.config;
+package com.hung.wms.common.config;
 
-import com.hung.wms.common.config.ModelMapperCustomizer;
 import com.hung.wms.product.dto.request.ProductRequest;
 import com.hung.wms.product.dto.response.ProductResponse;
 import com.hung.wms.product.entity.ProductEntity;

@@ -59,7 +59,7 @@ class SupplierControllerTest extends ControllerSliceTestSupport {
     void createSupplierInvalidContact() throws Exception {
         mockMvc.perform(post("/api/suppliers").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\": \"ACME\", \"email\": \"not-an-email\", \"phone\": \"12\"}"))
-                .andExpect(errorResponse(400, "Bad Request", "Validation failed", "/api/suppliers"))
+                .andExpect(errorResponse(400, "Validation failed", "/api/suppliers"))
                 .andExpect(jsonPath("$.detail", containsInAnyOrder(
                         "email: Email is invalid",
                         "phone: Phone must be 8-15 digits, optionally starting with +")));
@@ -75,7 +75,7 @@ class SupplierControllerTest extends ControllerSliceTestSupport {
 
         // when / then
         mockMvc.perform(delete("/api/suppliers/s-1"))
-                .andExpect(errorResponse(409, "Conflict", "Cannot delete supplier s-1: it has a pending purchase order",
+                .andExpect(errorResponse(409, "Cannot delete supplier s-1: it has a pending purchase order",
                         "/api/suppliers/s-1"));
     }
 

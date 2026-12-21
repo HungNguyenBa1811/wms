@@ -5,7 +5,6 @@ import com.hung.wms.identity.user.repository.UserRepository;
 import org.jspecify.annotations.NullMarked;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.hung.wms.identity.common.security.UserPrincipal;
-import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -23,7 +22,6 @@ public class UserDetailsServiceImpl implements UserDetailsService {
                 .orElseThrow(() -> new UsernameNotFoundException("Username not found for " + username));
 
         // UserPrincipal = Spring's User + the user id, so the token can carry the id (claim uid) without a 2nd query
-        return new UserPrincipal(userEntity.getId(), userEntity.getUsername(), userEntity.getPassword(),
-                AuthorityUtils.createAuthorityList("ROLE_" + userEntity.getRole().name()));
+        return new UserPrincipal(userEntity);
     }
 }

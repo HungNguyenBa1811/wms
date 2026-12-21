@@ -19,27 +19,20 @@ public class SecurityErrorHandler implements AuthenticationEntryPoint, AccessDen
     @Autowired
     private ObjectMapper objectMapper;
 
-    // 401c
     @Override
     public void commence(HttpServletRequest request, HttpServletResponse response, AuthenticationException authException) throws IOException {
-        write(request, response, HttpStatus.UNAUTHORIZED, "Authentication is required");
+        write(response, ErrorResponse.of(HttpStatus.UNAUTHORIZED,
+                "Authentication is required", request.getRequestURI()));
     }
 
-    // 403
     @Override
     public void handle(HttpServletRequest request, HttpServletResponse response, AccessDeniedException accessDeniedException) throws IOException {
-        write(request, response, HttpStatus.FORBIDDEN, "You do not have permission to access this resource");
+        write(response, ErrorResponse.of(HttpStatus.FORBIDDEN,
+                "You do not have permission to access this resource", request.getRequestURI()));
     }
 
-    private void write(HttpServletRequest request, HttpServletResponse response,
-                       HttpStatus status, String message) throws IOException {
-        ErrorResponse errorResponse = new ErrorResponse();
-        errorResponse.setStatus(status.value());
-        errorResponse.setError(status.getReasonPhrase());
-        errorResponse.setMessage(message);
-        errorResponse.setPath(request.getRequestURI());
-
-        response.setStatus(status.value());
+    private void write(HttpServletResponse response, ErrorResponse errorResponse) throws IOException {
+        response.setStatus(errorResponse.getStatus());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding("UTF-8");
         objectMapper.writeValue(response.getOutputStream(), errorResponse);

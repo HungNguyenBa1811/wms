@@ -36,7 +36,7 @@ class WarehouseControllerTest extends ControllerSliceTestSupport {
     @DisplayName("POST /api/warehouses thiếu field bắt buộc -> 400")
     void createWarehouseMissingFields() throws Exception {
         mockMvc.perform(post("/api/warehouses").contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Main\"}"))
-                .andExpect(errorResponse(400, "Bad Request", "Validation failed", "/api/warehouses"))
+                .andExpect(errorResponse(400, "Validation failed", "/api/warehouses"))
                 .andExpect(jsonPath("$.detail", containsInAnyOrder(
                         "warehouseCode: Warehouse code is required",
                         "location: Location is required")));
@@ -52,7 +52,7 @@ class WarehouseControllerTest extends ControllerSliceTestSupport {
 
         // when / then
         mockMvc.perform(put("/api/warehouses/w-1").contentType(MediaType.APPLICATION_JSON).content("{\"warehouseCode\": \"WH-002\"}"))
-                .andExpect(errorResponse(409, "Conflict", "Warehouse code already exists", "/api/warehouses/w-1"));
+                .andExpect(errorResponse(409, "Warehouse code already exists", "/api/warehouses/w-1"));
     }
 
     @Test
@@ -64,7 +64,7 @@ class WarehouseControllerTest extends ControllerSliceTestSupport {
 
         // when / then
         mockMvc.perform(get("/api/warehouses/missing"))
-                .andExpect(errorResponse(404, "Not Found", "Warehouse not found with id: missing", "/api/warehouses/missing"));
+                .andExpect(errorResponse(404, "Warehouse not found with id: missing", "/api/warehouses/missing"));
     }
 
     @Test

@@ -1,5 +1,7 @@
-package com.hung.wms.common.security;
+package com.hung.wms.common.config;
 
+import com.hung.wms.common.security.JwtAuthenticationFilter;
+import com.hung.wms.common.security.SecurityErrorHandler;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -17,7 +19,7 @@ import org.springframework.security.web.SecurityFilterChain;
 @EnableWebSecurity
 public class WebSecurityConfig {
     private static final String[] MASTER_DATA = {
-            "/api/suppliers/**"
+            "/api/warehouses/**"
     };
 
     @Bean
@@ -33,7 +35,7 @@ public class WebSecurityConfig {
                         .requestMatchers("/error").permitAll()
                         // Swagger UI
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
-                        .requestMatchers("/internal/**").hasRole("ADMIN")
+                        .requestMatchers("/internal/products/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, MASTER_DATA).hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, MASTER_DATA).hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, MASTER_DATA).hasRole("ADMIN")

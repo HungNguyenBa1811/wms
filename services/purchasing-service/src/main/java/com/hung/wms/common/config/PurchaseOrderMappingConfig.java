@@ -1,6 +1,5 @@
-package com.hung.wms.purchaseorder.config;
+package com.hung.wms.common.config;
 
-import com.hung.wms.common.config.ModelMapperCustomizer;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderRequest;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderItemRequest;
 import com.hung.wms.purchaseorder.dto.response.PurchaseOrderResponse;

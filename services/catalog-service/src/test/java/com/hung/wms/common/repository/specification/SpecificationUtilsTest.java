@@ -35,9 +35,9 @@ class SpecificationUtilsTest {
         category = new CategoryEntity();
         category.setName("Spec test category");
         category = categoryRepository.save(category);
-        product("SPEC-001", "Fresh milk", "10.00", false);
-        product("SPEC-002", "Milk 100% fat", "20.00", false);
-        product("XSPEC-003", "Old milk", "30.00", true);
+        product("SPEC-001", "Fresh milk", "10.00");
+        product("SPEC-002", "Milk 100% fat", "20.00");
+        product("XSPEC-003", "Old milk", "30.00").setIsDeleted(true);
     }
 
     @Test
@@ -82,14 +82,13 @@ class SpecificationUtilsTest {
         assertThat(codes(SpecificationUtils.lessThan("price", new BigDecimal("20")))).containsExactly("SPEC-001");
     }
 
-    private void product(String code, String name, String price, boolean deleted) {
+    private ProductEntity product(String code, String name, String price) {
         ProductEntity product = new ProductEntity();
         product.setProductCode(code);
         product.setName(name);
         product.setPrice(new BigDecimal(price));
         product.setCategory(category);
-        product.setIsDeleted(deleted);
-        productRepository.save(product);
+        return productRepository.save(product);
     }
 
     // Only the rows created by this test: the H2 database is shared with other @SpringBootTest classes

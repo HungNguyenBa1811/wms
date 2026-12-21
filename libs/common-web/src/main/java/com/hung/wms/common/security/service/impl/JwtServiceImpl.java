@@ -1,5 +1,6 @@
 package com.hung.wms.common.security.service.impl;
 
+import com.hung.wms.common.config.JwtProperties;
 import com.hung.wms.common.security.AuthenticatedUser;
 import com.hung.wms.common.security.JwtClaimNames;
 import com.hung.wms.common.security.service.JwtService;
@@ -8,21 +9,14 @@ import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
-import jakarta.annotation.PostConstruct;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 @Service
 public class JwtServiceImpl implements JwtService {
-    @Value("${jwt.secret}")
-    private String secret;
+    private final JwtParser parser;
 
-    // Built once at startup: decoding the Base64 secret and building a parser on every request is wasted work
-    private JwtParser parser;
-
-    @PostConstruct
-    void init() {
-        parser = Jwts.parser().verifyWith(Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret))).build();
+    public JwtServiceImpl(JwtProperties properties) {
+        parser = Jwts.parser().verifyWith(Keys.hmacShaKeyFor(Decoders.BASE64.decode(properties.secret()))).build();
     }
 
     @Override

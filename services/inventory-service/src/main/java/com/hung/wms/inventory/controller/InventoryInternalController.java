@@ -1,5 +1,6 @@
 package com.hung.wms.inventory.controller;
 
+import com.hung.wms.common.config.ReceiptProperties;
 import com.hung.wms.common.exception.AppException;
 import com.hung.wms.common.security.AuthenticatedUser;
 import com.hung.wms.inventory.service.InboundReceipt;
@@ -11,7 +12,6 @@ import jakarta.validation.Valid;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,9 +24,7 @@ public class InventoryInternalController {
     private final InventoryService inventory;
     private final InboundReceiptService receipts;
     private final WarehouseLookupService warehouses;
-
-    @Value("${wms.receipt-key}")
-    private String receiptKey;
+    private final ReceiptProperties receiptProperties;
 
     @GetMapping("/internal/products/{id}/in-stock")
     public boolean inStock(@PathVariable String id) {
@@ -44,6 +42,7 @@ public class InventoryInternalController {
     public String receive(@Valid @RequestBody InboundReceipt receipt,
                           @RequestHeader(value = "X-WMS-Receipt-Key", defaultValue = "") String key,
                           @AuthenticationPrincipal AuthenticatedUser user) {
+        String receiptKey = receiptProperties.receiptKey();
         if (receiptKey.length() < 32 || !MessageDigest.isEqual(receiptKey.getBytes(StandardCharsets.UTF_8),
                 key.getBytes(StandardCharsets.UTF_8)) || !user.id().equals(receipt.userId()))
             throw new AppException(HttpStatus.FORBIDDEN, "Invalid receipt credentials");

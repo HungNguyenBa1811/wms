@@ -37,14 +37,14 @@ class CategoryControllerTest extends ControllerSliceTestSupport {
 
         // when / then
         mockMvc.perform(post("/api/categories").contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Electronics\"}"))
-                .andExpect(errorResponse(409, "Conflict", "Category name already exists", "/api/categories"));
+                .andExpect(errorResponse(409, "Category name already exists", "/api/categories"));
     }
 
     @Test
     @DisplayName("POST /api/categories thiếu name -> 400")
     void createCategoryWithoutName() throws Exception {
         mockMvc.perform(post("/api/categories").contentType(MediaType.APPLICATION_JSON).content("{}"))
-                .andExpect(errorResponse(400, "Bad Request", "Validation failed", "/api/categories"))
+                .andExpect(errorResponse(400, "Validation failed", "/api/categories"))
                 .andExpect(jsonPath("$.detail[0]").value("name: Name is required"));
         verifyNoInteractions(categoryService);
     }
@@ -58,7 +58,7 @@ class CategoryControllerTest extends ControllerSliceTestSupport {
 
         // when / then
         mockMvc.perform(delete("/api/categories/c-1"))
-                .andExpect(errorResponse(409, "Conflict", "Cannot delete category c-1: it still has products", "/api/categories/c-1"));
+                .andExpect(errorResponse(409, "Cannot delete category c-1: it still has products", "/api/categories/c-1"));
     }
 
     @Test
