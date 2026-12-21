@@ -1,0 +1,221 @@
+MySQL / buffer pool bytes / isolation: ('8.0.45', 134217728, 'REPEATABLE-READ')
+before
+SELECT id FROM bench_po WHERE warehouse_id='000000000000000000000000000000000099'
+                           AND status <> 'RECEIVED' LIMIT 1
+-> Limit: 1 row(s)  (cost=4433 rows=1) (actual time=64.3..64.3 rows=0 loops=1)
+    -> Filter: ((bench_po.warehouse_id = '000000000000000000000000000000000099') and (bench_po.`status` <> 'RECEIVED'))  (cost=4433 rows=2676) (actual time=64.3..64.3 rows=0 loops=1)
+        -> Table scan on bench_po  (cost=4433 rows=40140) (actual time=0.142..29.1 rows=40000 loops=1)
+
+open-99: median 63.212 ms, p95 69.206 ms
+samples (ms): 69.206 72.486 59.615 63.366 59.259 64.549 59.844 62.888 60.841 60.310 63.309 66.478 66.003 60.659 62.677 61.019 64.788 61.850 64.298 66.676 63.212
+result: 0 rows
+SELECT id FROM bench_po WHERE warehouse_id='000000000000000000000000000000000012'
+                           AND status <> 'RECEIVED' LIMIT 1
+-> Limit: 1 row(s)  (cost=4433 rows=1) (actual time=0.169..0.169 rows=1 loops=1)
+    -> Filter: ((bench_po.warehouse_id = '000000000000000000000000000000000012') and (bench_po.`status` <> 'RECEIVED'))  (cost=4433 rows=2676) (actual time=0.168..0.168 rows=1 loops=1)
+        -> Table scan on bench_po  (cost=4433 rows=40140) (actual time=0.0461..0.102 rows=113 loops=1)
+
+open-12: median 1.075 ms, p95 1.229 ms
+samples (ms): 0.964 0.908 1.150 1.010 0.899 1.190 1.017 0.901 1.225 1.075 1.022 1.206 1.107 1.049 1.229 1.113 1.016 1.289 1.099 1.051 1.209
+result: 1 rows
+SELECT id FROM bench_po WHERE status='PENDING'
+                      ORDER BY created_at DESC LIMIT 20
+-> Limit: 20 row(s)  (cost=2407 rows=20) (actual time=0.0461..0.0671 rows=20 loops=1)
+    -> Filter: (bench_po.`status` = 'PENDING')  (cost=2407 rows=10692) (actual time=0.0451..0.0635 rows=20 loops=1)
+        -> Covering index lookup on bench_po using idx_purchase_order_status_created (status='PENDING') (reverse)  (cost=2407 rows=10692) (actual time=0.0429..0.0569 rows=20 loops=1)
+
+ids: median 1.209 ms, p95 1.669 ms
+samples (ms): 1.169 1.333 1.413 1.229 1.306 1.144 1.136 1.209 1.669 1.137 1.355 1.146 1.292 1.288 1.106 3.673 1.235 1.012 0.900 0.914 0.968
+result: 20 rows
+SELECT p.*, i.* FROM
+                (SELECT * FROM bench_po WHERE status='PENDING'
+                 ORDER BY created_at DESC LIMIT 20) p
+                LEFT JOIN bench_item i ON p.id=i.purchase_order_id ORDER BY p.created_at DESC
+-> Nested loop left join  (cost=2364 rows=20) (actual time=0.422..0.954 rows=40 loops=1)
+    -> Sort row IDs: p.created_at DESC  (cost=2342..2342 rows=20) (actual time=0.369..0.374 rows=20 loops=1)
+        -> Table scan on p  (cost=2328..2331 rows=20) (actual time=0.32..0.326 rows=20 loops=1)
+            -> Materialize  (cost=2328..2328 rows=20) (actual time=0.317..0.317 rows=20 loops=1)
+                -> Limit: 20 row(s)  (cost=2326 rows=20) (actual time=0.0538..0.24 rows=20 loops=1)
+                    -> Filter: (bench_po.`status` = 'PENDING')  (cost=2326 rows=10692) (actual time=0.0529..0.237 rows=20 loops=1)
+                        -> Index lookup on bench_po using idx_purchase_order_status_created (status='PENDING') (reverse)  (cost=2326 rows=10692) (actual time=0.0504..0.227 rows=20 loops=1)
+    -> Index lookup on i using FKo3yj8ocbw2kav38548t22hgh8 (purchase_order_id=p.id)  (cost=1.01 rows=1) (actual time=0.0268..0.0285 rows=2 loops=20)
+
+page-with-items: median 3.503 ms, p95 5.221 ms
+samples (ms): 4.105 4.560 5.666 4.953 4.797 5.221 4.040 4.629 3.734 3.670 3.503 3.009 2.971 2.681 2.521 2.746 2.463 2.691 2.879 2.982 3.458
+result: 40 rows
+SELECT COUNT(*) FROM bench_po WHERE status='PENDING'
+-> Aggregate: count(0)  (cost=3476 rows=1) (actual time=7.28..7.28 rows=1 loops=1)
+    -> Filter: (bench_po.`status` = 'PENDING')  (cost=2407 rows=10692) (actual time=0.0559..6.85 rows=5658 loops=1)
+        -> Covering index lookup on bench_po using idx_purchase_order_status_created (status='PENDING')  (cost=2407 rows=10692) (actual time=0.0528..2.31 rows=5658 loops=1)
+
+pending-count: median 4.577 ms, p95 5.559 ms
+samples (ms): 2.579 2.529 2.376 4.545 4.198 4.723 5.559 4.805 5.185 6.360 4.791 4.683 4.985 4.577 4.061 4.114 3.874 4.526 4.557 5.019 4.662
+result: 5658
+SELECT * FROM bench_po
+                WHERE warehouse_id='000000000000000000000000000000000012' ORDER BY created_at DESC LIMIT 20
+-> Limit: 20 row(s)  (cost=2.01 rows=2) (actual time=0.416..12.1 rows=20 loops=1)
+    -> Filter: (bench_po.warehouse_id = '000000000000000000000000000000000012')  (cost=2.01 rows=2) (actual time=0.415..12 rows=20 loops=1)
+        -> Index scan on bench_po using idx_purchase_order_created (reverse)  (cost=2.01 rows=20) (actual time=0.0641..9.84 rows=1988 loops=1)
+
+warehouse-page: median 13.630 ms, p95 17.227 ms
+samples (ms): 12.806 9.711 10.667 13.762 12.533 11.287 15.768 17.227 13.630 8.113 8.262 13.791 18.436 14.851 11.070 12.801 17.158 15.443 14.646 13.743 12.983
+result: 20 rows
+INSERT INTO bench_po
+                (id,supplier_id,warehouse_id,status,created_at)
+                SELECT UUID(),UUID(),LPAD(n%100,36,'0'),'PENDING',NOW()
+                FROM seq WHERE n<500
+insert-500: median 23.763 ms, p95 36.998 ms
+samples (ms): 25.662 23.240 22.590 22.073 27.115 27.128 24.610 36.998 23.646 22.146 41.168 28.689 25.049 28.438 21.845 23.645 26.140 23.763 22.913 22.226 22.632
+UPDATE bench_po SET status='RECEIVING'
+                WHERE status='PENDING' ORDER BY created_at DESC LIMIT 500
+transition-500: median 27.076 ms, p95 42.581 ms
+samples (ms): 26.098 27.517 24.149 42.581 45.359 33.506 32.039 28.992 29.361 26.140 21.889 25.571 27.378 27.076 16.455 29.365 26.314 26.601 28.806 24.647 26.738
+after
+SELECT id FROM bench_po WHERE warehouse_id='000000000000000000000000000000000099'
+                           AND status <> 'RECEIVED' LIMIT 1
+-> Limit: 1 row(s)  (cost=107 rows=1) (actual time=0.788..0.788 rows=0 loops=1)
+    -> Filter: (bench_po.`status` <> 'RECEIVED')  (cost=107 rows=267) (actual time=0.786..0.786 rows=0 loops=1)
+        -> Covering index lookup on bench_po using idx_purchase_order_warehouse_status (warehouse_id='000000000000000000000000000000000099')  (cost=107 rows=400) (actual time=0.183..0.674 rows=400 loops=1)
+
+open-99: median 1.644 ms, p95 2.535 ms
+samples (ms): 1.802 1.841 1.592 1.575 1.612 2.535 1.644 1.802 1.639 1.876 1.505 1.679 1.542 2.652 1.430 1.649 1.695 1.556 1.680 1.527 1.567
+result: 0 rows
+SELECT id FROM bench_po WHERE warehouse_id='000000000000000000000000000000000012'
+                           AND status <> 'RECEIVED' LIMIT 1
+-> Limit: 1 row(s)  (cost=107 rows=1) (actual time=0.0468..0.0469 rows=1 loops=1)
+    -> Filter: (bench_po.`status` <> 'RECEIVED')  (cost=107 rows=267) (actual time=0.0458..0.0458 rows=1 loops=1)
+        -> Covering index lookup on bench_po using idx_purchase_order_warehouse_status (warehouse_id='000000000000000000000000000000000012')  (cost=107 rows=400) (actual time=0.0442..0.0442 rows=1 loops=1)
+
+open-12: median 0.901 ms, p95 1.314 ms
+samples (ms): 1.548 0.948 0.810 0.789 0.901 1.007 1.023 1.027 1.020 0.870 0.868 0.981 0.984 0.849 1.013 0.787 0.819 0.769 0.720 1.314 0.661
+result: 1 rows
+SELECT id FROM bench_po WHERE status='PENDING'
+                      ORDER BY created_at DESC LIMIT 20
+-> Limit: 20 row(s)  (cost=2407 rows=20) (actual time=0.0451..0.0701 rows=20 loops=1)
+    -> Filter: (bench_po.`status` = 'PENDING')  (cost=2407 rows=10692) (actual time=0.0442..0.0663 rows=20 loops=1)
+        -> Covering index lookup on bench_po using idx_purchase_order_status_created (status='PENDING') (reverse)  (cost=2407 rows=10692) (actual time=0.0414..0.0573 rows=20 loops=1)
+
+ids: median 0.915 ms, p95 2.361 ms
+samples (ms): 0.765 0.888 0.915 0.748 0.699 0.760 0.795 1.857 3.277 2.361 0.927 0.646 0.643 0.997 0.940 0.912 0.957 1.817 1.077 0.842 0.958
+result: 20 rows
+SELECT p.*, i.* FROM
+                (SELECT * FROM bench_po WHERE status='PENDING'
+                 ORDER BY created_at DESC LIMIT 20) p
+                LEFT JOIN bench_item i ON p.id=i.purchase_order_id ORDER BY p.created_at DESC
+-> Nested loop left join  (cost=2364 rows=20) (actual time=0.449..0.795 rows=40 loops=1)
+    -> Sort row IDs: p.created_at DESC  (cost=2342..2342 rows=20) (actual time=0.418..0.425 rows=20 loops=1)
+        -> Table scan on p  (cost=2328..2331 rows=20) (actual time=0.36..0.367 rows=20 loops=1)
+            -> Materialize  (cost=2328..2328 rows=20) (actual time=0.357..0.357 rows=20 loops=1)
+                -> Limit: 20 row(s)  (cost=2326 rows=20) (actual time=0.047..0.268 rows=20 loops=1)
+                    -> Filter: (bench_po.`status` = 'PENDING')  (cost=2326 rows=10692) (actual time=0.0463..0.264 rows=20 loops=1)
+                        -> Index lookup on bench_po using idx_purchase_order_status_created (status='PENDING') (reverse)  (cost=2326 rows=10692) (actual time=0.0444..0.25 rows=20 loops=1)
+    -> Index lookup on i using FKo3yj8ocbw2kav38548t22hgh8 (purchase_order_id=p.id)  (cost=1.01 rows=1) (actual time=0.0155..0.0178 rows=2 loops=20)
+
+page-with-items: median 2.825 ms, p95 3.297 ms
+samples (ms): 2.840 3.197 2.583 2.657 2.951 2.825 2.853 3.022 2.584 3.297 3.052 2.333 2.406 2.980 2.758 3.416 2.728 2.558 2.745 3.166 2.747
+result: 40 rows
+SELECT COUNT(*) FROM bench_po WHERE status='PENDING'
+-> Aggregate: count(0)  (cost=3476 rows=1) (actual time=3.54..3.54 rows=1 loops=1)
+    -> Filter: (bench_po.`status` = 'PENDING')  (cost=2407 rows=10692) (actual time=0.0405..3.24 rows=5658 loops=1)
+        -> Covering index lookup on bench_po using idx_purchase_order_status_created (status='PENDING')  (cost=2407 rows=10692) (actual time=0.0385..1.88 rows=5658 loops=1)
+
+pending-count: median 4.524 ms, p95 5.304 ms
+samples (ms): 4.491 4.557 5.558 4.761 4.469 4.533 3.537 4.524 4.499 5.304 4.855 4.424 4.864 3.109 4.545 3.699 3.858 4.078 4.837 4.442 4.981
+result: 5658
+SELECT * FROM bench_po
+                WHERE warehouse_id='000000000000000000000000000000000012' ORDER BY created_at DESC LIMIT 20
+-> Limit: 20 row(s)  (cost=440 rows=20) (actual time=5.44..5.65 rows=20 loops=1)
+    -> Sort row IDs: bench_po.created_at DESC, limit input to 20 row(s) per chunk  (cost=440 rows=400) (actual time=5.44..5.64 rows=20 loops=1)
+        -> Index lookup on bench_po using idx_purchase_order_warehouse_status (warehouse_id='000000000000000000000000000000000012')  (cost=440 rows=400) (actual time=0.0506..4.91 rows=400 loops=1)
+
+warehouse-page: median 4.676 ms, p95 8.071 ms
+samples (ms): 7.126 8.071 14.538 4.721 4.384 4.046 4.752 4.845 4.676 2.371 4.438 4.107 5.097 4.676 4.515 5.512 1.778 1.476 4.769 4.147 2.159
+result: 20 rows
+INSERT INTO bench_po
+                (id,supplier_id,warehouse_id,status,created_at)
+                SELECT UUID(),UUID(),LPAD(n%100,36,'0'),'PENDING',NOW()
+                FROM seq WHERE n<500
+insert-500: median 30.291 ms, p95 34.748 ms
+samples (ms): 32.472 30.697 30.291 28.336 31.221 34.164 30.600 30.261 47.910 18.254 29.251 31.162 28.671 21.075 28.402 34.748 33.545 30.662 29.207 30.078 16.753
+UPDATE bench_po SET status='RECEIVING'
+                WHERE status='PENDING' ORDER BY created_at DESC LIMIT 500
+transition-500: median 49.291 ms, p95 56.373 ms
+samples (ms): 46.730 48.479 52.206 71.826 33.025 56.373 34.534 53.786 45.131 48.367 55.342 55.260 54.773 53.479 45.718 43.723 40.641 53.014 55.539 46.941 49.291
+SELECT * FROM bench_lot WHERE warehouse_id='000000000000000000000000000000000012' AND product_id='000000000000000000000000000000000007'
+                AND lot_number IN ('152','1152') FOR UPDATE
+-> Index range scan on bench_lot using uk_inventory_lot_warehouse_product_lot over (warehouse_id = '000000000000000000000000000000000012' AND product_id = '000000000000000000000000000000000007' AND lot_number = '1152') OR (warehouse_id = '000000000000000000000000000000000012' AND product_id = '000000000000000000000000000000000007' AND lot_number = '152'), with index condition: ((bench_lot.product_id = '000000000000000000000000000000000007') and (bench_lot.warehouse_id = '000000000000000000000000000000000012') and (bench_lot.lot_number in ('152','1152')))  (cost=4.41 rows=2) (actual time=0.148..0.195 rows=2 loops=1)
+
+lot-lock: median 1.135 ms, p95 1.413 ms
+samples (ms): 1.272 1.259 1.277 1.188 1.175 0.984 1.204 1.089 1.140 1.135 1.502 1.288 1.069 1.413 1.103 0.910 1.030 0.915 0.934 0.890 0.907
+result: 2 rows
+SELECT id, warehouse_id, product_id, lot_number, expiry_date, quantity,
+                     created_at, created_by, updated_at, updated_by FROM bench_lot
+              ORDER BY CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END, expiry_date LIMIT 20
+-> Limit: 20 row(s)  (cost=4432 rows=20) (actual time=75.6..75.6 rows=20 loops=1)
+    -> Sort: (case when (bench_lot.expiry_date is null) then 1 else 0 end), bench_lot.expiry_date, limit input to 20 row(s) per chunk  (cost=4432 rows=40128) (actual time=75.6..75.6 rows=20 loops=1)
+        -> Table scan on bench_lot  (cost=4432 rows=40128) (actual time=0.134..52.1 rows=40000 loops=1)
+
+fefo-all: median 71.561 ms, p95 78.948 ms
+samples (ms): 73.189 63.580 72.681 68.681 68.027 73.566 71.561 67.296 73.307 82.859 73.266 71.536 75.309 78.948 65.198 67.839 70.264 77.151 67.233 66.871 77.101
+result: 20 rows
+SELECT * FROM bench_lot WHERE warehouse_id='000000000000000000000000000000000012' AND product_id='000000000000000000000000000000000007'
+                   ORDER BY CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END, expiry_date LIMIT 20
+-> Limit: 20 row(s)  (cost=44 rows=20) (actual time=0.906..0.913 rows=20 loops=1)
+    -> Sort: (case when (bench_lot.expiry_date is null) then 1 else 0 end), bench_lot.expiry_date, limit input to 20 row(s) per chunk  (cost=44 rows=40) (actual time=0.903..0.908 rows=20 loops=1)
+        -> Index lookup on bench_lot using uk_inventory_lot_warehouse_product_lot (warehouse_id='000000000000000000000000000000000012', product_id='000000000000000000000000000000000007')  (cost=44 rows=40) (actual time=0.196..0.788 rows=40 loops=1)
+
+fefo: median 2.425 ms, p95 2.926 ms
+samples (ms): 2.838 2.877 3.758 2.356 2.651 2.926 2.546 2.638 2.260 2.599 2.200 2.290 2.288 2.485 2.238 2.207 2.026 2.375 2.402 2.589 2.425
+result: 20 rows
+SELECT m.*, l.* FROM bench_move m JOIN bench_lot l ON l.id=m.lot_id
+                   WHERE m.warehouse_id='000000000000000000000000000000000012' AND m.product_id='000000000000000000000000000000000007'
+                   ORDER BY m.created_at DESC LIMIT 20
+-> Limit: 20 row(s)  (cost=88 rows=20) (actual time=0.189..0.603 rows=20 loops=1)
+    -> Nested loop inner join  (cost=88 rows=40) (actual time=0.188..0.599 rows=20 loops=1)
+        -> Index lookup on m using idx_stock_movement_warehouse_product_created (warehouse_id='000000000000000000000000000000000012', product_id='000000000000000000000000000000000007') (reverse)  (cost=44 rows=40) (actual time=0.163..0.422 rows=20 loops=1)
+        -> Single-row index lookup on l using PRIMARY (id=m.lot_id)  (cost=1 rows=1) (actual time=0.00829..0.00833 rows=1 loops=20)
+
+movement-page: median 3.003 ms, p95 3.455 ms
+samples (ms): 3.262 3.409 3.450 2.862 3.639 2.939 3.455 2.765 3.091 3.003 3.017 3.362 2.585 2.953 3.365 2.289 3.103 2.112 2.735 2.417 2.520
+result: 20 rows
+SELECT m.*, l.* FROM bench_move m JOIN bench_lot l ON l.id=m.lot_id
+            ORDER BY m.created_at DESC LIMIT 20
+-> Limit: 20 row(s)  (cost=40095 rows=20) (actual time=0.101..0.284 rows=20 loops=1)
+    -> Nested loop inner join  (cost=40095 rows=20) (actual time=0.101..0.282 rows=20 loops=1)
+        -> Index scan on m using idx_stock_movement_created (reverse)  (cost=0.274 rows=20) (actual time=0.0779..0.156 rows=20 loops=1)
+        -> Single-row index lookup on l using PRIMARY (id=m.lot_id)  (cost=1 rows=1) (actual time=0.00592..0.00597 rows=1 loops=20)
+
+movement-all: median 1.710 ms, p95 1.866 ms
+samples (ms): 1.157 1.851 1.779 1.786 1.866 1.781 1.637 1.661 1.778 1.702 1.660 1.575 1.530 1.736 1.710 1.690 1.768 1.574 1.307 2.056 1.845
+result: 20 rows
+SELECT COUNT(*) FROM bench_move
+-> Count rows in bench_move  (actual time=12.9..12.9 rows=1 loops=1)
+
+movement-count-all: median 14.301 ms, p95 16.475 ms
+samples (ms): 16.475 15.274 15.147 13.563 14.431 13.136 12.792 14.220 14.301 13.889 12.814 13.684 16.783 15.310 13.713 14.533 14.604 14.408 13.386 16.168 14.090
+result: 40000
+SELECT COUNT(*) FROM bench_move WHERE warehouse_id='000000000000000000000000000000000012' AND product_id='000000000000000000000000000000000007'
+-> Aggregate: count(0)  (cost=22 rows=1) (actual time=0.227..0.227 rows=1 loops=1)
+    -> Covering index lookup on bench_move using idx_stock_movement_warehouse_product_created (warehouse_id='000000000000000000000000000000000012', product_id='000000000000000000000000000000000007')  (cost=18 rows=40) (actual time=0.127..0.218 rows=40 loops=1)
+
+movement-count: median 0.849 ms, p95 1.186 ms
+samples (ms): 0.908 1.171 1.159 0.937 0.850 0.799 0.714 0.729 1.348 0.800 0.972 0.981 1.056 0.800 0.809 0.741 0.714 0.849 0.787 0.760 1.186
+result: 40
+SELECT id, warehouse_id, product_id, lot_number, expiry_date, quantity,
+                     created_at, created_by, updated_at, updated_by FROM bench_lot
+              ORDER BY CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END, expiry_date LIMIT 20
+-> Limit: 20 row(s)  (cost=0.21 rows=20) (actual time=0.0952..0.21 rows=20 loops=1)
+    -> Index scan on bench_lot using trial_fefo  (cost=0.21 rows=20) (actual time=0.0941..0.207 rows=20 loops=1)
+
+fefo-trial-expression: median 1.945 ms, p95 2.510 ms
+samples (ms): 1.531 1.945 2.071 4.027 2.075 1.675 1.832 1.886 1.977 2.510 2.032 1.968 2.444 1.927 1.768 1.698 1.905 1.793 1.597 2.109 2.236
+result: 20 rows
+SELECT id, warehouse_id, product_id, lot_number, expiry_date, quantity,
+                     created_at, created_by, updated_at, updated_by FROM bench_lot
+              ORDER BY no_expiry, expiry_date LIMIT 20
+-> Limit: 20 row(s)  (cost=0.21 rows=20) (actual time=0.0289..0.0608 rows=20 loops=1)
+    -> Index scan on bench_lot using trial_fefo  (cost=0.21 rows=20) (actual time=0.0282..0.0595 rows=20 loops=1)
+
+fefo-trial-column: median 1.692 ms, p95 2.030 ms
+samples (ms): 1.394 1.075 1.243 1.171 1.122 1.105 1.014 1.726 1.857 1.892 1.550 1.345 1.636 1.862 1.964 2.030 1.692 1.989 2.371 1.927 1.821
+result: 20 rows

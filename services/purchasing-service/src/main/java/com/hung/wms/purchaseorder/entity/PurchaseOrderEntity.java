@@ -19,7 +19,9 @@ import lombok.Setter;
                 // GET /purchase-orders: ORDER BY created_at DESC LIMIT n (also the subquery of the @EntityGraph page query)
                 @Index(name = "idx_purchase_order_created", columnList = "created_at"),
                 // GET /purchase-orders?status=...: filter + sort from the same index
-                @Index(name = "idx_purchase_order_status_created", columnList = "status, created_at")
+                @Index(name = "idx_purchase_order_status_created", columnList = "status, created_at"),
+                // Warehouse deletion checks for open orders, including RECEIVING.
+                @Index(name = "idx_purchase_order_warehouse_status", columnList = "warehouse_id, status")
         }
 )
 public class PurchaseOrderEntity extends BaseEntity {
