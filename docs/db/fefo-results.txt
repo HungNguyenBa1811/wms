@@ -1,0 +1,78 @@
+MySQL / buffer pool bytes / isolation: ('8.0.45', 134217728, 'REPEATABLE-READ')
+rows: 40000 NULL: 13334
+before
+expiry_date + id: 8 pages match the reference, including the NULL boundary
+without id: distinct IDs in first 60 results: 38
+SELECT id, warehouse_id, product_id, lot_number, expiry_date, quantity, created_at, updated_at, created_by, updated_by FROM trial_lots ORDER BY CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END, expiry_date LIMIT 20
+-> Limit: 20 row(s)  (cost=4819 rows=20) (actual time=84.2..84.2 rows=20 loops=1)
+    -> Sort: (case when (trial_lots.expiry_date is null) then 1 else 0 end), trial_lots.expiry_date, limit input to 20 row(s) per chunk  (cost=4819 rows=41439) (actual time=84.2..84.2 rows=20 loops=1)
+        -> Table scan on trial_lots  (cost=4819 rows=41439) (actual time=0.0823..57.8 rows=40000 loops=1)
+
+default: median 73.571 ms, p95 78.575 ms
+samples (ms): 76.531 78.575 72.757 73.571 72.641 63.882 77.634 74.963 76.719 75.106 65.873 70.182 67.085 67.703 75.441 76.263 67.873 71.737 79.804 73.918 66.233
+result: 20 rows
+SELECT id, warehouse_id, product_id, lot_number, expiry_date, quantity, created_at, updated_at, created_by, updated_by FROM trial_lots ORDER BY CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END, expiry_date, id LIMIT 20
+-> Limit: 20 row(s)  (cost=4819 rows=20) (actual time=78.5..78.5 rows=20 loops=1)
+    -> Sort: (case when (trial_lots.expiry_date is null) then 1 else 0 end), trial_lots.expiry_date, trial_lots.id, limit input to 20 row(s) per chunk  (cost=4819 rows=41439) (actual time=78.5..78.5 rows=20 loops=1)
+        -> Table scan on trial_lots  (cost=4819 rows=41439) (actual time=0.0787..51.1 rows=40000 loops=1)
+
+stable: median 64.065 ms, p95 85.847 ms
+samples (ms): 55.989 43.500 39.149 58.675 50.610 55.023 61.467 80.775 62.083 85.847 54.634 64.065 83.523 76.568 74.859 101.443 78.138 50.053 64.922 73.507 73.950
+result: 20 rows
+SELECT id, warehouse_id, product_id, lot_number, expiry_date, quantity, created_at, updated_at, created_by, updated_by FROM trial_lots ORDER BY CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END, expiry_date, id LIMIT 20000,20
+-> Limit/Offset: 20/20000 row(s)  (cost=4819 rows=20) (actual time=247..247 rows=20 loops=1)
+    -> Sort: (case when (trial_lots.expiry_date is null) then 1 else 0 end), trial_lots.expiry_date, trial_lots.id, limit input to 20020 row(s) per chunk  (cost=4819 rows=41439) (actual time=235..245 rows=20020 loops=1)
+        -> Table scan on trial_lots  (cost=4819 rows=41439) (actual time=0.0684..61.4 rows=40000 loops=1)
+
+deep: median 203.287 ms, p95 251.082 ms
+samples (ms): 251.082 249.612 250.738 195.802 202.337 217.489 210.681 192.478 201.535 207.622 203.287 200.765 198.800 234.416 186.303 200.359 260.729 220.623 191.735 215.044 191.942
+result: 20 rows
+SELECT COUNT(id) FROM trial_lots
+-> Count rows in trial_lots  (actual time=17.7..17.7 rows=1 loops=1)
+
+count: median 18.608 ms, p95 19.903 ms
+samples (ms): 19.311 19.355 19.173 18.996 20.665 19.519 18.015 16.601 17.121 16.918 18.608 18.929 17.784 16.743 17.845 19.903 17.381 19.725 16.264 16.914 18.878
+result: 40000
+upsert-new: median 60.888 ms, p95 68.642 ms
+samples (ms): 62.904 60.888 58.576 62.468 61.653 58.129 59.856 63.456 60.115 51.729 42.867 46.863 68.642 80.111 57.809 58.261 46.070 66.424 62.595 62.341 63.233
+upsert-existing: median 117.897 ms, p95 143.954 ms
+samples (ms): 122.076 116.340 118.233 111.880 118.284 94.788 143.954 116.658 110.011 123.212 121.410 110.132 115.355 119.782 148.913 126.325 115.397 121.744 115.546 117.897 106.888
+change-expiry: median 57.129 ms, p95 72.696 ms
+samples (ms): 50.728 59.686 42.411 63.130 72.696 54.415 55.346 58.145 76.326 57.731 57.873 53.408 57.129 55.053 62.897 56.667 55.373 56.362 59.004 55.862 60.454
+after
+expiry_date + id: 8 pages match the reference, including the NULL boundary
+without id: distinct IDs in first 60 results: 60
+SELECT id, warehouse_id, product_id, lot_number, expiry_date, quantity, created_at, updated_at, created_by, updated_by FROM trial_lots ORDER BY CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END, expiry_date LIMIT 20
+-> Limit: 20 row(s)  (cost=0.21 rows=20) (actual time=0.135..0.589 rows=20 loops=1)
+    -> Index scan on trial_lots using trial_fefo  (cost=0.21 rows=20) (actual time=0.134..0.582 rows=20 loops=1)
+
+default: median 1.866 ms, p95 2.329 ms
+samples (ms): 2.111 1.970 2.177 1.866 2.405 1.875 1.770 2.114 1.869 1.458 1.777 1.667 1.627 1.758 1.737 1.842 2.305 2.329 1.930 1.748 1.554
+result: 20 rows
+SELECT id, warehouse_id, product_id, lot_number, expiry_date, quantity, created_at, updated_at, created_by, updated_by FROM trial_lots ORDER BY CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END, expiry_date, id LIMIT 20
+-> Limit: 20 row(s)  (cost=0.21 rows=20) (actual time=0.0792..0.224 rows=20 loops=1)
+    -> Index scan on trial_lots using trial_fefo  (cost=0.21 rows=20) (actual time=0.0774..0.218 rows=20 loops=1)
+
+stable: median 1.629 ms, p95 1.830 ms
+samples (ms): 1.585 1.830 1.627 1.541 1.629 1.587 1.417 1.603 1.569 1.695 1.658 1.479 1.732 2.073 1.744 1.643 1.691 1.541 1.634 1.654 1.625
+result: 20 rows
+SELECT id, warehouse_id, product_id, lot_number, expiry_date, quantity, created_at, updated_at, created_by, updated_by FROM trial_lots ORDER BY CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END, expiry_date, id LIMIT 20000,20
+-> Limit/Offset: 20/20000 row(s)  (cost=4426 rows=20) (actual time=217..217 rows=20 loops=1)
+    -> Sort: (case when (trial_lots.expiry_date is null) then 1 else 0 end), trial_lots.expiry_date, trial_lots.id, limit input to 20020 row(s) per chunk  (cost=4426 rows=40067) (actual time=205..215 rows=20020 loops=1)
+        -> Table scan on trial_lots  (cost=4426 rows=40067) (actual time=0.0761..58.7 rows=40000 loops=1)
+
+deep: median 213.262 ms, p95 346.313 ms
+samples (ms): 220.049 200.164 194.935 291.866 175.029 218.040 209.033 205.421 239.756 198.350 252.757 458.656 346.313 248.803 280.609 240.359 213.262 185.068 201.711 197.400 187.082
+result: 20 rows
+SELECT COUNT(id) FROM trial_lots
+-> Count rows in trial_lots  (actual time=16.2..16.2 rows=1 loops=1)
+
+count: median 17.487 ms, p95 19.702 ms
+samples (ms): 14.207 19.203 21.762 19.702 17.745 17.487 17.770 17.405 19.299 17.229 17.604 15.636 17.572 17.060 15.532 16.602 18.187 17.218 17.316 17.636 17.107
+result: 40000
+upsert-new: median 81.705 ms, p95 140.912 ms
+samples (ms): 52.402 76.824 75.017 76.319 140.912 63.978 69.368 173.110 89.130 81.705 76.496 74.855 72.528 124.247 81.504 119.268 117.417 101.894 86.514 97.476 104.279
+upsert-existing: median 128.462 ms, p95 208.368 ms
+samples (ms): 134.832 150.473 186.646 208.368 210.800 181.227 123.969 116.815 134.490 142.165 112.768 112.651 118.501 136.350 121.517 108.151 111.469 128.462 135.223 117.978 110.419
+change-expiry: median 68.262 ms, p95 81.660 ms
+samples (ms): 66.062 65.775 80.388 62.829 67.183 68.768 84.031 74.716 81.584 68.269 69.543 68.262 71.803 81.660 55.552 55.843 52.453 73.795 68.160 66.279 65.677

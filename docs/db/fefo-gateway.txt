@@ -1,0 +1,51 @@
+total 40014 dated 26667 null 13347
+before
+default 2 statements
+select ile1_0.id, ile1_0.created_at, ile1_0.created_by, ile1_0.expiry_date, ile1_0.lot_number, ile1_0.product_id, ile1_0.quantity, ile1_0.updated_at, ile1_0.updated_by, ile1_0.warehouse_id from inventory_lots ile1_0 order by case when (ile1_0.expiry_date) is null then 1 else 0 end, ile1_0.expiry_date limit ?, ?
+select count(ile1_0.id) from inventory_lots ile1_0
+-> Limit: 20 row(s)  (cost=4002 rows=20) (actual time=40.8..40.8 rows=20 loops=1)
+    -> Sort: (case when (ile1_0.expiry_date is null) then 1 else 0 end), ile1_0.expiry_date, limit input to 20 row(s) per chunk  (cost=4002 rows=40014) (actual time=40.8..40.8 rows=20 loops=1)
+        -> Table scan on ile1_0  (cost=4002 rows=40014) (actual time=0.073..28.8 rows=40014 loops=1)
+
+distinct IDs in first 60 results: 37
+HTTP default: median 87.915 ms, p95 114.416 ms
+samples (ms): 67.569 51.156 37.083 46.598 48.762 91.533 107.739 97.673 114.416 91.443 37.400 42.293 50.989 92.390 88.798 122.796 73.682 87.915 46.630 113.179 99.501
+stable 2 statements
+select ile1_0.id, ile1_0.created_at, ile1_0.created_by, ile1_0.expiry_date, ile1_0.lot_number, ile1_0.product_id, ile1_0.quantity, ile1_0.updated_at, ile1_0.updated_by, ile1_0.warehouse_id from inventory_lots ile1_0 order by case when (ile1_0.expiry_date) is null then 1 else 0 end, ile1_0.expiry_date, ile1_0.id limit ?, ?
+select count(ile1_0.id) from inventory_lots ile1_0
+-> Limit: 20 row(s)  (cost=4002 rows=20) (actual time=53..53 rows=20 loops=1)
+    -> Sort: (case when (ile1_0.expiry_date is null) then 1 else 0 end), ile1_0.expiry_date, ile1_0.id, limit input to 20 row(s) per chunk  (cost=4002 rows=40014) (actual time=53..53 rows=20 loops=1)
+        -> Table scan on ile1_0  (cost=4002 rows=40014) (actual time=0.0749..34.2 rows=40014 loops=1)
+
+-> Limit/Offset: 20/20000 row(s)  (cost=4002 rows=20) (actual time=184..184 rows=20 loops=1)
+    -> Sort: (case when (ile1_0.expiry_date is null) then 1 else 0 end), ile1_0.expiry_date, ile1_0.id, limit input to 20020 row(s) per chunk  (cost=4002 rows=40014) (actual time=175..182 rows=20020 loops=1)
+        -> Table scan on ile1_0  (cost=4002 rows=40014) (actual time=0.0682..44.6 rows=40014 loops=1)
+
+distinct IDs in first 60 results: 60
+exact reference match including NULL boundary and final page: [0, 1, 2, 1000, 1332, 1333, 1334, 2000]
+HTTP stable: median 94.260 ms, p95 128.564 ms
+samples (ms): 101.406 128.564 118.249 111.389 108.041 57.109 127.288 113.050 60.893 70.256 129.755 115.663 90.758 94.260 69.839 71.881 64.433 58.397 37.227 41.627 104.333
+after
+default 2 statements
+select ile1_0.id, ile1_0.created_at, ile1_0.created_by, ile1_0.expiry_date, ile1_0.lot_number, ile1_0.product_id, ile1_0.quantity, ile1_0.updated_at, ile1_0.updated_by, ile1_0.warehouse_id from inventory_lots ile1_0 order by case when (ile1_0.expiry_date) is null then 1 else 0 end, ile1_0.expiry_date limit ?, ?
+select count(ile1_0.id) from inventory_lots ile1_0
+-> Limit: 20 row(s)  (cost=0.0619 rows=20) (actual time=0.113..0.256 rows=20 loops=1)
+    -> Index scan on ile1_0 using trial_fefo  (cost=0.0619 rows=20) (actual time=0.112..0.252 rows=20 loops=1)
+
+distinct IDs in first 60 results: 60
+HTTP default: median 72.228 ms, p95 111.743 ms
+samples (ms): 81.860 77.335 56.070 42.011 71.480 45.850 61.907 58.361 111.743 78.611 79.140 58.461 72.228 90.321 113.006 84.821 97.147 79.055 69.572 53.992 61.594
+stable 2 statements
+select ile1_0.id, ile1_0.created_at, ile1_0.created_by, ile1_0.expiry_date, ile1_0.lot_number, ile1_0.product_id, ile1_0.quantity, ile1_0.updated_at, ile1_0.updated_by, ile1_0.warehouse_id from inventory_lots ile1_0 order by case when (ile1_0.expiry_date) is null then 1 else 0 end, ile1_0.expiry_date, ile1_0.id limit ?, ?
+select count(ile1_0.id) from inventory_lots ile1_0
+-> Limit: 20 row(s)  (cost=0.0619 rows=20) (actual time=0.146..0.279 rows=20 loops=1)
+    -> Index scan on ile1_0 using trial_fefo  (cost=0.0619 rows=20) (actual time=0.144..0.273 rows=20 loops=1)
+
+-> Limit/Offset: 20/20000 row(s)  (cost=4086 rows=20) (actual time=243..243 rows=20 loops=1)
+    -> Sort: (case when (ile1_0.expiry_date is null) then 1 else 0 end), ile1_0.expiry_date, ile1_0.id, limit input to 20020 row(s) per chunk  (cost=4086 rows=39652) (actual time=235..241 rows=20020 loops=1)
+        -> Table scan on ile1_0  (cost=4086 rows=39652) (actual time=0.312..73.1 rows=40014 loops=1)
+
+distinct IDs in first 60 results: 60
+exact reference match including NULL boundary and final page: [0, 1, 2, 1000, 1332, 1333, 1334, 2000]
+HTTP stable: median 69.679 ms, p95 87.612 ms
+samples (ms): 87.612 61.152 77.471 61.935 79.364 69.679 78.323 77.415 91.871 71.654 46.052 44.094 57.996 65.858 43.988 41.952 83.125 75.590 73.165 43.748 64.125
