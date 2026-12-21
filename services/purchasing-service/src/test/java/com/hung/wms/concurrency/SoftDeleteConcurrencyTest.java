@@ -13,6 +13,7 @@ import com.hung.wms.supplier.entity.SupplierEntity;
 import java.util.concurrent.Future;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -43,7 +44,7 @@ class SoftDeleteConcurrencyTest extends ConcurrencyTestSupport {
     @Test
     void createThenDeleteReportsUsageBeforeAndAfterCommit() {
         HeldTransaction creating = holdTransaction(() ->
-                newPurchaseOrder(supplier.getId(), warehouse, product, 3));
+                newPurchaseOrder(supplier.getId(), warehouse, List.of(itemRequest(product, 3))));
         assertThat(usage.usage(product)).isEqualTo(Usage.ORDER_IN_PROGRESS);
         assertThat(creating.commit()).isNull();
         assertThat(usage.usage(product)).isEqualTo(Usage.PENDING_ORDER);
@@ -61,7 +62,7 @@ class SoftDeleteConcurrencyTest extends ConcurrencyTestSupport {
     @Test
     void deleteThenCreateRollsBackOrderAndReleasesReference() {
         when(catalog.activeIds(Set.of(product))).thenReturn(Set.of());
-        assertThatThrownBy(() -> newPurchaseOrder(supplier.getId(), warehouse, product, 3))
+        assertThatThrownBy(() -> newPurchaseOrder(supplier.getId(), warehouse, List.of(itemRequest(product, 3))))
                 .isInstanceOf(ResourceNotFoundException.class);
         assertThat(usage.usage(product)).isEqualTo(Usage.UNUSED);
     }

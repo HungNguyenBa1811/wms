@@ -15,7 +15,7 @@ import com.hung.wms.purchaseorder.dto.request.PurchaseOrderItemRequest;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderRequest;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderSearchRequest;
 import com.hung.wms.purchaseorder.dto.request.ReceiveItemRequest;
-import com.hung.wms.purchaseorder.dto.request.ReceivePurchaseOrderRequest;
+import com.hung.wms.purchaseorder.service.ReceivePurchaseOrderCommand;
 import com.hung.wms.purchaseorder.dto.response.PurchaseOrderResponse;
 import com.hung.wms.purchaseorder.entity.PurchaseOrderEntity;
 import com.hung.wms.purchaseorder.entity.PurchaseOrderItemEntity;
@@ -98,9 +98,9 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
     }
 
     @Override
-    public PurchaseOrderResponse receivePurchaseOrder(String id, ReceivePurchaseOrderRequest request, AuthenticatedUser user) {
-        InboundReceipt receipt = transaction.execute(tx -> prepare(id, request, user));
-        return deliver(receipt, user);
+    public PurchaseOrderResponse receivePurchaseOrder(ReceivePurchaseOrderCommand command) {
+        InboundReceipt receipt = transaction.execute(tx -> prepare(command));
+        return deliver(receipt, command.receiver());
     }
 
     @Override
@@ -123,16 +123,22 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         return receipt;
     }
 
-    private InboundReceipt prepare(String id, ReceivePurchaseOrderRequest request, AuthenticatedUser user) {
-        PurchaseOrderEntity order = lockedOrder(id);
+    private InboundReceipt prepare(ReceivePurchaseOrderCommand command) {
+        PurchaseOrderEntity order = lockedOrder(command.orderId());
+        AuthenticatedUser user = command.receiver();
         if (order.getStatus() == PurchaseOrderStatus.RECEIVED)
             throw new InvalidStateException("Cannot receive: purchase order is not PENDING", statusData(order));
         if (order.getPurchaseOrderItems().isEmpty())
             throw new BadRequestException("Cannot receive purchase order without items");
 
-        List<LotReceipt> lines = lotReceipts(order.getPurchaseOrderItems(), request.getItems());
+        List<LotReceipt> lines = lotReceipts(order.getPurchaseOrderItems(), command.items());
         lines.sort(java.util.Comparator.comparing(LotReceipt::productId));
-        InboundReceipt receipt = new InboundReceipt(order.getId(), order.getWarehouseId(), user.id(), lines);
+        InboundReceipt receipt = InboundReceipt.builder()
+                .orderId(order.getId())
+                .warehouseId(order.getWarehouseId())
+                .userId(user.id())
+                .items(lines)
+                .build();
         if (order.getStatus() == PurchaseOrderStatus.RECEIVING) {
             if (!receipt.equals(pendingReceipt(order, user)))
                 throw new InvalidStateException("Cannot change an unconfirmed receipt", statusData(order));
@@ -220,7 +226,12 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
             ReceiveItemRequest line = lineByProduct.get(productId);
             if (line == null)
                 throw new BadRequestException("Missing lot for product " + productId);
-            receipts.add(new LotReceipt(productId, line.getLotNumber(), line.getExpiryDate(), item.getQuantity()));
+            receipts.add(LotReceipt.builder()
+                    .productId(productId)
+                    .lotNumber(line.getLotNumber())
+                    .expiryDate(line.getExpiryDate())
+                    .quantity(item.getQuantity())
+                    .build());
         }
         return receipts;
     }

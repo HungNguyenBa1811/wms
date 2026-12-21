@@ -1,11 +1,15 @@
 package com.hung.wms.stockmovement.service.impl;
 
 import com.hung.wms.inventory.entity.InventoryLotEntity;
+import com.hung.wms.inventory.service.InboundReceipt;
+import com.hung.wms.inventory.service.LotReceipt;
 import com.hung.wms.stockmovement.entity.StockMovementEntity;
 import com.hung.wms.stockmovement.enums.MovementType;
 import com.hung.wms.stockmovement.mapper.StockMovementMapper;
 import com.hung.wms.stockmovement.repository.StockMovementRepository;
 import com.hung.wms.warehouse.entity.WarehouseEntity;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -33,7 +37,12 @@ class StockMovementServiceImplTest {
         InventoryLotEntity lot = new InventoryLotEntity();
         String userId = "user-1";
 
-        stockMovementService.recordInboundMovement(product, warehouse, lot, userId, 5, "Receive purchase order po-1");
+        lot.setProductId(product);
+        lot.setWarehouse(warehouse);
+        lot.setQuantity(25); // Includes previous receipts. Only the incoming five belong in this movement.
+        var line = new LotReceipt(product, "LOT-1", null, 5);
+        var receipt = new InboundReceipt("po-1", "wh-1", userId, List.of(line));
+        stockMovementService.recordInboundMovements(receipt, Map.of(product, lot));
 
         ArgumentCaptor<StockMovementEntity> movement = ArgumentCaptor.forClass(StockMovementEntity.class);
         verify(stockMovementRepository).save(movement.capture());

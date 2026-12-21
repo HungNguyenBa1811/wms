@@ -3,15 +3,16 @@ package com.hung.wms.stockmovement.service.impl;
 import com.hung.wms.common.dto.response.PageResponse;
 import com.hung.wms.common.exception.ResourceNotFoundException;
 import com.hung.wms.inventory.entity.InventoryLotEntity;
+import com.hung.wms.inventory.service.InboundReceipt;
+import com.hung.wms.inventory.service.LotReceipt;
 import com.hung.wms.stockmovement.dto.request.StockMovementSearchRequest;
 import com.hung.wms.stockmovement.dto.response.StockMovementResponse;
 import com.hung.wms.stockmovement.entity.StockMovementEntity;
-import com.hung.wms.stockmovement.enums.MovementType;
 import com.hung.wms.stockmovement.mapper.StockMovementMapper;
 import com.hung.wms.stockmovement.repository.specification.StockMovementSpecification;
 import com.hung.wms.stockmovement.repository.StockMovementRepository;
 import com.hung.wms.stockmovement.service.StockMovementService;
-import com.hung.wms.warehouse.entity.WarehouseEntity;
+import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -46,10 +47,10 @@ public class StockMovementServiceImpl implements StockMovementService {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public void recordInboundMovement(String productId, WarehouseEntity warehouse, InventoryLotEntity lot,
-                                      String performedBy, Integer quantity, String reason) {
-        stockMovementRepository.save(stockMovementMapper.toEntity(
-                productId, warehouse, lot, performedBy, MovementType.IN, quantity, reason));
+    public void recordInboundMovements(InboundReceipt receipt, Map<String, InventoryLotEntity> lotsByProduct) {
+        for (LotReceipt line : receipt.items()) {
+            InventoryLotEntity lot = lotsByProduct.get(line.productId());
+            stockMovementRepository.save(stockMovementMapper.toInboundMovement(receipt, lot, line.quantity()));
+        }
     }
-
 }

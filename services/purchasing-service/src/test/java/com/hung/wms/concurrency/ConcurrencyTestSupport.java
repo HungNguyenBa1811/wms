@@ -10,7 +10,7 @@ import static org.mockito.AdditionalAnswers.returnsFirstArg;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderItemRequest;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderRequest;
 import com.hung.wms.purchaseorder.dto.request.ReceiveItemRequest;
-import com.hung.wms.purchaseorder.dto.request.ReceivePurchaseOrderRequest;
+import com.hung.wms.purchaseorder.service.ReceivePurchaseOrderCommand;
 import com.hung.wms.purchaseorder.repository.PurchaseOrderRepository;
 import com.hung.wms.purchaseorder.service.PurchaseOrderService;
 import com.hung.wms.supplier.entity.SupplierEntity;
@@ -263,14 +263,8 @@ abstract class ConcurrencyTestSupport {
         return supplierRepository.save(supplier);
     }
 
-    protected String newPurchaseOrder(String supplierId, String warehouseId, String productId, int quantity) {
-        String id = purchaseOrderService.createPurchaseOrder(purchaseOrderRequest(supplierId, warehouseId, productId, quantity)).getId();
-        recordProducts(id, List.of(productId));
-        return id;
-    }
-
     protected String newPurchaseOrder(String supplierId, String warehouseId, List<PurchaseOrderItemRequest> items) {
-        PurchaseOrderRequest request = purchaseOrderRequest(supplierId, warehouseId, null, 0);
+        PurchaseOrderRequest request = purchaseOrderRequest(supplierId, warehouseId);
         request.getItems().addAll(items);
         String id = purchaseOrderService.createPurchaseOrder(request).getId();
         recordProducts(id, items.stream().map(PurchaseOrderItemRequest::getProductId).toList());
@@ -278,17 +272,15 @@ abstract class ConcurrencyTestSupport {
     }
 
     protected String newEmptyPurchaseOrder(String supplierId, String warehouseId) {
-        String id = purchaseOrderService.createPurchaseOrder(purchaseOrderRequest(supplierId, warehouseId, null, 0)).getId();
+        String id = purchaseOrderService.createPurchaseOrder(purchaseOrderRequest(supplierId, warehouseId)).getId();
         recordProducts(id, List.of());
         return id;
     }
 
-    protected PurchaseOrderRequest purchaseOrderRequest(String supplierId, String warehouseId, String productId, int quantity) {
+    protected PurchaseOrderRequest purchaseOrderRequest(String supplierId, String warehouseId) {
         PurchaseOrderRequest request = new PurchaseOrderRequest();
         request.setSupplierId(supplierId);
         request.setWarehouseId(warehouseId);
-        if (productId != null)
-            request.getItems().add(itemRequest(productId, quantity));
         return request;
     }
 
@@ -307,16 +299,16 @@ abstract class ConcurrencyTestSupport {
 
     /** Receives every item of the PO into the given lot. */
     protected void receive(String purchaseOrderId, String lotNumber, LocalDate expiryDate) {
-        ReceivePurchaseOrderRequest request = new ReceivePurchaseOrderRequest();
+        List<ReceiveItemRequest> lines = new ArrayList<>();
         for (String productId : productsByPurchaseOrder.getOrDefault(purchaseOrderId, Set.of())) {
             ReceiveItemRequest line = new ReceiveItemRequest();
             line.setProductId(productId);
             line.setLotNumber(lotNumber);
             line.setExpiryDate(expiryDate);
-            request.getItems().add(line);
+            lines.add(line);
         }
         AuthenticatedUser user = new AuthenticatedUser(SEED_USER_ID, SEED_USERNAME, "ADMIN");
-        purchaseOrderService.receivePurchaseOrder(purchaseOrderId, request, user);
+        purchaseOrderService.receivePurchaseOrder(new ReceivePurchaseOrderCommand(purchaseOrderId, lines, user));
     }
 
     protected void addItem(String purchaseOrderId, String productId, int quantity) {

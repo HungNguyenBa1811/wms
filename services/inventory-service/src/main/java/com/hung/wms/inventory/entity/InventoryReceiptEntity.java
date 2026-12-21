@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.util.UUID;
 import lombok.Getter;
 
 @Getter
@@ -19,4 +20,13 @@ public class InventoryReceiptEntity {
 
     @Column(name = "payload", nullable = false, columnDefinition = "LONGTEXT")
     private String payload;
+
+    protected InventoryReceiptEntity() {
+    }
+
+    public InventoryReceiptEntity(String orderId, String payload) {
+        this.orderId = orderId;
+        this.claimId = UUID.randomUUID().toString();
+        this.payload = payload;
+    }
 }

@@ -48,7 +48,7 @@ class PurchaseOrderConcurrencyTest extends ConcurrencyTestSupport {
     @Test
     @DisplayName("Receive cùng 1 PO: request thứ hai phải chờ lock, sau đó nhận 409, kho chỉ cộng 1 lần")
     void receiveSamePurchaseOrder_secondWaitsForLock_thenInvalidState() {
-        String po = newPurchaseOrder(supplier.getId(), warehouse, product, 5);
+        String po = newPurchaseOrder(supplier.getId(), warehouse, List.of(itemRequest(product, 5)));
 
         HeldTransaction first = holdTransaction(() -> receive(po));
         Future<Void> second = async(() -> receive(po));
@@ -63,7 +63,7 @@ class PurchaseOrderConcurrencyTest extends ConcurrencyTestSupport {
     @Test
     @DisplayName("Receive cùng 1 PO từ 10 thread cùng lúc: đúng 1 thành công, 9 cái còn lại 409")
     void receiveSamePurchaseOrder_manyThreads_onlyOneSucceeds() {
-        String po = newPurchaseOrder(supplier.getId(), warehouse, product, 5);
+        String po = newPurchaseOrder(supplier.getId(), warehouse, List.of(itemRequest(product, 5)));
 
         List<Throwable> results = outcomes(runTogether(10, () -> receive(po)));
 
@@ -73,7 +73,7 @@ class PurchaseOrderConcurrencyTest extends ConcurrencyTestSupport {
 
     @Test
     void lostAcknowledgementLeavesReceiptFrozenUntilRetry() {
-        String id = newPurchaseOrder(supplier.getId(), warehouse, product, 5);
+        String id = newPurchaseOrder(supplier.getId(), warehouse, List.of(itemRequest(product, 5)));
         doThrow(new AppException(HttpStatus.SERVICE_UNAVAILABLE, "lost ACK"))
                 .doNothing().when(inventory).receive(any());
         assertThatThrownBy(() -> receive(id)).hasMessage("lost ACK");
@@ -87,7 +87,7 @@ class PurchaseOrderConcurrencyTest extends ConcurrencyTestSupport {
     @Test
     @DisplayName("Inventory đã xác nhận nhưng giao dịch cuối rollback: retry gửi lại đúng phiếu đã lưu")
     void failedConfirmationKeepsCommittedReceiptForRetry() {
-        String id = newPurchaseOrder(supplier.getId(), warehouse, product, 5);
+        String id = newPurchaseOrder(supplier.getId(), warehouse, List.of(itemRequest(product, 5)));
         AuthenticatedUser receiver = new AuthenticatedUser(SEED_USER_ID, SEED_USERNAME, "ADMIN");
         doAnswer(call -> {
             assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
@@ -142,7 +142,7 @@ class PurchaseOrderConcurrencyTest extends ConcurrencyTestSupport {
     @Test
     @DisplayName("Receive đang chạy thì add item: add item chờ lock rồi bị 409, không có item lọt vào PO đã RECEIVED")
     void receiveThenAddItem_addItemWaits_thenInvalidState() {
-        String po = newPurchaseOrder(supplier.getId(), warehouse, product, 5);
+        String po = newPurchaseOrder(supplier.getId(), warehouse, List.of(itemRequest(product, 5)));
         String another = newProduct();
 
         HeldTransaction receiving = holdTransaction(() -> receive(po));
@@ -158,7 +158,7 @@ class PurchaseOrderConcurrencyTest extends ConcurrencyTestSupport {
     @Test
     @DisplayName("Add item đang chạy thì receive: receive chờ lock rồi nhập kho cả item vừa thêm")
     void addItemThenReceive_receiveWaits_thenIncludesNewItem() {
-        String po = newPurchaseOrder(supplier.getId(), warehouse, product, 5);
+        String po = newPurchaseOrder(supplier.getId(), warehouse, List.of(itemRequest(product, 5)));
         String another = newProduct();
 
         HeldTransaction adding = holdTransaction(() -> addItem(po, another, 7));

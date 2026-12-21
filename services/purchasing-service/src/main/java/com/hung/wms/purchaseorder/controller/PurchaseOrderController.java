@@ -6,6 +6,7 @@ import com.hung.wms.purchaseorder.dto.request.PurchaseOrderItemRequest;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderRequest;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderSearchRequest;
 import com.hung.wms.purchaseorder.dto.request.ReceivePurchaseOrderRequest;
+import com.hung.wms.purchaseorder.service.ReceivePurchaseOrderCommand;
 import com.hung.wms.purchaseorder.dto.response.PurchaseOrderResponse;
 import com.hung.wms.purchaseorder.service.PurchaseOrderService;
 import jakarta.validation.Valid;
@@ -55,7 +56,8 @@ public class PurchaseOrderController {
     public ResponseEntity<PurchaseOrderResponse> receivePurchaseOrder(@PathVariable String id,
                                                                       @Valid @RequestBody ReceivePurchaseOrderRequest request,
                                                                       @AuthenticationPrincipal AuthenticatedUser user) {
-        PurchaseOrderResponse result = purchaseOrderService.receivePurchaseOrder(id, request, user);
+        PurchaseOrderResponse result = purchaseOrderService.receivePurchaseOrder(
+                new ReceivePurchaseOrderCommand(id, request.getItems(), user));
         return ResponseEntity.status(HttpStatus.OK).body(result);
     }
 

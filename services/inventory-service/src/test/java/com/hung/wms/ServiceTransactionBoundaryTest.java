@@ -31,7 +31,7 @@ class ServiceTransactionBoundaryTest {
 
     @Test
     void stockMovementRequiresTheCallingBusinessTransaction() {
-        assertThatThrownBy(() -> stockMovementService.recordInboundMovement(null, null, null, null, 5, "receive"))
+        assertThatThrownBy(() -> stockMovementService.recordInboundMovements(null, null))
                 .isInstanceOf(IllegalTransactionStateException.class);
     }
 
