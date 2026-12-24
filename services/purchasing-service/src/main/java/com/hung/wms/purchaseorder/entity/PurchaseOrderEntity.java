@@ -16,11 +16,8 @@ import lombok.Setter;
 @Table(
         name = "purchase_orders",
         indexes = {
-                // GET /purchase-orders: ORDER BY created_at DESC LIMIT n (also the subquery of the @EntityGraph page query)
                 @Index(name = "idx_purchase_order_created", columnList = "created_at"),
-                // GET /purchase-orders?status=...: filter + sort from the same index
                 @Index(name = "idx_purchase_order_status_created", columnList = "status, created_at"),
-                // Warehouse deletion checks for open orders, including RECEIVING.
                 @Index(name = "idx_purchase_order_warehouse_status", columnList = "warehouse_id, status")
         }
 )
@@ -32,7 +29,7 @@ public class PurchaseOrderEntity extends BaseEntity {
     @Column(name = "warehouse_id", nullable = false)
     private String warehouseId;
 
-    // Frozen only while RECEIVING. Cleared after acknowledgement or a definitive lot rejection.
+    // Set only while RECEIVING
     @Column(name = "pending_receipt", columnDefinition = "LONGTEXT")
     private String pendingReceipt;
 
@@ -43,8 +40,6 @@ public class PurchaseOrderEntity extends BaseEntity {
     @Column(name = "received_at")
     private LocalDateTime receivedAt;
 
-    // Who received the PO: users live in identity-service (schema wms_identity), so no FK here.
-    // Id and username are copied from the JWT at receive time; username kept so GET does not need identity-service
     @Column(name = "received_by_id")
     private String receivedById;
 

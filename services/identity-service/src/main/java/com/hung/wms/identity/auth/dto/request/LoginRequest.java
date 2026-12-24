@@ -4,8 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 import lombok.Getter;
 import lombok.Setter;
 
-// Only check presence here: length / format rules belong to register,
-// so accounts created before a rule change can still log in
+// Presence only: accounts created before a rule change must still be able to log in
 @Getter
 @Setter
 public class LoginRequest {

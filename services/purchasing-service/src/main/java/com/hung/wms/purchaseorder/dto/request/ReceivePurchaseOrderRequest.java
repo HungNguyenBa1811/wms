@@ -9,8 +9,6 @@ import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
 
-// POST /purchase-orders/{id}/receive: one line per item of the PO (which lot it goes into). Quantities come from
-// the PO items; receivedBy comes from the JWT, not from the body
 @Getter
 @Setter
 public class ReceivePurchaseOrderRequest {

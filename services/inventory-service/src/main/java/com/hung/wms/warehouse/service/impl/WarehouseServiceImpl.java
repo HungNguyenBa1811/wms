@@ -46,8 +46,7 @@ public class WarehouseServiceImpl implements WarehouseService {
         if (warehouseRepository.existsByWarehouseCode(warehouse.getWarehouseCode()))
             throw new ResourceDuplicateException("Warehouse already exists");
         WarehouseEntity warehouseEntity = warehouseMapper.toEntity(warehouse);
-        // existsByWarehouseCode does not see a warehouse another request is creating right now. Flush here so the
-        // unique key on warehouse_code fails inside this method (409) instead of at commit (500)
+        // Flush now so a concurrent duplicate fails here (409) instead of at commit (500)
         try {
             return warehouseMapper.toResponse(warehouseRepository.saveAndFlush(warehouseEntity));
         } catch (DataIntegrityViolationException ex) {
@@ -89,7 +88,7 @@ public class WarehouseServiceImpl implements WarehouseService {
     @Override
     @Transactional
     public void deleteWarehouseById(String id) {
-        // Hold the exclusive lock through both checks. Incoming receipts and PO validation take a shared lock.
+        // Keep this lock through both checks: receipts and PO validation take a shared lock
         WarehouseEntity warehouse = warehouseRepository
                 .findByIdAndIsDeletedFalseForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Warehouse not found with id: " + id));

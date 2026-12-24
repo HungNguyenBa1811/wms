@@ -69,7 +69,7 @@ public class SupplierServiceImpl implements SupplierService {
     @Override
     @Transactional
     public void deleteSupplierById(String id) {
-        // FOR UPDATE: waits for a create PO holding this row (FOR SHARE), so the pending PO check below sees it
+        // Waits for a create PO holding this row, so the check below sees that PO
         SupplierEntity supplier = supplierRepository
                 .findByIdAndIsDeletedFalseForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Supplier not found with id: " + id));

@@ -7,7 +7,6 @@ import static com.hung.wms.common.repository.specification.SpecificationUtils.co
 import static com.hung.wms.common.repository.specification.SpecificationUtils.notDeleted;
 import static com.hung.wms.common.repository.specification.SpecificationUtils.startsWith;
 
-// Codes use startsWith (prefix LIKE) so MySQL can use the unique index of the code column; other text uses contains
 public class WarehouseSpecification {
     private WarehouseSpecification() {
     }

@@ -8,12 +8,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
-/**
- * Source of createdBy / updatedBy for JPA auditing: the username of the logged-in user.
- * JwtAuthenticationFilter puts the username as principal, so getName() is the username (no query on users).
- * No logged-in user (register, data.sql, tests calling services directly) -> empty -> the column stays null.
- * Null instead of a fake "system" user: it cannot collide with a real username and clearly means "nobody logged in".
- */
+// Nobody logged in -> empty, created_by stays null
 @Component
 public class SecurityAuditorAware implements AuditorAware<String> {
     @Override

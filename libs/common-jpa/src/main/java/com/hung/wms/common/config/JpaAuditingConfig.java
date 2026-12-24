@@ -3,8 +3,7 @@ package com.hung.wms.common.config;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
 
-// Separate class instead of on the application class: @WebMvcTest slices skip this @Configuration,
-// otherwise they would fail with "JPA metamodel must not be empty"
+// Separate class so @WebMvcTest slices do not load JPA
 @Configuration
 @EnableJpaAuditing(auditorAwareRef = "securityAuditorAware")
 public class JpaAuditingConfig {

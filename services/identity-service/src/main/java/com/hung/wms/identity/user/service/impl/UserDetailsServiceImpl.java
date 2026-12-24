@@ -21,7 +21,6 @@ public class UserDetailsServiceImpl implements UserDetailsService {
         UserEntity userEntity = userRepository.findByUsername(username)
                 .orElseThrow(() -> new UsernameNotFoundException("Username not found for " + username));
 
-        // UserPrincipal = Spring's User + the user id, so the token can carry the id (claim uid) without a 2nd query
         return new UserPrincipal(userEntity);
     }
 }

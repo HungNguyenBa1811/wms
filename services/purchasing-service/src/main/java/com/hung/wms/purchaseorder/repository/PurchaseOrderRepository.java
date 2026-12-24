@@ -18,7 +18,6 @@ public interface PurchaseOrderRepository extends BaseRepository<PurchaseOrderEnt
     Page<PurchaseOrderEntity> findAll(Specification<PurchaseOrderEntity> spec, Pageable pageable);
 
     List<PurchaseOrderEntity> findAll();
-    // GET /purchase-orders/{id}: PO + items in 1 query instead of 2
     @EntityGraph(attributePaths = {"purchaseOrderItems"})
     Optional<PurchaseOrderEntity> findById(String id);
     boolean existsBySupplier_IdAndStatusNot(String supplierId, PurchaseOrderStatus status);

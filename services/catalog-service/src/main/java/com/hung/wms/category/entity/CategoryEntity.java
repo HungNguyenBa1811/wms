@@ -14,7 +14,6 @@ import lombok.Setter;
 @Table(
         name = "categories",
         indexes = {
-                // GET list: WHERE is_deleted = 0 ORDER BY created_at DESC LIMIT n, same as products
                 @Index(name = "idx_category_deleted_created", columnList = "is_deleted, created_at")
         }
 )

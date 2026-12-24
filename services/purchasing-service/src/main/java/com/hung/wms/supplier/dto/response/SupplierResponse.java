@@ -9,6 +9,5 @@ import lombok.Setter;
 public class SupplierResponse {
     private String id, name, phone, email, address;
     private LocalDateTime createdAt;
-    // Username of the logged-in user who created the row (JPA auditing), null if created without login
     private String createdBy;
 }

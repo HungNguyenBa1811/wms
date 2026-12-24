@@ -21,7 +21,6 @@ public class JwtServiceImpl implements JwtService {
 
     @Override
     public AuthenticatedUser extractUser(String jwt) {
-        // Verifies signature and expiry; throws JwtException on any problem
         Claims claims = parser.parseSignedClaims(jwt).getPayload();
         String username = claims.getSubject();
         String role = claims.get(JwtClaimNames.ROLE, String.class);

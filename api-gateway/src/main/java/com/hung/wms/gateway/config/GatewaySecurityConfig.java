@@ -16,12 +16,6 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
-/**
- * First check of the token, before the request is forwarded: missing / invalid / expired JWT -> 401 here
- * (same ErrorResponse as the services), the downstream service is not called.
- * Only authentication: roles (ADMIN / STAFF) are still checked by each service, which also verifies the token
- * itself, so calling a service port directly (8081, 8084) without a token is rejected too.
- */
 @Configuration
 @EnableWebSecurity
 @EnableConfigurationProperties(JwtProperties.class)
@@ -38,7 +32,6 @@ public class GatewaySecurityConfig {
                 .logout(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        // register / login: no token yet. A broken token sent here is ignored, not rejected
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated()
@@ -50,7 +43,7 @@ public class GatewaySecurityConfig {
         return http.build();
     }
 
-    // Keep the JWT filter only inside the security chain (Spring Boot would also register it on the servlet container)
+    // Run the JWT filter in the security chain only, not in the servlet container too
     @Bean
     public FilterRegistrationBean<JwtAuthenticationFilter> jwtAuthenticationFilterRegistration(JwtAuthenticationFilter filter) {
         FilterRegistrationBean<JwtAuthenticationFilter> registration = new FilterRegistrationBean<>(filter);

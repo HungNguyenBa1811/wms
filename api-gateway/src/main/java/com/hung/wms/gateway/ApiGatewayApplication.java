@@ -3,8 +3,7 @@ package com.hung.wms.gateway;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
-// Scans only com.hung.wms.gateway: from common-web it takes just the JWT pieces it needs
-// (GatewaySecurityConfig @Import), not GlobalExceptionHandler or the JPA auditor
+// Scans only this package so GlobalExceptionHandler and the JPA auditor of common-web stay out
 @SpringBootApplication
 public class ApiGatewayApplication {
     public static void main(String[] args) {

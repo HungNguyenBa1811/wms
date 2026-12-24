@@ -12,8 +12,6 @@ import org.springframework.context.annotation.Configuration;
 public class OpenApiConfig {
     private static final String BEARER_AUTH = "bearerAuth";
 
-    // Adds the Authorize button in Swagger UI: paste the accessToken from /api/auth/login
-    // and every request is sent with Authorization: Bearer <token>
     @Bean
     public OpenAPI openAPI() {
         return new OpenAPI()

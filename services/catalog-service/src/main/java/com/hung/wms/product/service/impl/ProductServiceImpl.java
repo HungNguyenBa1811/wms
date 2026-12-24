@@ -55,8 +55,7 @@ public class ProductServiceImpl implements ProductService {
                     .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + product.getCategoryId()));
             productEntity.setCategory(category);
         }
-        // existsByProductCode does not see a product another request is creating right now. Flush here so the
-        // unique key on product_code fails inside this method (409) instead of at commit (500)
+        // Flush now so a concurrent duplicate fails here (409) instead of at commit (500)
         try {
             return productMapper.toResponse(productRepository.saveAndFlush(productEntity));
         } catch (DataIntegrityViolationException ex) {

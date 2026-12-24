@@ -34,8 +34,6 @@ public class WebSecurityConfig {
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
-                        // Anything added later (e.g. PATCH /api/users/{id}/role) needs a token, even when called
-                        // on port 8081 directly instead of through the gateway
                         .anyRequest().authenticated()
                 )
                 .exceptionHandling(ex -> ex
@@ -45,7 +43,7 @@ public class WebSecurityConfig {
         return http.build();
     }
 
-    // Keep the JWT filter only inside the security chain (Spring Boot would also register it on the servlet container)
+    // Run the JWT filter in the security chain only, not in the servlet container too
     @Bean
     public FilterRegistrationBean<JwtAuthenticationFilter> jwtAuthenticationFilterRegistration(JwtAuthenticationFilter filter) {
         FilterRegistrationBean<JwtAuthenticationFilter> registration = new FilterRegistrationBean<>(filter);
@@ -53,7 +51,6 @@ public class WebSecurityConfig {
         return registration;
     }
 
-    // Used by AuthService.login: checks username + password through UserDetailsService and PasswordEncoder
     @Bean
     public AuthenticationManager authenticationManager(UserDetailsService userDetailsService, PasswordEncoder passwordEncoder) {
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);

@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
-// No role field: the server decides the role, never trust it from the client
+// No role field: never trust a role sent by the client
 @Getter
 @Setter
 public class RegisterRequest {
@@ -22,9 +22,6 @@ public class RegisterRequest {
     @Size(max = 255, message = "Email must be at most 255 characters")
     private String email;
 
-    // BCrypt accepts at most 72 bytes (not characters) and Spring Security throws on longer input.
-    // @Size counts characters, so a non-ASCII password (e.g. Vietnamese) can pass @Size yet exceed 72 bytes;
-    // @MaxBytes checks the UTF-8 byte length so the encoder never sees an oversized password.
     @NotBlank(message = "Password is required")
     @Size(min = 8, message = "Password must be at least 8 characters")
     @MaxBytes(value = 72, message = "Password must be at most 72 bytes in UTF-8 (72 ASCII characters, fewer if accented)")

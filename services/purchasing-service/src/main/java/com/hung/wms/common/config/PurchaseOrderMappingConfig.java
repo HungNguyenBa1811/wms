@@ -14,7 +14,6 @@ import org.springframework.stereotype.Component;
 public class PurchaseOrderMappingConfig implements ModelMapperCustomizer {
     @Override
     public void customize(ModelMapper modelMapper) {
-        // supplierId is resolved to a managed entity in the service
         modelMapper.typeMap(PurchaseOrderRequest.class, PurchaseOrderEntity.class)
                 .addMappings(m -> {
                     m.skip(PurchaseOrderEntity::setSupplier);
@@ -25,7 +24,6 @@ public class PurchaseOrderMappingConfig implements ModelMapperCustomizer {
                     m.skip(PurchaseOrderItemEntity::setPurchaseOrder);
                 });
 
-        // items are mapped one by one in PurchaseOrderMapper
         modelMapper.typeMap(PurchaseOrderEntity.class, PurchaseOrderResponse.class)
                 .addMappings(m -> {
                     m.map(src -> src.getSupplier().getId(), PurchaseOrderResponse::setSupplierId);

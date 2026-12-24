@@ -26,9 +26,7 @@ public class JwtIssuerImpl implements JwtIssuer {
         signingKey = Keys.hmacShaKeyFor(Decoders.BASE64.decode(jwt.secret()));
     }
 
-    // Claims: sub = username, role (no ROLE_ prefix), uid = users.id.
-    // Role and id are in the token so no other service has to query users.
-    // Trade-off: a role change in the DB only applies after the user logs in again (token expiry)
+    // A role change only applies after the next login
     @Override
     public String generateToken(UserPrincipal user) {
         long now = System.currentTimeMillis();
@@ -42,7 +40,6 @@ public class JwtIssuerImpl implements JwtIssuer {
                 .compact();
     }
 
-    // UserDetailsServiceImpl gives the user exactly one authority: ROLE_<role>
     private String extractRole(UserPrincipal user) {
         return user.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)

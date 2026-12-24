@@ -14,7 +14,6 @@ public class SupplierLookupServiceImpl implements SupplierLookupService {
     @Autowired
     private SupplierRepository repository;
 
-    // MANDATORY: the shared lock only means something inside the caller's transaction (create PO)
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<SupplierEntity> findActiveByIdForShare(String id) {

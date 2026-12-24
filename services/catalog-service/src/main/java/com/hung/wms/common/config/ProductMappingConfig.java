@@ -12,7 +12,6 @@ import org.springframework.stereotype.Component;
 public class ProductMappingConfig implements ModelMapperCustomizer {
     @Override
     public void customize(ModelMapper modelMapper) {
-        // categoryId is resolved to a managed CategoryEntity in the service, not by the mapper
         modelMapper.typeMap(ProductRequest.class, ProductEntity.class)
                 .addMappings(m -> m.skip(ProductEntity::setCategory));
         modelMapper.typeMap(ProductEntity.class, ProductResponse.class)

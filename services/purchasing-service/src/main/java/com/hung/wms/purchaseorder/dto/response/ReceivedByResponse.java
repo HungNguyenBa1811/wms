@@ -5,8 +5,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-// The user who received the PO, as stored on the PO (id + username from the JWT). Details (email, role) belong
-// to identity-service
 @Getter
 @Setter
 @NoArgsConstructor

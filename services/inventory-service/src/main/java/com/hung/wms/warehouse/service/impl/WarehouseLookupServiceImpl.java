@@ -14,7 +14,6 @@ public class WarehouseLookupServiceImpl implements WarehouseLookupService {
     @Autowired
     private WarehouseRepository repository;
 
-    // MANDATORY: the shared lock only means something inside the caller's transaction (receipt / warehouse check)
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<WarehouseEntity> findActiveByIdForShare(String id) {

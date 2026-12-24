@@ -21,7 +21,7 @@ public interface ProductRepository extends SoftDeleteRepository<ProductEntity, S
     boolean existsByProductCodeAndIdNot(String productCode, String id);
     boolean existsByCategory_IdAndIsDeletedFalse(String categoryId);
 
-    // Wait for a concurrent delete to commit before answering a PO validation request.
+    // Waits for a concurrent delete to commit
     @Lock(LockModeType.PESSIMISTIC_READ)
     @Query("SELECT p FROM ProductEntity p WHERE p.id IN :ids AND p.isDeleted = false ORDER BY p.id")
     List<ProductEntity> findAllByIdInAndIsDeletedFalseForShare(@Param("ids") Collection<String> ids);
