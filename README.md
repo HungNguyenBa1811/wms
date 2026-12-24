@@ -86,6 +86,20 @@ Quartz trong Inventory chạy lúc 1 giờ sáng, cộng các biến động `IN
 
 Muốn xem job chạy ngay, khởi động Inventory với `"--wms.report.daily-inbound-cron=0/30 * * * * ?"`.
 
+### Frontend
+
+`frontend/` dùng React, Vite, TypeScript, Tailwind CSS và shadcn (bản Base UI). **Đây mới là scaffold.** Các trang đăng nhập, đơn nhập hàng và tồn theo lô chỉ để kiểm tra kết nối với Gateway, sẽ được thay khi làm UI thật. Cần Node 22.12 trở lên. Chạy backend trước rồi mở `http://localhost:5173`:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+- Vite chuyển `/api` sang Gateway ở cổng 8080 nên không cần cấu hình CORS khi chạy local.
+- Import trong `src` dùng alias `~`, ví dụ `~/lib/api`.
+- Icon dùng class Font Awesome 5, ví dụ `<i className="fas fa-boxes" />`. Không dùng lucide. Lint báo lỗi nếu import `lucide-react`, nên sau khi chạy `npx shadcn add` cần thay icon và gỡ gói này.
+
 ### Kiểm tra dữ liệu giữa các ứng dụng
 
 - Khi tạo PO, Purchasing kiểm tra kho qua Inventory và gửi danh sách sản phẩm tới Catalog. Chỉ ID được lưu bên ngoài schema sở hữu dữ liệu. ID thiếu hoặc đã xóa trả 404.
@@ -492,6 +506,7 @@ Build toàn bộ 8 module từ thư mục gốc bằng `./mvnw clean verify`.
 
 ```text
 pom.xml                    Parent + aggregator: version Spring Boot / Spring Cloud / thư viện, danh sách module
+frontend/                  Giao diện web, cổng 5173 khi chạy dev
 libs/common-web/           JWT, xử lý lỗi, phân trang và REST client
 |   `-- com/hung/wms/common/
 |       |-- dto/response/  ErrorResponse, PageResponse
