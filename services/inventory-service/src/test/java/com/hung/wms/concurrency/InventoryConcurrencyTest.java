@@ -245,6 +245,6 @@ class InventoryConcurrencyTest extends ConcurrencyTestSupport {
     private void receive(String id, String lot, LocalDate expiry) {
         List<LotReceipt> lines = orders.get(id).stream()
                 .map(line -> new LotReceipt(line.productId(), lot, expiry, line.quantity())).toList();
-        inbound.receive(new InboundReceipt(id, warehouse.getId(), SEED_USER_ID, lines));
+        inbound.receive(new InboundReceipt(id, warehouse.getId(), SEED_USER_ID, SEED_USERNAME, lines));
     }
 }

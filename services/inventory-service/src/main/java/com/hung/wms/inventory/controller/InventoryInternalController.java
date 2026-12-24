@@ -11,9 +11,12 @@ import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.validation.Valid;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
@@ -37,16 +40,23 @@ public class InventoryInternalController {
         return warehouses.findActiveByIdForShare(id).filter(w -> w.getId().equals(id)).isPresent();
     }
 
-    // A user token alone must never allow a client to supply arbitrary stock quantities.
+    // Trusts the receiver named in the receipt: only Purchasing knows the key
     @PostMapping("/internal/receipts")
     public String receive(@Valid @RequestBody InboundReceipt receipt,
-                          @RequestHeader(value = "X-WMS-Receipt-Key", defaultValue = "") String key,
-                          @AuthenticationPrincipal AuthenticatedUser user) {
+                          @RequestHeader(value = "X-WMS-Receipt-Key", defaultValue = "") String key) {
         String receiptKey = receiptProperties.receiptKey();
         if (receiptKey.length() < 32 || !MessageDigest.isEqual(receiptKey.getBytes(StandardCharsets.UTF_8),
-                key.getBytes(StandardCharsets.UTF_8)) || !user.id().equals(receipt.userId()))
+                key.getBytes(StandardCharsets.UTF_8)))
             throw new AppException(HttpStatus.FORBIDDEN, "Invalid receipt credentials");
+        actAs(new AuthenticatedUser(receipt.userId(), receipt.username(), null));
         receipts.receive(receipt);
         return receipt.orderId();
+    }
+
+    // JPA auditing takes created_by from the security context
+    private void actAs(AuthenticatedUser receiver) {
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(receiver, null, List.of()));
+        SecurityContextHolder.setContext(context);
     }
 }

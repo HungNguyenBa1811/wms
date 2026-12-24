@@ -7,5 +7,5 @@ import jakarta.validation.constraints.NotNull;
 import java.util.List;
 
 public record InboundReceipt(@NotBlank String orderId, @NotBlank String warehouseId, @NotBlank String userId,
-                             @NotEmpty List<@Valid @NotNull LotReceipt> items) {
+                             @NotBlank String username, @NotEmpty List<@Valid @NotNull LotReceipt> items) {
 }

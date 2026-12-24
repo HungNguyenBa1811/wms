@@ -31,9 +31,11 @@ public class ServiceClient {
         factory.setReadTimeout(Duration.ofSeconds(3));
         client = RestClient.builder().baseUrl(url).requestFactory(factory)
                 .requestInterceptor((request, body, execution) -> {
-                    var attributes = (ServletRequestAttributes) RequestContextHolder.currentRequestAttributes();
-                    String token = attributes.getRequest().getHeader(HttpHeaders.AUTHORIZATION);
-                    if (token != null) request.getHeaders().set(HttpHeaders.AUTHORIZATION, token);
+                    // No request in a background job: call without a user token
+                    if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes) {
+                        String token = attributes.getRequest().getHeader(HttpHeaders.AUTHORIZATION);
+                        if (token != null) request.getHeaders().set(HttpHeaders.AUTHORIZATION, token);
+                    }
                     return execution.execute(request, body);
                 }).build();
     }

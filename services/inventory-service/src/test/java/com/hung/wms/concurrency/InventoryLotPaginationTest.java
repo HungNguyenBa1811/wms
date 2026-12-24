@@ -29,10 +29,10 @@ class InventoryLotPaginationTest extends ConcurrencyTestSupport {
         String other = newProduct();
         for (int i = 0; i < 2; i++) {
             var line = new LotReceipt(product, "LOT-" + i, null, 4);
-            inbound.receive(new InboundReceipt(UUID.randomUUID().toString(), warehouse, SEED_USER_ID, List.of(line)));
+            inbound.receive(new InboundReceipt(UUID.randomUUID().toString(), warehouse, SEED_USER_ID, SEED_USERNAME, List.of(line)));
         }
         var line = new LotReceipt(other, "LOT-0", null, 6);
-        inbound.receive(new InboundReceipt(UUID.randomUUID().toString(), warehouse, SEED_USER_ID, List.of(line)));
+        inbound.receive(new InboundReceipt(UUID.randomUUID().toString(), warehouse, SEED_USER_ID, SEED_USERNAME, List.of(line)));
 
         var filter = new InventorySearchRequest();
         filter.setWarehouseId(warehouse);
@@ -59,7 +59,7 @@ class InventoryLotPaginationTest extends ConcurrencyTestSupport {
             LocalDate date = i % 2 == 0 ? expiry : null;
             if (i == 0) date = expiry.plusDays(1);
             var line = new LotReceipt(product, "LOT-" + i, date, 1);
-            inbound.receive(new InboundReceipt(UUID.randomUUID().toString(), warehouse, SEED_USER_ID, List.of(line)));
+            inbound.receive(new InboundReceipt(UUID.randomUUID().toString(), warehouse, SEED_USER_ID, SEED_USERNAME, List.of(line)));
         }
 
         var expected = lots(warehouse, product).stream()

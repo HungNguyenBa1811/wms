@@ -41,7 +41,7 @@ class StockMovementServiceImplTest {
         lot.setWarehouse(warehouse);
         lot.setQuantity(25); // Includes previous receipts. Only the incoming five belong in this movement.
         var line = new LotReceipt(product, "LOT-1", null, 5);
-        var receipt = new InboundReceipt("po-1", "wh-1", userId, List.of(line));
+        var receipt = new InboundReceipt("po-1", "wh-1", userId, "staff", List.of(line));
         stockMovementService.recordInboundMovements(receipt, Map.of(product, lot));
 
         ArgumentCaptor<StockMovementEntity> movement = ArgumentCaptor.forClass(StockMovementEntity.class);

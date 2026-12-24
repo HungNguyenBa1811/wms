@@ -113,13 +113,13 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
     @Override
     public PurchaseOrderResponse receivePurchaseOrder(ReceivePurchaseOrderCommand command) {
         InboundReceipt receipt = transaction.execute(tx -> prepare(command));
-        return deliver(receipt, command.receiver());
+        return deliver(receipt);
     }
 
     @Override
     public PurchaseOrderResponse retryReceipt(String id, AuthenticatedUser user) {
         InboundReceipt receipt = transaction.execute(tx -> pendingReceipt(lockedOrder(id), user));
-        return deliver(receipt, user);
+        return deliver(receipt);
     }
 
     private PurchaseOrderEntity lockedOrder(String id) {
@@ -127,10 +127,14 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
                 .orElseThrow(() -> new ResourceNotFoundException("Purchase order not found with id: " + id));
     }
 
-    private InboundReceipt pendingReceipt(PurchaseOrderEntity order, AuthenticatedUser user) {
+    private InboundReceipt pendingReceipt(PurchaseOrderEntity order) {
         if (order.getStatus() != PurchaseOrderStatus.RECEIVING)
             throw new InvalidStateException("No receipt awaiting confirmation", statusData(order));
-        InboundReceipt receipt = JSON.readValue(order.getPendingReceipt(), InboundReceipt.class);
+        return JSON.readValue(order.getPendingReceipt(), InboundReceipt.class);
+    }
+
+    private InboundReceipt pendingReceipt(PurchaseOrderEntity order, AuthenticatedUser user) {
+        InboundReceipt receipt = pendingReceipt(order);
         if (!receipt.userId().equals(user.id()))
             throw new InvalidStateException("Only the original receiver can retry this receipt", statusData(order));
         return receipt;
@@ -150,6 +154,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
                 .orderId(order.getId())
                 .warehouseId(order.getWarehouseId())
                 .userId(user.id())
+                .username(user.username())
                 .items(lines)
                 .build();
         if (order.getStatus() == PurchaseOrderStatus.RECEIVING) {
@@ -162,7 +167,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         return receipt;
     }
 
-    private PurchaseOrderResponse deliver(InboundReceipt receipt, AuthenticatedUser user) {
+    private PurchaseOrderResponse deliver(InboundReceipt receipt) {
         try {
             inventory.receive(receipt);
         } catch (LotExpiryMismatchException rejectedLot) {
@@ -179,13 +184,13 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         }
         return transaction.execute(tx -> {
             PurchaseOrderEntity order = lockedOrder(receipt.orderId());
-            if (order.getStatus() != PurchaseOrderStatus.RECEIVING || !receipt.equals(pendingReceipt(order, user)))
+            if (order.getStatus() != PurchaseOrderStatus.RECEIVING || !receipt.equals(pendingReceipt(order)))
                 throw new InvalidStateException("Cannot receive: purchase order is not PENDING", statusData(order));
             order.setStatus(PurchaseOrderStatus.RECEIVED);
             order.setPendingReceipt(null);
             order.setReceivedAt(LocalDateTime.now());
-            order.setReceivedById(user.id());
-            order.setReceivedByUsername(user.username());
+            order.setReceivedById(receipt.userId());
+            order.setReceivedByUsername(receipt.username());
             return purchaseOrderMapper.toResponse(purchaseOrderRepository.save(order));
         });
     }

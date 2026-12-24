@@ -386,7 +386,7 @@ class PurchaseOrderServiceImplTest {
             // when: request lines in a different order than the PO items
             purchaseOrderService.receivePurchaseOrder(receiveCommand(line(PRODUCT_B, "LOT-B", null), line(PRODUCT_A, "LOT-A", expiry)));
 
-            verify(inventory).receive(new InboundReceipt(PO_ID, WAREHOUSE_ID, USER_ID, List.of(
+            verify(inventory).receive(new InboundReceipt(PO_ID, WAREHOUSE_ID, USER_ID, USERNAME, List.of(
                     new LotReceipt(PRODUCT_A, "LOT-A", expiry, 5),
                     new LotReceipt(PRODUCT_B, "LOT-B", null, 2))));
             verifyNoMoreInteractions(inventory);
@@ -407,7 +407,7 @@ class PurchaseOrderServiceImplTest {
             assertThatThrownBy(() -> purchaseOrderService.retryReceipt(PO_ID, new AuthenticatedUser("other", "b", "STAFF")))
                     .isInstanceOf(InvalidStateException.class);
             purchaseOrderService.retryReceipt(PO_ID, principal);
-            verify(inventory, times(2)).receive(new InboundReceipt(PO_ID, WAREHOUSE_ID, USER_ID,
+            verify(inventory, times(2)).receive(new InboundReceipt(PO_ID, WAREHOUSE_ID, USER_ID, USERNAME,
                     List.of(new LotReceipt(PRODUCT_A, "LOT-A", expiry, 5))));
             assertThat(po.getStatus()).isEqualTo(PurchaseOrderStatus.RECEIVED);
             assertThat(po.getPendingReceipt()).isNull();
