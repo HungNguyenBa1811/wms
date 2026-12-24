@@ -23,6 +23,7 @@
         <module>services/catalog-service</module>
         <module>services/inventory-service</module>
         <module>services/purchasing-service</module>
+        <module>discovery-server</module>
         <module>api-gateway</module>
     </modules>
 
@@ -32,7 +33,7 @@
         <lombok.version>1.18.46</lombok.version>
         <jjwt.version>0.12.6</jjwt.version>
         <springdoc.version>3.1.1</springdoc.version>
-        <!-- Spring Cloud 2025.1.x is the release train for Spring Boot 4.x (Gateway 5.x). Used only by api-gateway. -->
+        <!-- Spring Cloud 2025.1.x is the release train for Spring Boot 4.x (Gateway 5.x, Eureka, LoadBalancer). -->
         <spring-cloud.version>2025.1.2</spring-cloud.version>
     </properties>
 

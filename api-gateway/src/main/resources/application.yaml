@@ -4,6 +4,8 @@ server:
 spring:
   application:
     name: api-gateway
+  config:
+    import: classpath:eureka-client.yaml
 
   profiles:
     active: uat
@@ -17,7 +19,6 @@ spring:
     gateway:
       server:
         webmvc:
-          # Static routes (no service discovery yet). Paths do not overlap, so the order does not matter.
           routes:
             - id: identity-service
               uri: ${wms.services.identity-url}
@@ -38,7 +39,7 @@ spring:
 
 wms:
   services:
-    identity-url: http://localhost:8081
-    catalog-url: http://localhost:8082
-    inventory-url: http://localhost:8083
-    purchasing-url: http://localhost:8084
+    identity-url: lb://identity-service
+    catalog-url: lb://catalog-service
+    inventory-url: lb://inventory-service
+    purchasing-url: lb://purchasing-service

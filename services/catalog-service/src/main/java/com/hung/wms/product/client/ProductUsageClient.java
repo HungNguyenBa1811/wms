@@ -2,6 +2,7 @@ package com.hung.wms.product.client;
 
 import com.hung.wms.common.client.ServiceClient;
 import com.hung.wms.common.config.CatalogClientProperties;
+import org.springframework.cloud.client.loadbalancer.LoadBalancerClient;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -11,13 +12,13 @@ public class ProductUsageClient {
     private final ServiceClient purchasing;
     private final ServiceClient inventory;
 
-    public ProductUsageClient(CatalogClientProperties properties) {
-        inventory = new ServiceClient("Inventory service", properties.inventoryUrl());
-        purchasing = new ServiceClient("Purchasing service", properties.purchasingUrl());
+    public ProductUsageClient(CatalogClientProperties properties, LoadBalancerClient loadBalancer) {
+        inventory = new ServiceClient("Inventory service", properties.inventoryUrl(), loadBalancer);
+        purchasing = new ServiceClient("Purchasing service", properties.purchasingUrl(), loadBalancer);
     }
 
     public Usage usage(String productId) {
-        // Check open orders first. Once an order is RECEIVED, Inventory has already committed stock.
+        // Orders first: once an order is RECEIVED, its stock is already committed in Inventory
         Usage orders = purchasing.call(client -> client.get().uri("/internal/products/{id}/usage", productId)
                 .retrieve().body(Usage.class));
         if (orders != Usage.UNUSED) return orders;

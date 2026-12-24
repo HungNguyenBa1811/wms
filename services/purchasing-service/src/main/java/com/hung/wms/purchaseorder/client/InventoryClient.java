@@ -7,6 +7,7 @@ import com.hung.wms.common.dto.response.ErrorResponse;
 import com.hung.wms.common.exception.AppException;
 import com.hung.wms.common.exception.InvalidStateException;
 import java.util.Map;
+import org.springframework.cloud.client.loadbalancer.LoadBalancerClient;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
@@ -16,8 +17,9 @@ public class InventoryClient {
     private final ServiceClient inventory;
     private final String receiptKey;
 
-    public InventoryClient(PurchasingClientProperties properties, ReceiptProperties receiptProperties) {
-        inventory = new ServiceClient("Inventory service", properties.inventoryUrl());
+    public InventoryClient(PurchasingClientProperties properties, ReceiptProperties receiptProperties,
+                           LoadBalancerClient loadBalancer) {
+        inventory = new ServiceClient("Inventory service", properties.inventoryUrl(), loadBalancer);
         this.receiptKey = receiptProperties.receiptKey();
     }
 
@@ -33,7 +35,7 @@ public class InventoryClient {
                         .body(receipt).retrieve().body(String.class);
             } catch (HttpClientErrorException.Conflict conflict) {
                 ErrorResponse error = conflict.getResponseBodyAs(ErrorResponse.class);
-                // Only a rejected lot guarantees there was no stock write. Unknown outcomes stay retryable.
+                // Only a rejected lot guarantees that no stock was written
                 if (error != null && error.getData() instanceof Map<?, ?> data && data.containsKey("lotNumber"))
                     throw new InvalidStateException(error.getMessage(), data);
                 throw conflict;

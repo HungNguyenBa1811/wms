@@ -4,19 +4,17 @@ server:
 spring:
   application:
     name: inventory-service
+  config:
+    import: classpath:eureka-client.yaml
 
   profiles:
     active: uat
 
   jpa:
-    # No lazy loading in the view layer: every query runs inside the service transaction.
-    # Also removes the startup warning "spring.jpa.open-in-view is enabled by default".
     open-in-view: false
     properties:
       hibernate:
         jdbc:
-          # Group INSERT / UPDATE flushed together into JDBC batches (ids are UUIDs generated in the app,
-          # so INSERT can be batched). Used by receive PO (inventory + stock movements)
           batch_size: 50
         order_inserts: true
         order_updates: true
@@ -26,4 +24,4 @@ jwt:
 
 wms:
   services:
-    purchasing-url: http://localhost:8084
+    purchasing-url: lb://purchasing-service

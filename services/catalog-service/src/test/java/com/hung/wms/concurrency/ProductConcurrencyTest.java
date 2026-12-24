@@ -25,7 +25,8 @@ import static org.mockito.Mockito.when;
 @Tag("mysql")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE, properties = {
         "spring.datasource.url=jdbc:mysql://localhost:3306/${wms.test.schema:wms}_catalog_test?createDatabaseIfNotExist=true",
-        "spring.jpa.show-sql=false"
+        "spring.jpa.show-sql=false",
+        "eureka.client.enabled=false"
 })
 class ProductConcurrencyTest {
     @Autowired private ProductService products;

@@ -4,6 +4,8 @@ server:
 spring:
   application:
     name: catalog-service
+  config:
+    import: classpath:eureka-client.yaml
   profiles:
     active: uat
   jpa:
@@ -11,5 +13,5 @@ spring:
 
 wms:
   services:
-    purchasing-url: http://localhost:8084
-    inventory-url: http://localhost:8083
+    purchasing-url: lb://purchasing-service
+    inventory-url: lb://inventory-service

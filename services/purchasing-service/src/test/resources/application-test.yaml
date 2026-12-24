@@ -30,3 +30,7 @@ jwt:
 
 wms:
   receipt-key: test-only-receipt-key-never-use-outside-tests
+
+eureka:
+  client:
+    enabled: false

@@ -48,7 +48,8 @@ import static org.assertj.core.api.Assertions.fail;
         webEnvironment = SpringBootTest.WebEnvironment.NONE,
         properties = {
                 "spring.datasource.url=jdbc:mysql://localhost:3306/${wms.test.schema:wms}_purchasing_test?createDatabaseIfNotExist=true",
-                "spring.jpa.show-sql=false"
+                "spring.jpa.show-sql=false",
+                "eureka.client.enabled=false"
         }
 )
 abstract class ConcurrencyTestSupport {
