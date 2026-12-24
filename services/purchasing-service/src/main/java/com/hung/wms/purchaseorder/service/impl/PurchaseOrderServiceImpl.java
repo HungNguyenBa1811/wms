@@ -3,6 +3,7 @@ package com.hung.wms.purchaseorder.service.impl;
 import com.hung.wms.common.dto.response.PageResponse;
 import com.hung.wms.common.exception.BadRequestException;
 import com.hung.wms.common.exception.InvalidStateException;
+import com.hung.wms.common.exception.LotExpiryMismatchException;
 import com.hung.wms.common.exception.ResourceNotFoundException;
 import com.hung.wms.common.security.AuthenticatedUser;
 import com.hung.wms.purchaseorder.client.CatalogClient;
@@ -164,7 +165,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
     private PurchaseOrderResponse deliver(InboundReceipt receipt, AuthenticatedUser user) {
         try {
             inventory.receive(receipt);
-        } catch (InvalidStateException rejectedLot) {
+        } catch (LotExpiryMismatchException rejectedLot) {
             transaction.execute(tx -> {
                 PurchaseOrderEntity order = lockedOrder(receipt.orderId());
                 if (order.getStatus() == PurchaseOrderStatus.RECEIVING

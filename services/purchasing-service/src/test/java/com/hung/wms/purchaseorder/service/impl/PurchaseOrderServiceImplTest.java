@@ -3,6 +3,7 @@ package com.hung.wms.purchaseorder.service.impl;
 import com.hung.wms.common.security.AuthenticatedUser;
 import com.hung.wms.common.exception.BadRequestException;
 import com.hung.wms.common.exception.InvalidStateException;
+import com.hung.wms.common.exception.LotExpiryMismatchException;
 import com.hung.wms.common.exception.ResourceNotFoundException;
 import com.hung.wms.purchaseorder.client.CatalogClient;
 import com.hung.wms.purchaseorder.client.InboundReceipt;
@@ -419,7 +420,7 @@ class PurchaseOrderServiceImplTest {
             PurchaseOrderEntity po = purchaseOrder(PurchaseOrderStatus.PENDING);
             po.getPurchaseOrderItems().add(item(po, PRODUCT_A, 5));
             when(purchaseOrderRepository.findByIdForUpdate(PO_ID)).thenReturn(Optional.of(po));
-            doThrow(new InvalidStateException("Lot LOT-A of product product-a already exists with a different expiry date"))
+            doThrow(new LotExpiryMismatchException("Lot LOT-A of product product-a already exists with a different expiry date", null))
                     .when(inventory).receive(any());
 
             // when / then

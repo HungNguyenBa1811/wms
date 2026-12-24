@@ -1,7 +1,7 @@
 package com.hung.wms.inventory.service.impl;
 
 import com.hung.wms.common.dto.response.PageResponse;
-import com.hung.wms.common.exception.InvalidStateException;
+import com.hung.wms.common.exception.LotExpiryMismatchException;
 import com.hung.wms.inventory.dto.request.InventoryLotSearchRequest;
 import com.hung.wms.inventory.dto.request.InventorySearchRequest;
 import com.hung.wms.inventory.dto.response.InventoryLotResponse;
@@ -90,7 +90,7 @@ public class InventoryServiceImpl implements InventoryService {
         for (LotReceipt receipt : receipts) {
             InventoryLotEntity lot = lotByKey.get(lotKey(receipt.productId(), receipt.lotNumber()));
             if (!Objects.equals(lot.getExpiryDate(), receipt.expiryDate()))
-                throw new InvalidStateException(
+                throw new LotExpiryMismatchException(
                         "Lot " + receipt.lotNumber() + " of product " + receipt.productId()
                                 + " already exists with a different expiry date",
                         lotMismatchData(receipt, lot));

@@ -5,8 +5,7 @@ import com.hung.wms.common.config.PurchasingClientProperties;
 import com.hung.wms.common.config.ReceiptProperties;
 import com.hung.wms.common.dto.response.ErrorResponse;
 import com.hung.wms.common.exception.AppException;
-import com.hung.wms.common.exception.InvalidStateException;
-import java.util.Map;
+import com.hung.wms.common.exception.LotExpiryMismatchException;
 import org.springframework.cloud.client.loadbalancer.LoadBalancerClient;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -36,8 +35,8 @@ public class InventoryClient {
             } catch (HttpClientErrorException.Conflict conflict) {
                 ErrorResponse error = conflict.getResponseBodyAs(ErrorResponse.class);
                 // Only a rejected lot guarantees that no stock was written
-                if (error != null && error.getData() instanceof Map<?, ?> data && data.containsKey("lotNumber"))
-                    throw new InvalidStateException(error.getMessage(), data);
+                if (error != null && LotExpiryMismatchException.CODE.equals(error.getCode()))
+                    throw new LotExpiryMismatchException(error.getMessage(), error.getData());
                 throw conflict;
             }
         });

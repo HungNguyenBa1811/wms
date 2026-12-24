@@ -27,19 +27,15 @@ import tools.jackson.databind.exc.MismatchedInputException;
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
-    // All business errors (ResourceNotFoundException 404, BadRequestException 400, InvalidStateException /
-    // ResourceDuplicateException / ResourceInUseException 409, or AppException itself): status and data come
-    // from the exception, so a new error case does not need a new handler
     @ExceptionHandler(AppException.class)
     public ResponseEntity<Object> handleAppException(AppException ex, WebRequest request) {
         ErrorResponse errorResponse = buildErrorResponse(ex.getStatus(), ex.getMessage(), request);
+        errorResponse.setCode(ex.getCode());
         errorResponse.setData(ex.getData());
         return new ResponseEntity<>(errorResponse, ex.getStatus());
     }
 
-    // Denied inside the controller / service (e.g. a future @PreAuthorize throws AuthorizationDeniedException):
-    // without this it would fall into Exception.class -> 500. Denials by the URL rules never reach here,
-    // SecurityErrorHandler answers them in the filter chain with the same message
+    // Without this, @PreAuthorize denials would end in Exception.class and return 500
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<Object> handleAccessDeniedException(AccessDeniedException ex, WebRequest request) {
         return buildResponse(HttpStatus.FORBIDDEN, "You do not have permission to access this resource", request);

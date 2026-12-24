@@ -18,7 +18,9 @@ public class ErrorResponse {
     private String path;
     private List<String> detail = new ArrayList<>();
 
-    // Extra data from AppException (e.g. current status of a purchase order), omitted from the JSON when null
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String code;
+
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private Object data;
 
