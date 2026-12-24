@@ -12,7 +12,6 @@ import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.AuditorAware;
 
-// Found by Spring Data through the "Impl" suffix, no annotation needed
 public class InventoryLotRepositoryCustomImpl implements InventoryLotRepositoryCustom {
     @PersistenceContext
     private EntityManager entityManager;
@@ -20,15 +19,12 @@ public class InventoryLotRepositoryCustomImpl implements InventoryLotRepositoryC
     @Autowired
     private AuditorAware<String> auditorAware;
 
-    // Same reasoning as InventoryRepositoryCustomImpl.addQuantities: a lot that does not exist yet cannot be locked
-    // with SELECT ... FOR UPDATE, so MySQL's unique key (uk_inventory_lot_warehouse_product_lot) decides: the first
-    // transaction inserts the lot, a second one receiving the same lot waits for its lock and then adds to it.
-    // expiry_date is not in the UPDATE part: an existing lot keeps the expiry date it was created with.
-    // Native SQL: id and audit columns are set here because JPA auditing / @GeneratedValue do not run.
+    // A new lot has no row to lock, so the unique key serializes concurrent receipts.
+    // Native SQL skips JPA auditing and @GeneratedValue: set id and audit columns here
     @Override
     public void addLotQuantities(String warehouseId, List<LotReceipt> receipts) {
         if (receipts.isEmpty()) return;
-        // Same lock order in every transaction (product id, then lot number), so two receives cannot deadlock
+        // Same lock order in every transaction
         List<LotReceipt> sorted = receipts.stream()
                 .sorted(Comparator.comparing(LotReceipt::productId).thenComparing(LotReceipt::lotNumber))
                 .toList();
@@ -38,11 +34,11 @@ public class InventoryLotRepositoryCustomImpl implements InventoryLotRepositoryC
             rows.add("(:id" + i + ", :warehouseId, :productId" + i + ", :lotNumber" + i + ", :expiryDate" + i
                     + ", :quantity" + i + ", :now, :auditor, :now, :auditor)");
         }
-        String sql = "INSERT INTO inventory_lots (id, warehouse_id, product_id, lot_number, expiry_date, quantity,"
+        String sql = "INSERT INTO inventory (id, warehouse_id, product_id, lot_number, expiry_date, quantity,"
                 + " created_at, created_by, updated_at, updated_by) VALUES "
                 + String.join(", ", rows)
                 + " AS incoming ON DUPLICATE KEY UPDATE"
-                + " quantity = inventory_lots.quantity + incoming.quantity,"
+                + " quantity = inventory.quantity + incoming.quantity,"
                 + " updated_at = incoming.updated_at, updated_by = incoming.updated_by";
 
         Query query = entityManager.createNativeQuery(sql);

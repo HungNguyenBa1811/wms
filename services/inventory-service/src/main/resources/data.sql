@@ -13,15 +13,8 @@ INSERT INTO warehouses (id, warehouse_code, name, location, created_at, created_
     ('c1c1c1c1-c1c1-c1c1-c1c1-c1c1c1c1c1c1', 'WH-001', 'Main Warehouse', 'Ho Chi Minh City', NOW(), 'admin', NOW(), 'admin'),
     ('c2c2c2c2-c2c2-c2c2-c2c2-c2c2c2c2c2c2', 'WH-002', 'North Warehouse', 'Ha Noi', NOW(), 'admin', NOW(), 'admin');
 
-INSERT INTO inventory (id, warehouse_id, product_id, quantity, updated_at, created_at, created_by, updated_by) VALUES
-    ('f4f4f4f4-0000-0000-0000-000000000001', 'c1c1c1c1-c1c1-c1c1-c1c1-c1c1c1c1c1c1', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 120, NOW(), NOW() - INTERVAL 11 DAY, 'admin', 'staff'),
-    ('f4f4f4f4-0000-0000-0000-000000000002', 'c1c1c1c1-c1c1-c1c1-c1c1-c1c1c1c1c1c1', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 19, NOW(), NOW() - INTERVAL 11 DAY, 'admin', 'staff'),
-    ('f4f4f4f4-0000-0000-0000-000000000003', 'c2c2c2c2-c2c2-c2c2-c2c2-c2c2c2c2c2c2', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 60, NOW(), NOW() - INTERVAL 11 DAY, 'admin', 'staff'),
-    ('f4f4f4f4-0000-0000-0000-000000000004', 'c2c2c2c2-c2c2-c2c2-c2c2-c2c2c2c2c2c2', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 9, NOW(), NOW() - INTERVAL 11 DAY, 'admin', 'staff');
-
 -- One lot per received PO item (lot number SEED-PO<po>-<A|B>), expiry_date NULL: the seeded products do not expire.
--- For each (warehouse, product) the lot quantities add up to the inventory row above.
-INSERT INTO inventory_lots (id, warehouse_id, product_id, lot_number, expiry_date, quantity, created_at, created_by, updated_at, updated_by) VALUES
+INSERT INTO inventory (id, warehouse_id, product_id, lot_number, expiry_date, quantity, created_at, created_by, updated_at, updated_by) VALUES
     ('f5f5f5f5-0000-0000-0000-000000000001', 'c1c1c1c1-c1c1-c1c1-c1c1-c1c1c1c1c1c1', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'SEED-PO01-A', NULL, 50, NOW() - INTERVAL 11 DAY, 'admin', NOW() - INTERVAL 11 DAY, 'admin'),
     ('f5f5f5f5-0000-0000-0000-000000000002', 'c1c1c1c1-c1c1-c1c1-c1c1-c1c1c1c1c1c1', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'SEED-PO01-B', NULL, 10, NOW() - INTERVAL 11 DAY, 'admin', NOW() - INTERVAL 11 DAY, 'admin'),
     ('f5f5f5f5-0000-0000-0000-000000000003', 'c1c1c1c1-c1c1-c1c1-c1c1-c1c1c1c1c1c1', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'SEED-PO02-A', NULL, 30, NOW() - INTERVAL 10 DAY, 'staff', NOW() - INTERVAL 10 DAY, 'staff'),
@@ -34,7 +27,7 @@ INSERT INTO inventory_lots (id, warehouse_id, product_id, lot_number, expiry_dat
     ('f5f5f5f5-0000-0000-0000-000000000010', 'c1c1c1c1-c1c1-c1c1-c1c1-c1c1c1c1c1c1', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'SEED-PO07-B', NULL, 3, NOW() - INTERVAL 5 DAY, 'admin', NOW() - INTERVAL 5 DAY, 'admin'),
     ('f5f5f5f5-0000-0000-0000-000000000011', 'c1c1c1c1-c1c1-c1c1-c1c1-c1c1c1c1c1c1', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'SEED-PO08-A', NULL, 15, NOW() - INTERVAL 4 DAY, 'staff', NOW() - INTERVAL 4 DAY, 'staff');
 
-INSERT INTO stock_movements (id, product_id, warehouse_id, lot_id, performed_by, movement_type, quantity, reason, created_at, created_by, updated_at, updated_by) VALUES
+INSERT INTO stock_movements (id, product_id, warehouse_id, inventory_id, performed_by, movement_type, quantity, reason, created_at, created_by, updated_at, updated_by) VALUES
     ('f3f3f3f3-0000-0000-0000-000000000001', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'c1c1c1c1-c1c1-c1c1-c1c1-c1c1c1c1c1c1', 'f5f5f5f5-0000-0000-0000-000000000001', 'e1e1e1e1-e1e1-e1e1-e1e1-e1e1e1e1e1e1', 'IN', 50, 'Receive purchase order f1f1f1f1-0000-0000-0000-000000000001', NOW() - INTERVAL 11 DAY, 'admin', NOW() - INTERVAL 11 DAY, 'admin'),
     ('f3f3f3f3-0000-0000-0000-000000000002', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'c1c1c1c1-c1c1-c1c1-c1c1-c1c1c1c1c1c1', 'f5f5f5f5-0000-0000-0000-000000000002', 'e1e1e1e1-e1e1-e1e1-e1e1-e1e1e1e1e1e1', 'IN', 10, 'Receive purchase order f1f1f1f1-0000-0000-0000-000000000001', NOW() - INTERVAL 11 DAY, 'admin', NOW() - INTERVAL 11 DAY, 'admin'),
     ('f3f3f3f3-0000-0000-0000-000000000003', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'c1c1c1c1-c1c1-c1c1-c1c1-c1c1c1c1c1c1', 'f5f5f5f5-0000-0000-0000-000000000003', 'e2e2e2e2-e2e2-e2e2-e2e2-e2e2e2e2e2e2', 'IN', 30, 'Receive purchase order f1f1f1f1-0000-0000-0000-000000000002', NOW() - INTERVAL 10 DAY, 'staff', NOW() - INTERVAL 10 DAY, 'staff'),

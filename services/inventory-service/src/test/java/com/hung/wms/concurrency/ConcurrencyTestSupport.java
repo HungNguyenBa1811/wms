@@ -265,7 +265,7 @@ abstract class ConcurrencyTestSupport {
         assertThat(lotTotal).as("sum of lot quantities = inventory quantity").isEqualTo(inventoryQuantity(warehouseId, productId));
     }
 
-    protected int inventoryQuantity(String warehouseId, String productId) {
+    protected long inventoryQuantity(String warehouseId, String productId) {
         List<InventoryEntity> rows = inventoryRepository.findAll(Specification.allOf(
                 SpecificationUtils.equal("warehouse.id", warehouseId),
                 SpecificationUtils.equal("productId", productId)));

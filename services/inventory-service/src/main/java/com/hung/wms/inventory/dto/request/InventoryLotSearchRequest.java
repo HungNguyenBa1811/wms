@@ -10,7 +10,6 @@ import org.springframework.format.annotation.DateTimeFormat;
 public class InventoryLotSearchRequest {
     private String warehouseId, productId, lotNumber;
 
-    // Lots expiring strictly before this date (yyyy-MM-dd), e.g. goods about to expire. Lots without expiry never match
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private LocalDate expiryBefore;
 }

@@ -7,7 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface InventoryReceiptRepository extends BaseRepository<InventoryReceiptEntity, String> {
-    // A racing duplicate waits for the original transaction. A rollback frees the key for the next attempt.
+    // A concurrent duplicate waits here. If the first one rolls back, the key is free again
     @Modifying
     @Query(value = """
             INSERT INTO inventory_receipts (order_id, claim_id, payload)

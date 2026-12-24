@@ -53,17 +53,17 @@ class InventoryConcurrencyTest extends ConcurrencyTestSupport {
         assertThat(checking).succeedsWithin(java.time.Duration.ofSeconds(5)).isEqualTo(java.util.Optional.empty());
     }
 
-    // ---------- Receive nhiều PO khác nhau, cùng warehouse + product (lock inventory) ----------
+    // ---------- Receive nhiều PO khác nhau, cùng warehouse + product (lock lot) ----------
 
     @Test
-    @DisplayName("Receive 2 PO khác nhau cùng warehouse + product (inventory đã có): PO thứ hai chờ lock inventory, không mất số")
-    void receiveDifferentPurchaseOrders_existingInventory_secondWaitsForInventoryLock() {
-        receive(newReceipt(product, 1));
+    @DisplayName("Receive 2 PO khác nhau cùng warehouse + product (inventory đã có): PO thứ hai chờ lock lot, không mất số")
+    void receiveDifferentPurchaseOrders_existingInventory_secondWaitsForSameLot() {
+        receive(newReceipt(product, 1), "SHARED", null);
         String poA = newReceipt(product, 10);
         String poB = newReceipt(product, 20);
 
-        HeldTransaction first = holdTransaction(() -> receive(poA));
-        Future<Void> second = async(() -> receive(poB));
+        HeldTransaction first = holdTransaction(() -> receive(poA, "SHARED", null));
+        Future<Void> second = async(() -> receive(poB, "SHARED", null));
 
         assertBlocked(second);
         assertThat(first.commit()).isNull();
@@ -98,27 +98,23 @@ class InventoryConcurrencyTest extends ConcurrencyTestSupport {
     // ---------- Receive khi inventory chưa có (upsert, CHECKLIST mục 1) ----------
 
     @Test
-    @DisplayName("Receive 2 PO khác nhau khi inventory chưa có: PO thứ hai chờ lock dòng vừa INSERT, cả hai thành công, tồn kho = tổng")
-    void receiveDifferentPurchaseOrders_inventoryNotCreatedYet_secondWaitsThenBothSucceed() {
+    @DisplayName("Two distinct lots of one product can commit independently")
+    void differentLotsDoNotWaitForATotalRow() {
         String poA = newReceipt(product, 10);
         String poB = newReceipt(product, 20);
 
         HeldTransaction first = holdTransaction(() -> receive(poA));
         Future<Void> second = async(() -> receive(poB));
-
-        // Before the fix: B found no row to lock, INSERTed too and failed on uk_inventory_warehouse_product (500).
-        // Now B's INSERT ... ON DUPLICATE KEY UPDATE hits A's uncommitted row and waits for A
-        assertBlocked(second);
-        assertThat(first.commit()).as("first receive").isNull();
-        assertThat(outcome(second)).as("second receive").isNull();
-
+        assertThat(outcome(second)).isNull();
+        assertThat(first.commit()).isNull();
+        assertThat(lots(warehouse.getId(), product)).hasSize(2);
         assertThat(inventoryRowCount(warehouse.getId(), product)).isEqualTo(1);
         assertThat(inventoryQuantity(warehouse.getId(), product)).isEqualTo(30);
         assertThat(stockMovementCount(warehouse.getId(), product)).isEqualTo(2);
     }
 
     @Test
-    @DisplayName("Receive 8 PO khác nhau cùng lúc khi inventory chưa có: tất cả thành công, đúng 1 dòng inventory, tồn kho = tổng")
+    @DisplayName("Eight distinct lots produce one aggregate per warehouse and product")
     void receiveDifferentPurchaseOrders_inventoryNotCreatedYet_manyThreads_allSucceed() {
         int threads = 8;
         List<Runnable> receives = new ArrayList<>();
@@ -165,7 +161,7 @@ class InventoryConcurrencyTest extends ConcurrencyTestSupport {
         }
     }
 
-    // ---------- Receive vào cùng 1 lô (upsert inventory_lots) ----------
+    // ---------- Receive vào cùng 1 lô (upsert inventory) ----------
 
     @Test
     @DisplayName("2 PO nhận vào cùng 1 lô chưa có: PO thứ hai chờ lock rồi cộng vào lô, đúng 1 dòng lô, số lượng = tổng")

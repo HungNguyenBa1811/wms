@@ -45,6 +45,10 @@ public class InventoryServiceImpl implements InventoryService {
     @Override
     @Transactional(readOnly = true)
     public PageResponse<InventoryResponse> findAllInventories(InventorySearchRequest request, Pageable pageable) {
+        Sort sort = pageable.getSort();
+        if (pageable.isPaged() && sort.getOrderFor("id") == null) {
+            pageable = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort.and(Sort.by("id")));
+        }
         Page<InventoryEntity> inventoryEntityPage = inventoryRepository
                 .findAll(InventorySpecification.search(request), pageable);
         return new PageResponse<>(inventoryEntityPage.map(inventoryMapper::toResponse));
@@ -54,40 +58,31 @@ public class InventoryServiceImpl implements InventoryService {
     @Transactional(readOnly = true)
     public PageResponse<InventoryLotResponse> findAllLots(InventoryLotSearchRequest request, Pageable pageable) {
         Page<InventoryLotEntity> lotPage = inventoryLotRepository
-                .findAll(InventoryLotSpecification.search(request), expiryNullsLast(pageable));
+                .findAll(InventoryLotSpecification.search(request), stableExpiryOrder(pageable));
         return new PageResponse<>(lotPage.map(inventoryMapper::toLotResponse));
     }
 
     @Override
     @Transactional(readOnly = true)
     public boolean hasStockForProduct(String productId) {
-        return inventoryRepository.existsByProductIdAndQuantityGreaterThan(productId, 0);
+        return inventoryLotRepository.existsByProductIdAndQuantityGreaterThan(productId, 0);
     }
 
     @Override
     @Transactional(readOnly = true)
     public boolean hasStockForWarehouse(String warehouseId) {
-        return inventoryRepository.existsByWarehouse_IdAndQuantityGreaterThan(warehouseId, 0);
+        return inventoryLotRepository.existsByWarehouse_IdAndQuantityGreaterThan(warehouseId, 0);
     }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public Map<String, InventoryLotEntity> receive(String warehouseId, List<LotReceipt> receipts) {
-        // 1. Totals first: the inventory row of (warehouse, product) is locked here until commit, so two receives of
-        // the same product into the same warehouse are serialized before they touch its lots (no lot deadlock)
-        Map<String, Integer> quantityByProduct = receipts.stream()
-                .collect(Collectors.toMap(LotReceipt::productId, LotReceipt::quantity, Integer::sum));
-        inventoryRepository.addQuantities(warehouseId, quantityByProduct);
-
-        // 2. Lots: same upsert idea, an existing lot only gets its quantity increased
         inventoryLotRepository.addLotQuantities(warehouseId, receipts);
 
-        // 3. Read the lots back and check the expiry date: a lot number already in stock with another expiry date
-        // is a data entry mistake (one lot has one expiry date). Throwing rolls back the whole receive
         Set<String> productIds = receipts.stream().map(LotReceipt::productId).collect(Collectors.toSet());
         Set<String> lotNumbers = receipts.stream().map(LotReceipt::lotNumber).collect(Collectors.toSet());
         Map<String, InventoryLotEntity> lotByKey = new HashMap<>();
-        for (InventoryLotEntity lot : inventoryLotRepository.findAllForReceiveForUpdate(warehouseId, productIds, lotNumbers)) {
+        for (InventoryLotEntity lot : inventoryLotRepository.findAllForReceive(warehouseId, productIds, lotNumbers)) {
             lotByKey.put(lotKey(lot.getProductId(), lot.getLotNumber()), lot);
         }
 
@@ -104,11 +99,14 @@ public class InventoryServiceImpl implements InventoryService {
         return lotByProduct;
     }
 
-    // FEFO: ascending expiry date should list lots without expiry last, but MySQL puts NULL first in ASC
-    private Pageable expiryNullsLast(Pageable pageable) {
-        Sort sort = Sort.by(pageable.getSort().stream()
+    private Pageable stableExpiryOrder(Pageable pageable) {
+        Sort requested = pageable.getSort();
+        if (requested.getOrderFor("expiryDate") == null) return pageable;
+
+        Sort sort = Sort.by(requested.stream()
                 .map(order -> order.getProperty().equals("expiryDate") ? order.nullsLast() : order)
                 .toList());
+        if (sort.getOrderFor("id") == null) sort = sort.and(Sort.by("id"));
         return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort);
     }
 
@@ -116,7 +114,6 @@ public class InventoryServiceImpl implements InventoryService {
         return productId + "|" + lotNumber;
     }
 
-    // ErrorResponse.data of the 409: the client sees both dates without parsing the message
     private static Map<String, Object> lotMismatchData(LotReceipt receipt, InventoryLotEntity lot) {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("productId", receipt.productId());

@@ -9,7 +9,6 @@ import lombok.Setter;
 @Setter
 public class InventoryLotResponse {
     private String id, warehouseId, productId, lotNumber;
-    // null = the goods of this lot do not expire
     private LocalDate expiryDate;
     private Integer quantity;
     private LocalDateTime createdAt;

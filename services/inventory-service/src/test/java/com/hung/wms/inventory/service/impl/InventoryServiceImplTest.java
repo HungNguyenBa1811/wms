@@ -5,7 +5,6 @@ import com.hung.wms.inventory.dto.request.InventoryLotSearchRequest;
 import com.hung.wms.inventory.entity.InventoryLotEntity;
 import com.hung.wms.inventory.mapper.InventoryMapper;
 import com.hung.wms.inventory.repository.InventoryLotRepository;
-import com.hung.wms.inventory.repository.InventoryRepository;
 import com.hung.wms.inventory.service.LotReceipt;
 import java.time.LocalDate;
 import java.util.List;
@@ -41,8 +40,6 @@ class InventoryServiceImplTest {
     private static final String PRODUCT_B = "product-b";
 
     @Mock
-    private InventoryRepository inventoryRepository;
-    @Mock
     private InventoryLotRepository inventoryLotRepository;
     @Mock
     private InventoryMapper inventoryMapper;
@@ -56,24 +53,22 @@ class InventoryServiceImplTest {
         private final LocalDate expiry = LocalDate.now().plusMonths(6);
 
         @Test
-        @DisplayName("upsert tổng tồn kho trước, rồi upsert lô, trả lô theo product id")
-        void upsertsTotalsThenLots() {
+        @DisplayName("Upsert lots and return each product with its lot")
+        void upsertsLotsBeforeCheckingExpiry() {
             // given
             List<LotReceipt> receipts = List.of(
                     new LotReceipt(PRODUCT_A, "LOT-A", expiry, 5),
                     new LotReceipt(PRODUCT_B, "LOT-B", null, 2));
             InventoryLotEntity lotA = lot(PRODUCT_A, "LOT-A", expiry);
             InventoryLotEntity lotB = lot(PRODUCT_B, "LOT-B", null);
-            when(inventoryLotRepository.findAllForReceiveForUpdate(eq(WAREHOUSE_ID), any(), any())).thenReturn(List.of(lotB, lotA));
+            when(inventoryLotRepository.findAllForReceive(eq(WAREHOUSE_ID), any(), any())).thenReturn(List.of(lotB, lotA));
 
             // when
             Map<String, InventoryLotEntity> lots = inventoryService.receive(WAREHOUSE_ID, receipts);
 
-            // then: the inventory row is locked first, so receives of the same product never deadlock on lots
-            InOrder order = inOrder(inventoryRepository, inventoryLotRepository);
-            order.verify(inventoryRepository).addQuantities(WAREHOUSE_ID, Map.of(PRODUCT_A, 5, PRODUCT_B, 2));
+            InOrder order = inOrder(inventoryLotRepository);
             order.verify(inventoryLotRepository).addLotQuantities(WAREHOUSE_ID, receipts);
-            order.verify(inventoryLotRepository).findAllForReceiveForUpdate(eq(WAREHOUSE_ID), any(), any());
+            order.verify(inventoryLotRepository).findAllForReceive(eq(WAREHOUSE_ID), any(), any());
             assertThat(lots).containsExactly(Map.entry(PRODUCT_A, lotA), Map.entry(PRODUCT_B, lotB));
         }
 
@@ -82,7 +77,7 @@ class InventoryServiceImplTest {
         void differentExpiryIsConflict() {
             // given
             LocalDate stored = expiry.minusDays(10);
-            when(inventoryLotRepository.findAllForReceiveForUpdate(eq(WAREHOUSE_ID), any(), any()))
+            when(inventoryLotRepository.findAllForReceive(eq(WAREHOUSE_ID), any(), any()))
                     .thenReturn(List.of(lot(PRODUCT_A, "LOT-A", stored)));
 
             // when / then
@@ -100,7 +95,7 @@ class InventoryServiceImplTest {
         @DisplayName("lô đã có không hạn, lần nhận sau gửi kèm hạn -> 409 (null cũng là 1 giá trị hạn)")
         void nullVersusDateIsConflict() {
             // given
-            when(inventoryLotRepository.findAllForReceiveForUpdate(eq(WAREHOUSE_ID), any(), any()))
+            when(inventoryLotRepository.findAllForReceive(eq(WAREHOUSE_ID), any(), any()))
                     .thenReturn(List.of(lot(PRODUCT_A, "LOT-A", null)));
 
             // when / then
@@ -114,7 +109,7 @@ class InventoryServiceImplTest {
             // given
             InventoryLotEntity lotA = lot(PRODUCT_A, "LOT-1", expiry);
             InventoryLotEntity lotB = lot(PRODUCT_B, "LOT-1", null);
-            when(inventoryLotRepository.findAllForReceiveForUpdate(eq(WAREHOUSE_ID), any(), any())).thenReturn(List.of(lotA, lotB));
+            when(inventoryLotRepository.findAllForReceive(eq(WAREHOUSE_ID), any(), any())).thenReturn(List.of(lotA, lotB));
 
             // when
             Map<String, InventoryLotEntity> lots = inventoryService.receive(WAREHOUSE_ID, List.of(
@@ -132,20 +127,30 @@ class InventoryServiceImplTest {
         @Test
         @DisplayName("sort theo expiryDate -> NULLS LAST (FEFO: lô không hạn xếp cuối), giữ page / size và các sort khác")
         void expirySortPutsNullsLast() {
-            // given
+            Pageable used = queryLots(Sort.by(Sort.Order.asc("expiryDate"), Sort.Order.desc("quantity")));
+            assertThat(used.getPageNumber()).isEqualTo(2);
+            assertThat(used.getPageSize()).isEqualTo(10);
+            assertThat(used.getSort()).containsExactly(Sort.Order.asc("expiryDate").nullsLast(),
+                    Sort.Order.desc("quantity"), Sort.Order.asc("id"));
+        }
+
+        @Test
+        void preservesExplicitIdDirectionWithoutAddingAnotherId() {
+            Pageable used = queryLots(Sort.by(Sort.Order.asc("expiryDate"), Sort.Order.desc("id")));
+            assertThat(used.getSort()).containsExactly(Sort.Order.asc("expiryDate").nullsLast(), Sort.Order.desc("id"));
+        }
+
+        @Test
+        void leavesNonExpirySortUnchanged() {
+            assertThat(queryLots(Sort.by("quantity")).getSort()).containsExactly(Sort.Order.asc("quantity"));
+        }
+
+        private Pageable queryLots(Sort sort) {
             when(inventoryLotRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(Page.empty());
-            Pageable requested = PageRequest.of(2, 10, Sort.by(Sort.Order.asc("expiryDate"), Sort.Order.desc("quantity")));
-
-            // when
-            inventoryService.findAllLots(new InventoryLotSearchRequest(), requested);
-
-            // then
+            inventoryService.findAllLots(new InventoryLotSearchRequest(), PageRequest.of(2, 10, sort));
             ArgumentCaptor<Pageable> used = ArgumentCaptor.forClass(Pageable.class);
             verify(inventoryLotRepository).findAll(any(Specification.class), used.capture());
-            assertThat(used.getValue().getPageNumber()).isEqualTo(2);
-            assertThat(used.getValue().getPageSize()).isEqualTo(10);
-            assertThat(used.getValue().getSort().getOrderFor("expiryDate").getNullHandling()).isEqualTo(Sort.NullHandling.NULLS_LAST);
-            assertThat(used.getValue().getSort().getOrderFor("quantity").getNullHandling()).isEqualTo(Sort.NullHandling.NATIVE);
+            return used.getValue();
         }
     }
 

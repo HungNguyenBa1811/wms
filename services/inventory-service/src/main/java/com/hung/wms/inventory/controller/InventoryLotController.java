@@ -15,14 +15,12 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-// Read-only like /api/inventory: lots are only created / increased by receiving a purchase order
 @RestController
 @RequestMapping("/api/inventory-lots")
 public class InventoryLotController {
     @Autowired
     private InventoryService inventoryService;
 
-    // Default order is FEFO (earliest expiry first, lots without expiry last)
     @GetMapping
     public ResponseEntity<PageResponse<InventoryLotResponse>> getInventoryLots(
             @Valid InventoryLotSearchRequest inventoryLotSearchRequest,

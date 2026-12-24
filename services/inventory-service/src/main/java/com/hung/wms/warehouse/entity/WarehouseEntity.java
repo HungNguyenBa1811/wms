@@ -1,7 +1,7 @@
 package com.hung.wms.warehouse.entity;
 
 import com.hung.wms.common.entity.SoftDeleteEntity;
-import com.hung.wms.inventory.entity.InventoryEntity;
+import com.hung.wms.inventory.entity.InventoryLotEntity;
 import com.hung.wms.stockmovement.entity.StockMovementEntity;
 import jakarta.persistence.*;
 import java.util.ArrayList;
@@ -24,7 +24,7 @@ public class WarehouseEntity extends SoftDeleteEntity {
     private String location;
 
     @OneToMany(mappedBy = "warehouse")
-    private List<InventoryEntity> inventories = new ArrayList<>();
+    private List<InventoryLotEntity> inventories = new ArrayList<>();
 
     @OneToMany(mappedBy = "warehouse")
     private List<StockMovementEntity> stockMovements = new ArrayList<>();

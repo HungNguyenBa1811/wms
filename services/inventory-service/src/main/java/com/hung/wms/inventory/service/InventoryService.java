@@ -17,9 +17,5 @@ public interface InventoryService {
     boolean hasStockForProduct(String productId);
     boolean hasStockForWarehouse(String warehouseId);
 
-    /**
-     * Puts received goods into a warehouse: adds to the inventory total of each product and to its lot (creating
-     * missing rows). Returns the lot of each received product, keyed by product id.
-     */
     Map<String, InventoryLotEntity> receive(String warehouseId, List<LotReceipt> receipts);
 }
