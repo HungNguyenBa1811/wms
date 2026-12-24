@@ -1,4 +1,30 @@
-# Mốc 5 · Kiểm thử ngày 18/12/2026
+# Mốc 5 · Kiểm thử
+
+## Sau khi gộp tồn theo lô ngày 22/12/2026
+
+| Phần kiểm tra | Kết quả |
+|---|---|
+| Maven | 8 module, 157 test mặc định đạt. Chạy lại Inventory sau khi chuyển truy vấn người tạo ra ngoài GROUP BY |
+| MySQL | 32 test đạt gồm Catalog 2, Inventory 13 và Purchasing 17. Kiểm tra nhập đồng thời cùng lô, khác lô, lệch hạn và phân trang tổng theo số nhóm |
+| Migration | Dữ liệu mẫu hai bảng, từ chối khi tổng lệch, chạy lại thành công, giữ FK cùng 11 biến động |
+| Gateway | 120 request, 199 assertion Newman đạt. Proxy kiểm tra mất kết nối, timeout sau commit, retry và sáu PO cùng lô |
+| Phân trang | Đối chiếu 40.014 ID theo FEFO trên 41 trang và 8 trang mẫu với ID giảm dần. API tổng trả đúng 4 nhóm trên hai trang so với SQL |
+
+Các lượt chạy dùng schema MySQL tách riêng. [Chi phí đọc tổng](moc5-query.md) được đo trên bộ dữ liệu khác có 1.000 nhóm.
+
+## Kiểm thử sau khi sửa phân trang FEFO ngày 22/12/2026
+
+| Bộ kiểm thử | Kết quả |
+|---|---|
+| Maven `clean verify` | 8 module, 157 test đạt, không bỏ qua |
+| Profile `mysql-tests` | 31 test MySQL đạt, gồm Catalog 2, Inventory 12 và Purchasing 17. Không tính lại 3 test common-web |
+| Newman qua Gateway | 120 request, 199 assertion, 0 lỗi, gồm JWT hết hạn |
+| `receipt-failures.mjs` | Đạt cả 3 kịch bản mất kết nối, timeout sau commit và nhận nhiều đơn vào cùng lô |
+| [FEFO qua Gateway](moc5-fefo.md) | Thứ tự mặc định khớp danh sách chuẩn trên toàn bộ 40.014 lô |
+
+Lần này dùng proxy để ngắt kết nối giữa Purchasing và Inventory. Sau khi kiểm tra nhận hàng xong mới nạp thêm 40.000 lô để kiểm tra phân trang trên dữ liệu cố định.
+
+## Lần chạy ngày 18/12/2026
 
 **Kết quả** — Tám đơn, mỗi đơn 3 đơn vị, làm tồn tổng và tồn lô tăng đúng 24 đơn vị, phát sinh 8 biến động. Khi phản hồi của Inventory đến muộn, sáu yêu cầu thử lại đồng thời chỉ xác nhận đơn một lần.
 

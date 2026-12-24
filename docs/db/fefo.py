@@ -1,4 +1,4 @@
-"""Measure FEFO on a connection-local copy of inventory_lots. Run from the repo root."""
+"""Measure FEFO on a connection-local copy of inventory. Run from the repo root."""
 import os
 from getpass import getpass
 from time import perf_counter_ns
@@ -57,7 +57,7 @@ def check_pages(c, reference):
 def experiment(c):
     c.execute("SELECT VERSION(), @@innodb_buffer_pool_size, @@transaction_isolation")
     print("MySQL / buffer pool bytes / isolation:", c.fetchone())
-    c.execute("CREATE TEMPORARY TABLE trial_lots LIKE inventory_lots")
+    c.execute("CREATE TEMPORARY TABLE trial_lots LIKE inventory")
     c.execute("CREATE TEMPORARY TABLE seq (n INT PRIMARY KEY)")
     c.execute("""INSERT INTO seq WITH RECURSIVE numbers(n) AS
                  (SELECT 0 UNION ALL SELECT n+1 FROM numbers WHERE n<199)

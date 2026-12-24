@@ -1,4 +1,33 @@
-# Mốc 5 · Hiệu năng database ngày 18/12/2026
+# Mốc 5 · Hiệu năng database
+
+## 22/12/2026 · Chi phí tính tổng khi đọc
+
+Trên MySQL local, 40.000 lô được chia đều cho 20 kho và 50 sản phẩm mỗi kho, tương ứng 1.000 nhóm, mỗi nhóm 40 lô. Bảng đối chứng có 1.000 dòng tổng và khóa duy nhất theo kho, sản phẩm. Mỗi ô là trung vị 9 lần đọc qua PyMySQL sau 3 lần làm nóng. Truy vấn lấy tối đa 20 dòng theo `updated_at DESC, id`, bao gồm thời gian nhận kết quả. Đo riêng câu SELECT dữ liệu, chưa gồm COUNT, ánh xạ Java hay HTTP.
+
+| Phạm vi | Tổng lưu sẵn | SUM từ lô |
+|---|---:|---:|
+| Một sản phẩm trong một kho | 1,556 ms | 2,917 ms |
+| Trang đầu một kho | 2,509 ms | 25,781 ms |
+| Trang đầu toàn hệ thống | 2,497 ms | 288,043 ms |
+
+Truy vấn mới gom nhóm trước khi sắp xếp và phân trang. `InventoryEntity` lấy người tạo từ lô đầu tiên ở truy vấn ngoài. Thiết kế giảm một lần ghi tổng khi nhận hàng, đổi lại chi phí đọc tăng rõ nhất khi xem tất cả các kho. Số đo trên dữ liệu giả lập phụ thuộc cấu hình máy, phân bố lô và tải tại thời điểm chạy.
+
+[Benchmark bảng tạm](db/benchmark.py) có các phép đo riêng cho SUM một mã, trang tổng và COUNT. Các phép đo này tách phần gom nhóm khỏi truy vấn tìm người tạo. Các file kết quả ngày 18/12 bên dưới thuộc schema cũ.
+
+### Quyết định cuối ngày 22/12 · Hoãn tối ưu SUM
+
+Lượt đo bổ sung trên MySQL 8.0.45 dùng cùng quy mô 40.000 lô và trang đầu 20 nhóm toàn hệ thống. Mỗi câu SQL chạy 4 lần, bỏ lượt đầu và lấy trung vị 3 lượt sau. Cột cuối cộng hai trung vị để ước lượng chi phí SQL, chưa bao gồm Java và HTTP.
+
+| Phương án | Lấy trang | Đếm nhóm | Tổng ước tính |
+|---|---:|---:|---:|
+| Hiện tại | 285,37 ms | 293,16 ms | 578,53 ms |
+| Thử nghiệm trên schema riêng | 148,43 ms | 30,73 ms | 179,16 ms |
+
+`EXPLAIN ANALYZE` cho thấy truy vấn đếm hiện tại tính lại SUM, MIN và MAX. Bản thử nghiệm dùng `COUNT(DISTINCT warehouse_id, product_id)` và mở rộng index thành `(warehouse_id, product_id, expiry_date, quantity, created_at, updated_at)` để MySQL đọc đủ dữ liệu tổng hợp từ index.
+
+Giữ truy vấn và index hiện tại vì thời gian SQL đo được dưới mục tiêu 1 giây. Khi xem xét lại, đo thêm p95 dưới tải đồng thời, chi phí upsert và kiểm tra các bộ lọc, sắp xếp, trang sâu trước khi triển khai.
+
+## 18/12/2026 · Trước khi gộp bảng
 
 **Giữ index `purchase_orders(warehouse_id, status)` đã thêm ở Mốc 5.** Khi kiểm tra một kho đã nhận hết đơn, MySQL đọc 400 thay vì 40.000 dòng. Trung vị giảm từ 63,212 xuống 1,644 ms. Đổi lại, thời gian cập nhật trạng thái 500 PO trong một câu lệnh tăng từ 27,076 lên 49,291 ms. Cần cân nhắc tỷ lệ đọc và ghi thực tế trước khi triển khai trên dữ liệu lớn.
 

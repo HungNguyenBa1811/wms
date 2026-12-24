@@ -99,32 +99,35 @@ def benchmark(c, purchasing, inventory):
         measure_write(c, "transition-500", """UPDATE bench_po SET status='RECEIVING'
                 WHERE status='PENDING' ORDER BY created_at DESC LIMIT 500""")
 
-    c.execute(f"CREATE TEMPORARY TABLE bench_lot LIKE `{inventory}`.inventory_lots")
+    c.execute(f"CREATE TEMPORARY TABLE bench_lot LIKE `{inventory}`.inventory")
     c.execute(f"CREATE TEMPORARY TABLE bench_move LIKE `{inventory}`.stock_movements")
     c.execute("""INSERT INTO bench_lot (id,warehouse_id,product_id,lot_number,expiry_date,quantity,created_at)
                  SELECT UUID(), LPAD(n%20,36,'0'), LPAD(n DIV 20 % 50,36,'0'), n,
                         IF(n%3=0,NULL,DATE_ADD('2027-01-01', INTERVAL (n%365) DAY)),
                         1, TIMESTAMPADD(SECOND,n,'2026-01-01') FROM seq""")
     c.execute("""INSERT INTO bench_move
-                 (id,warehouse_id,product_id,lot_id,performed_by,movement_type,quantity,reason,created_at)
+                 (id,warehouse_id,product_id,inventory_id,performed_by,movement_type,quantity,reason,created_at)
                  SELECT UUID(),warehouse_id,product_id,id,'staff','IN',1,'benchmark',created_at FROM bench_lot""")
     filters = f"warehouse_id='{12:036}' AND product_id='{7:036}'"
-    c.execute("START TRANSACTION")
-    try:
-        measure(c, "lot-lock", f"""SELECT * FROM bench_lot WHERE {filters}
-                AND lot_number IN ('152','1152') FOR UPDATE""")
-    finally:
-        c.execute("ROLLBACK")
+    measure(c, "lot-after-upsert", f"""SELECT * FROM bench_lot WHERE {filters}
+            AND lot_number IN ('152','1152')""")
+    totals = """SELECT warehouse_id, product_id, SUM(quantity) AS quantity,
+                       MIN(created_at) AS created_at, MAX(updated_at) AS updated_at
+                FROM bench_lot GROUP BY warehouse_id, product_id"""
+    measure(c, "total-single", f"SELECT * FROM ({totals}) t WHERE {filters}")
+    measure(c, "total-page", f"""SELECT * FROM ({totals}) t
+            ORDER BY updated_at DESC, warehouse_id, product_id LIMIT 20""")
+    measure(c, "total-count", f"SELECT COUNT(*) FROM ({totals}) t")
     fefo = """SELECT id, warehouse_id, product_id, lot_number, expiry_date, quantity,
                      created_at, created_by, updated_at, updated_by FROM bench_lot
-              ORDER BY CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END, expiry_date LIMIT 20"""
+              ORDER BY CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END, expiry_date, id LIMIT 20"""
     measure(c, "fefo-all", fefo)
     measure(c, "fefo", f"""SELECT * FROM bench_lot WHERE {filters}
-                   ORDER BY CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END, expiry_date LIMIT 20""")
-    measure(c, "movement-page", f"""SELECT m.*, l.* FROM bench_move m JOIN bench_lot l ON l.id=m.lot_id
+                   ORDER BY CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END, expiry_date, id LIMIT 20""")
+    measure(c, "movement-page", f"""SELECT m.*, l.* FROM bench_move m JOIN bench_lot l ON l.id=m.inventory_id
                    WHERE m.warehouse_id='{12:036}' AND m.product_id='{7:036}'
                    ORDER BY m.created_at DESC LIMIT 20""")
-    measure(c, "movement-all", """SELECT m.*, l.* FROM bench_move m JOIN bench_lot l ON l.id=m.lot_id
+    measure(c, "movement-all", """SELECT m.*, l.* FROM bench_move m JOIN bench_lot l ON l.id=m.inventory_id
             ORDER BY m.created_at DESC LIMIT 20""")
     measure(c, "movement-count-all", "SELECT COUNT(*) FROM bench_move")
     measure(c, "movement-count", f"SELECT COUNT(*) FROM bench_move WHERE {filters}")

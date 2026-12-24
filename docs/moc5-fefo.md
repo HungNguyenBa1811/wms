@@ -1,14 +1,25 @@
 # FEFO · Phân trang và chi phí index ngày 18/12/2026
 
-**Kết luận ưu tiên là bảo đảm thứ tự khi trùng hạn.** Với dữ liệu cố định, ba trang đầu qua Gateway trả 60 dòng nhưng chỉ có 37 ID lô khác nhau. Khi thêm ID tăng dần sau hạn sử dụng, có đủ 60 ID và cả 8 trang kiểm tra khớp với danh sách chuẩn. Có thể thử ngay bằng API hiện tại.
+**Cập nhật 22/12/2026.** Khi sắp xếp theo hạn, Inventory tự thêm `id ASC` sau các tiêu chí của client nếu chưa có `id`. Lô không hạn vẫn xếp cuối. Với dữ liệu cố định, hai yêu cầu dưới đây cho cùng thứ tự.
 
 ```http
+GET /api/inventory-lots?page=0&size=20
 GET /api/inventory-lots?page=0&size=20&sort=expiryDate,asc&sort=id,asc
 ```
 
-Giữ cùng hai tham số sort khi đổi page. API tiếp tục dùng `Page`, có `totalElements` và `totalPages`. Chưa đổi thứ tự mặc định hoặc schema ứng dụng.
+[Test MySQL ngày 22/12](../services/inventory-service/src/test/java/com/hung/wms/concurrency/InventoryLotPaginationTest.java) gọi service chỉ với `expiryDate ASC`. Chín lô gồm bốn lô cùng hạn, một lô hạn muộn hơn và bốn lô không hạn. Cả năm trang cỡ hai đều báo đúng tổng số lô và số trang. Ghép các trang cho đúng chín ID theo thứ tự chuẩn.
+
+Trong thử nghiệm ngày 18/12 trước khi sửa, ba trang đầu qua Gateway trả 60 dòng nhưng chỉ có 37 ID lô khác nhau. Khi thêm ID tăng dần sau hạn sử dụng, có đủ 60 ID và cả 8 trang kiểm tra khớp với danh sách chuẩn. API tiếp tục dùng `Page`, có `totalElements` và `totalPages`. Schema ứng dụng giữ nguyên.
 
 [Script MySQL](db/fefo.py) · [SQL và mẫu đo trên bảng tạm](db/fefo-results.txt) · [SQL Hibernate, kế hoạch và mẫu đo qua Gateway](db/fefo-gateway.txt)
+
+## Kiểm chứng qua Gateway ngày 22/12 sau khi sửa
+
+Trên schema thử nghiệm riêng không có index FEFO, lấy ID và hạn từ MySQL rồi sắp độc lập theo nhóm có hạn trước, ngày tăng dần và ID. Trong 40.014 lô có 26.667 lô có hạn và 13.347 lô không hạn. Không ghi thêm dữ liệu trong lúc đọc.
+
+- Gọi API không truyền sort, mỗi trang 20 lô. Ba trang đầu có 60 ID khác nhau. Các trang 0, 1, 2, 1000, 1332, 1333, 1334 và 2000 khớp từng ID với danh sách chuẩn, kể cả trang chuyển sang nhóm không hạn và trang cuối.
+- Lặp lại 8 trang với `sort=expiryDate,asc&sort=id,desc`. Cả 154 dòng khớp danh sách chuẩn dùng ID giảm dần trong từng nhóm cùng hạn.
+- Duyệt toàn bộ 41 trang với `size=1000` và thứ tự mặc định. Cả 40.014 ID đều đúng vị trí, không trùng và không thiếu. Các phản hồi đều trả đúng số trang, tổng số lô, cỡ trang và trang hiện tại.
 
 ## 1. Vì sao có lô xuất hiện ở hai trang?
 
@@ -19,7 +30,7 @@ ORDER BY CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END,
          expiry_date ASC, id ASC
 ```
 
-ID là khóa chính duy nhất. Với cùng dữ liệu, biểu thức trên xác định thứ tự của từng lô. Nếu client cung cấp thêm sort theo quantity, nên đặt ID sau các tiêu chí của client và tránh thêm lại khi đã có ID. Khi có thêm hoặc xóa lô giữa hai lần đọc, phân trang theo OFFSET vẫn có thể dịch chuyển.
+ID là khóa chính duy nhất. Với cùng dữ liệu, biểu thức trên xác định thứ tự của từng lô. Nếu client truyền thêm `quantity DESC` sau hạn, service xếp theo hạn, số lượng giảm dần rồi ID tăng dần. Nếu client đã truyền `id DESC`, service giữ nguyên chiều và vị trí của ID. Khi có thêm hoặc xóa lô giữa hai lần đọc, phân trang theo OFFSET vẫn có thể dịch chuyển.
 
 | Nguồn | Trước index, chỉ hạn | Trước index, hạn + ID | Có index, chỉ hạn | Có index, hạn + ID |
 |---|---:|---:|---:|---:|
@@ -28,7 +39,7 @@ ID là khóa chính duy nhất. Với cùng dữ liệu, biểu thức trên xá
 
 Kết quả 60/60 khi chỉ sắp theo hạn sau khi thêm index phụ thuộc kế hoạch thực thi. Thêm index không bảo đảm thứ tự của các dòng bằng nhau trong SQL.
 
-## 2. Thử qua Gateway và Hibernate
+## 2. Thử qua Gateway và Hibernate ngày 18/12 trước khi sửa
 
 Sau Newman và kịch bản retry, nạp thêm 40.000 lô vào schema thử nghiệm riêng. Tổng cộng 40.014 lô, gồm 26.667 lô có hạn và 13.347 lô NULL. Chỉ dùng dữ liệu nạp thêm để kiểm tra danh sách lô. Không dùng để đối chiếu tổng tồn nghiệp vụ. Đã xóa schema sau khi đo.
 
@@ -71,8 +82,8 @@ Trung vị tăng 34,2% khi tạo lô, 9,0% khi cộng lô cũ và 19,5% khi đ�
 
 ## 4. Quyết định và cách chạy lại
 
-- Đã chốt giữ Page và COUNT. Đề xuất ưu tiên thêm ID cuối thứ tự FEFO mặc định để sửa lỗi trùng trang ngay cả khi chưa thêm index.
-- Chỉ nên triển khai index sau khi cân nhắc tần suất xem trang đầu toàn hệ thống so với nhập lô. Chưa đo tải hỗn hợp hoặc dung lượng phát sinh trên dữ liệu thật. Không thấy cải thiện ở trang sâu trong lượt đo này.
+- Giữ Page và COUNT. Thứ tự FEFO mặc định đã có ID ở cuối và không phụ thuộc vào index thử nghiệm.
+- Tạm hoãn index FEFO trong mốc 5. Thời gian trung vị qua Gateway ở trang đầu giảm 26,1% nhưng trang sâu vẫn quét bảng. Trong thử nghiệm trên bảng tạm, thời gian tạo lô tăng 34,2%. Đánh giá lại khi chốt thiết kế tồn kho và có số liệu về tần suất đọc, ghi thực tế.
 - Để lặp lại phần bảng tạm, dùng MySQL local có bảng `inventory_lots` với schema ban đầu. Đặt `MYSQL_USER` và `MYSQL_DATABASE` nếu khác root và wms_inventory. Script hỏi mật khẩu, chỉ ghi vào bảng tạm của kết nối. Để kiểm tra qua Gateway cần schema thử nghiệm riêng vì ứng dụng không thấy bảng tạm của kết nối khác.
 
 ```bash
