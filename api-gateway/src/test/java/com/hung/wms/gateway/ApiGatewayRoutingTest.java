@@ -177,12 +177,12 @@ class ApiGatewayRoutingTest {
     @Test
     void warehouseAndStockRoutesGoOnlyToInventory() throws Exception {
         String auth = "Bearer " + token(60_000);
-        for (String route : List.of("warehouses", "inventory", "inventory-lots", "stock-movements")) {
+        for (String route : List.of("warehouses", "inventory", "inventory-lots", "stock-movements", "reports/daily-inbound")) {
             mockMvc.perform(get("/api/" + route).header("Authorization", auth))
                     .andExpect(status().isOk()).andExpect(content().string("inventory"));
         }
         mockMvc.perform(post("/internal/receipts").header("Authorization", auth)).andExpect(status().isNotFound());
-        assertThat(inventoryCalls).hasSize(4);
+        assertThat(inventoryCalls).hasSize(5);
         assertThat(purchasingCalls).isEmpty();
     }
 

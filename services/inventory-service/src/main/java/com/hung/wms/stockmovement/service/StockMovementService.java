@@ -5,6 +5,8 @@ import com.hung.wms.inventory.entity.InventoryLotEntity;
 import com.hung.wms.inventory.service.InboundReceipt;
 import com.hung.wms.stockmovement.dto.request.StockMovementSearchRequest;
 import com.hung.wms.stockmovement.dto.response.StockMovementResponse;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import org.springframework.data.domain.Pageable;
 
@@ -13,4 +15,6 @@ public interface StockMovementService {
     StockMovementResponse findStockMovementById(String id);
 
     void recordInboundMovements(InboundReceipt receipt, Map<String, InventoryLotEntity> lotsByProduct);
+
+    List<InboundTotal> sumInboundByDate(LocalDate date);
 }

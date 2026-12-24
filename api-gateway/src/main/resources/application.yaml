@@ -31,7 +31,7 @@ spring:
             - id: inventory-service
               uri: ${wms.services.inventory-url}
               predicates:
-                - Path=/api/warehouses/**,/api/inventory/**,/api/inventory-lots/**,/api/stock-movements/**
+                - Path=/api/warehouses/**,/api/inventory/**,/api/inventory-lots/**,/api/stock-movements/**,/api/reports/**
             - id: purchasing-service
               uri: ${wms.services.purchasing-url}
               predicates:

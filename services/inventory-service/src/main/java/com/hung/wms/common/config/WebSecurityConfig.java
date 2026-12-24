@@ -13,8 +13,6 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 
-// Users, register and login live in identity-service: this service only verifies the JWT
-// (JwtAuthenticationFilter from common-web) and applies the ADMIN / STAFF rules
 @Configuration
 @EnableWebSecurity
 public class WebSecurityConfig {
@@ -33,12 +31,12 @@ public class WebSecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/error").permitAll()
-                        // Swagger UI
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/internal/products/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, MASTER_DATA).hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, MASTER_DATA).hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, MASTER_DATA).hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/reports/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
                 .exceptionHandling(ex -> ex
@@ -48,9 +46,7 @@ public class WebSecurityConfig {
         return http.build();
     }
 
-    // Spring Boot registers every Filter bean on the servlet container too,
-    // which would run the JWT filter outside the security chain. Keep it only inside the chain.
-    // and run once
+    // Run the JWT filter in the security chain only, not in the servlet container too
     @Bean
     public FilterRegistrationBean<JwtAuthenticationFilter> jwtAuthenticationFilterRegistration(JwtAuthenticationFilter filter) {
         FilterRegistrationBean<JwtAuthenticationFilter> registration = new FilterRegistrationBean<>(filter);

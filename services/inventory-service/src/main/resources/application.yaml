@@ -25,3 +25,6 @@ jwt:
 wms:
   services:
     purchasing-url: lb://purchasing-service
+  report:
+    # Every day at 01:00 (seconds first)
+    daily-inbound-cron: "0 0 1 * * ?"

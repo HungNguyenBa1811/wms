@@ -11,7 +11,11 @@ import com.hung.wms.stockmovement.entity.StockMovementEntity;
 import com.hung.wms.stockmovement.mapper.StockMovementMapper;
 import com.hung.wms.stockmovement.repository.specification.StockMovementSpecification;
 import com.hung.wms.stockmovement.repository.StockMovementRepository;
+import com.hung.wms.stockmovement.enums.MovementType;
+import com.hung.wms.stockmovement.service.InboundTotal;
 import com.hung.wms.stockmovement.service.StockMovementService;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -52,5 +56,11 @@ public class StockMovementServiceImpl implements StockMovementService {
             InventoryLotEntity lot = lotsByProduct.get(line.productId());
             stockMovementRepository.save(stockMovementMapper.toInboundMovement(receipt, lot, line.quantity()));
         }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<InboundTotal> sumInboundByDate(LocalDate date) {
+        return stockMovementRepository.sumByType(MovementType.IN, date.atStartOfDay(), date.plusDays(1).atStartOfDay());
     }
 }
