@@ -6,9 +6,9 @@ Backend quản lý kho viết bằng Spring Boot. Project tập trung vào busin
 
 - CRUD Category, Product, Warehouse, Supplier (DELETE là xóa mềm, chặn xóa khi còn được dùng)
 - Purchase Order: tạo đơn, thêm item, nhận hàng (receive)
-- Purchasing điều phối nhận hàng. Inventory ghi phiếu, tồn, lô và biến động trong một giao dịch, mỗi PO chỉ cộng kho một lần.
+- Purchasing điều phối nhận hàng. Inventory ghi phiếu, tồn theo lô và biến động trong một giao dịch, mỗi PO chỉ cộng kho một lần.
 - Quản lý theo lô: số lô và hạn sử dụng nhập lúc nhận hàng, xem tồn theo lô sắp xếp FEFO (hết hạn trước lên trước)
-- Khóa dòng (`SELECT ... FOR UPDATE`) để tránh lost update khi nhiều request cùng cập nhật tồn kho
+- Upsert nguyên tử theo kho, sản phẩm và số lô khi nhiều PO nhập đồng thời
 - Xem tồn kho theo kho / sản phẩm / lô
 - Xem lịch sử biến động kho (audit trail)
 - Xử lý exception tập trung, trả về HTTP status đúng ngữ nghĩa
@@ -39,30 +39,59 @@ Backend quản lý kho viết bằng Spring Boot. Project tập trung vào busin
 
 ## Cài đặt và chạy
 
-Gateway giữ nguyên URL của client trong suốt quá trình tách dịch vụ theo Strangler Fig. Cả bốn nhóm nghiệp vụ đã chạy độc lập. Hệ thống gồm 5 tiến trình.
+Gateway giữ nguyên URL của client trong suốt quá trình tách dịch vụ theo Strangler Fig. Cả bốn nhóm nghiệp vụ đã chạy độc lập. Hệ thống gồm 6 tiến trình.
 
 | Tiến trình | Module | Cổng | Database (schema) | Việc |
 |---|---|---|---|---|
+| Eureka | `discovery-server/` | 8761 | - | Danh bạ service, xem tại `http://localhost:8761` |
 | API Gateway | `api-gateway/` | 8080 | - | Cổng vào duy nhất, kiểm tra JWT (401 sớm), chuyển request theo path |
 | Identity service | `services/identity-service/` | 8081 | `wms_identity` | User, đăng ký, đăng nhập, ký JWT |
 | Catalog service | `services/catalog-service/` | 8082 | `wms_catalog` | Category, Product, kiểm tra sản phẩm cho PO |
 | Inventory service | `services/inventory-service/` | 8083 | `wms_inventory` | Kho, tồn, lô, biến động và phiếu nhận |
 | Purchasing service | `services/purchasing-service/` | 8084 | `wms_purchasing` | Nhà cung cấp, đơn mua hàng và điều phối nhận hàng |
 
-Client gọi Gateway tại `http://localhost:8080`. Gateway chuyển `/api/auth/**` sang Identity, `/api/categories/**` và `/api/products/**` sang Catalog. Inventory nhận `/api/warehouses/**`, `/api/inventory/**`, `/api/inventory-lots/**` và `/api/stock-movements/**`. Purchasing nhận `/api/suppliers/**` và `/api/purchase-orders/**`.
+Client gọi Gateway tại `http://localhost:8080`. Gateway chuyển `/api/auth/**` sang Identity, `/api/categories/**` và `/api/products/**` sang Catalog. Inventory nhận `/api/warehouses/**`, `/api/inventory/**`, `/api/inventory-lots/**`, `/api/stock-movements/**` và `/api/reports/**`. Purchasing nhận `/api/suppliers/**` và `/api/purchase-orders/**`.
 
-[Sơ đồ bốn schema](docs/db/schema-moc4.dbml) · [Cách xử lý khi nhận hàng bị gián đoạn](docs/receive-po.md)
+[Sơ đồ bốn schema](docs/db/schema-current.dbml) · [Cách xử lý khi nhận hàng bị gián đoạn](docs/receive-po.md)
 
-Mốc 5 · [Kiểm thử liên service](docs/moc5-test.md) · [Hiệu năng truy vấn và chi phí ghi](docs/moc5-query.md) · [Rà soát tham số Java](docs/moc5-code.md)
+Mốc 5 · [Kiểm thử liên service](docs/moc5-test.md) · [Hiệu năng truy vấn và chi phí ghi](docs/moc5-query.md) · [Phân trang FEFO](docs/moc5-fefo.md) · [Rà soát tham số Java](docs/moc5-code.md)
 
 Nếu nâng cấp từ Mốc 3, chuyển cấu hình local sang `services/purchasing-service/src/main/resources/application-uat.yaml` và đổi URL JDBC theo file mẫu. Nếu có cấu hình ghi đè, thay `wms.services.monolith-url` bằng `wms.services.purchasing-url` trên Gateway, Catalog và Inventory.
+
+### Eureka và cân bằng tải
+
+- Gateway và bốn service đăng ký vào Eureka theo `spring.application.name`. Cấu hình client dùng chung nằm ở [eureka-client.yaml](libs/common-web/src/main/resources/eureka-client.yaml).
+- URL trong `wms.services` có hai dạng. `lb://catalog-service` lấy một instance từ Eureka cho mỗi lần gọi. `http://localhost:8082` gọi thẳng một địa chỉ, dùng khi cần chèn proxy để thử lỗi.
+- Khi một instance dừng bình thường, nó tự rút khỏi danh bạ. Khi bị tắt đột ngột, các request rơi vào nó trả 503 cho đến khi Eureka loại nó. Đo ngày 24/12 trên máy local, lần dừng có rút đăng ký còn lỗi khoảng 2 giây, lần tắt đột ngột khoảng 26 giây. Chưa có retry tự động.
+- Catalog, Inventory và Purchasing đều chạy được hai instance dùng chung schema.
+
+Chạy Catalog thứ hai sau khi Catalog đầu đã khởi động xong. Hai tham số cuối giữ nguyên bảng và dữ liệu đang có.
+
+```bash
+java -jar services/catalog-service/target/catalog-service-0.0.1-SNAPSHOT.jar --server.port=8092 --spring.jpa.hibernate.ddl-auto=validate --spring.sql.init.mode=never
+```
+
+### Báo cáo nhập kho hằng ngày
+
+Quartz trong Inventory chạy lúc 1 giờ sáng, cộng các biến động `IN` của hôm trước theo kho và sản phẩm rồi ghi vào `daily_inbound_reports`. Đổi giờ bằng `wms.report.daily-inbound-cron`.
+
+| API | Quyền | Việc |
+|---|---|---|
+| `GET /api/reports/daily-inbound?date=2026-12-24` | Đã đăng nhập | Xem báo cáo, có thể lọc thêm `warehouseId`, `productId` |
+| `POST /api/reports/daily-inbound?date=2026-12-24` | ADMIN | Tạo lại báo cáo của một ngày |
+
+- Mỗi lần chạy thay toàn bộ dòng của ngày đó nên chạy lại không bị cộng trùng.
+- Lịch nằm trong bộ nhớ. Nếu Inventory tắt lúc 1 giờ, lượt đó bị bỏ qua và cần gọi API tạo lại.
+- Khi chạy Inventory thứ hai, thêm `--spring.quartz.auto-startup=false` để chỉ một instance chạy job.
+
+Muốn xem job chạy ngay, khởi động Inventory với `"--wms.report.daily-inbound-cron=0/30 * * * * ?"`.
 
 ### Kiểm tra dữ liệu giữa các ứng dụng
 
 - Khi tạo PO, Purchasing kiểm tra kho qua Inventory và gửi danh sách sản phẩm tới Catalog. Chỉ ID được lưu bên ngoài schema sở hữu dữ liệu. ID thiếu hoặc đã xóa trả 404.
 - Khi xóa sản phẩm, Catalog khóa sản phẩm rồi hỏi Purchasing về các đơn đang mở. Nếu không có đơn đang mở, Catalog hỏi Inventory về tồn kho. Thứ tự này đảm bảo đơn đã nhận có tồn kho được ghi trước khi kiểm tra. Khi xóa kho, Inventory khóa kho, kiểm tra tồn và hỏi Purchasing về đơn đang mở.
-- Trong phạm vi **một instance Purchasing**, `OrderReferences` đếm các giao dịch tạo PO hoặc thêm item theo ID từ trước lúc kiểm tra đến khi commit hoặc rollback. Nếu thao tác xóa đã kiểm tra trước, truy vấn có khóa đọc bên Catalog hoặc Inventory sẽ chờ xóa xong. Cần cơ chế điều phối dùng chung trước khi chạy nhiều instance Purchasing.
-- API nội bộ chỉ nhận JWT hợp lệ và không có route trên Gateway. Các endpoint kiểm tra sử dụng để xóa yêu cầu ADMIN. Lệnh nhập hàng cần thêm khóa riêng. Các URL nằm trong `wms.services`. Timeout kết nối là 1 giây, timeout đọc là 3 giây. Gateway chờ đọc tối đa 6 giây.
+- Trước khi kiểm tra, `OrderReferences` ghi các ID đang dùng vào bảng `order_references` và xóa sau khi giao dịch tạo PO hoặc thêm item kết thúc. Mọi instance Purchasing đều đọc bảng này. Dòng còn sót do service chết giữa chừng hết hiệu lực sau 5 phút. Nếu thao tác xóa đã kiểm tra trước, truy vấn có khóa đọc bên Catalog hoặc Inventory sẽ chờ xóa xong.
+- API nội bộ không có route trên Gateway và yêu cầu JWT hợp lệ, trừ lệnh nhập hàng. Các endpoint kiểm tra sử dụng để xóa yêu cầu ADMIN. Lệnh nhập hàng `POST /internal/receipts` chỉ kiểm tra khóa riêng, không cần JWT, nên job nền cũng gọi được. Người nhận lấy từ phiếu. Các URL nằm trong `wms.services`. Timeout kết nối là 1 giây, timeout đọc là 3 giây. Gateway chờ đọc tối đa 6 giây.
 
 ### Chạy trên máy local
 
@@ -113,6 +142,7 @@ Nếu nâng cấp từ Mốc 3, chuyển cấu hình local sang `services/purcha
    ./mvnw install -pl libs/common-web,libs/common-jpa -am -DskipTests
 
    # Mỗi lệnh 1 terminal (Windows: mvnw.cmd)
+   ./mvnw spring-boot:run -pl discovery-server
    ./mvnw spring-boot:run -pl services/identity-service
    ./mvnw spring-boot:run -pl services/catalog-service
    ./mvnw spring-boot:run -pl services/inventory-service
@@ -120,7 +150,7 @@ Nếu nâng cấp từ Mốc 3, chuyển cấu hình local sang `services/purcha
    ./mvnw spring-boot:run -pl api-gateway
    ```
 
-   Hoặc chạy 5 class `InventoryServiceApplication`, `IdentityServiceApplication`, `CatalogServiceApplication`, `PurchasingServiceApplication`, `ApiGatewayApplication` trong IntelliJ. Thứ tự không bắt buộc; service nào chưa lên thì request tới nó qua gateway bị lỗi.
+   Hoặc chạy 6 class `DiscoveryServerApplication`, `InventoryServiceApplication`, `IdentityServiceApplication`, `CatalogServiceApplication`, `PurchasingServiceApplication`, `ApiGatewayApplication` trong IntelliJ. Nên chạy Eureka trước. Service lên trước sẽ tự đăng ký lại sau vài giây. Request tới service chưa đăng ký trả 503.
 
 ### Lưu ý về dữ liệu
 
@@ -151,7 +181,7 @@ Hai tài khoản có sẵn để thử:
 
 ## Kiểm thử API bằng Postman
 
-Import file `postman/wms.postman_collection.json` vào Postman. `baseUrl` là gateway (`http://localhost:8080`), cần chạy cả 5 tiến trình. Collection gồm:
+Import file `postman/wms.postman_collection.json` vào Postman. `baseUrl` là gateway (`http://localhost:8080`), cần chạy cả 6 tiến trình. Collection gồm:
 
 - Product API: các case thành công và edge case (trùng code, category không tồn tại, ...)
 - Category API: CRUD, filter / phân trang, trùng tên 409, xóa category còn product 409
@@ -226,7 +256,7 @@ Cách so khớp filter:
 | `/suppliers` | `name`, `phone`, `email`, `address` | `createdAt,desc` |
 | `/purchase-orders` | `status` (`PENDING`, `RECEIVING`, `RECEIVED`), `supplierId`, `warehouseId` | `createdAt,desc` |
 | `/inventory` | `warehouseId`, `productId` | `updatedAt,desc` |
-| `/inventory-lots` | `warehouseId`, `productId`, `lotNumber` (tiền tố), `expiryBefore` | `expiryDate,asc` (lô không có hạn xếp cuối) |
+| `/inventory-lots` | `warehouseId`, `productId`, `lotNumber` (tiền tố), `expiryBefore` | `expiryDate,asc` rồi `id,asc` (lô không có hạn xếp cuối) |
 | `/stock-movements` | `warehouseId`, `productId`, `movementType` (`IN`, `OUT`) | `createdAt,desc` |
 
 Giá trị enum sai (vd `status=FOO`) trả về 400 với `detail` chỉ ra field.
@@ -348,6 +378,8 @@ POST /api/purchase-orders/{id}/receive
 |---|---|---|
 | GET | `/inventory?warehouseId=&productId=` | Xem tồn kho, có phân trang, cả hai tham số đều không bắt buộc |
 
+Tồn tổng là kết quả chỉ đọc từ `SUM(quantity) GROUP BY warehouse_id, product_id`. Mỗi trang đếm cặp kho và sản phẩm. Khi trùng tiêu chí sắp xếp, API dùng thêm `id` để giữ thứ tự ổn định. ID tổng chuyển từ UUID của dòng tổng cũ sang chuỗi `warehouseId:productId`. Client lưu ID tổng cần tải lại danh sách. `createdAt` và `createdBy` lấy từ lô tạo đầu tiên (phân định bằng ID khi trùng giờ), `updatedAt` là lần cập nhật lô gần nhất.
+
 ### Inventory lot
 
 | Method | Endpoint | Mô tả |
@@ -356,7 +388,7 @@ POST /api/purchase-orders/{id}/receive
 
 - Lô xác định bởi `(warehouse, product, lotNumber)`, unique key `uk_inventory_lot_warehouse_product_lot`. Cùng số lô ở 2 product khác nhau là 2 lô khác nhau
 - Receive vào lô đã có: cùng hạn thì cộng số lượng vào lô đó; khác hạn (kể cả 1 bên `null`) -> 409, `data` có `productId`, `lotNumber`, `existingExpiryDate`, `receivedExpiryDate`, cả lần receive bị rollback
-- Tổng số lượng các lô của `(warehouse, product)` luôn bằng `inventory.quantity`
+- Mỗi dòng `inventory` lưu số lượng một lô. ID lô được giữ khi chuyển schema.
 - Sort mặc định `expiryDate,asc` với `NULLS LAST`: lô hết hạn sớm nhất lên đầu, lô không có hạn xếp cuối (MySQL mặc định để NULL lên đầu khi ASC)
 
 ### Stock Movement
@@ -366,7 +398,7 @@ POST /api/purchase-orders/{id}/receive
 | GET | `/stock-movements?warehouseId=&productId=&movementType=` | Lịch sử biến động, có phân trang, mới nhất trước |
 | GET | `/stock-movements/{id}` | Chi tiết một biến động |
 
-Mỗi stock movement gắn với lô đã nhận (`lotId`, `lotNumber`, `expiryDate` trong response).
+`stock_movements.inventory_id` tham chiếu `inventory.id`. Khi ghi, service lấy cả `product_id` và `warehouse_id` từ lô để lọc lịch sử trực tiếp. Mỗi stock movement gắn với lô đã nhận (`lotId`, `lotNumber`, `expiryDate` trong response).
 
 Inventory, inventory lot và Stock Movement **không có API ghi**. Đây là dữ liệu phát sinh từ nghiệp vụ (receive PO). Nếu cho phép client tự tạo stock movement thì client có thể tự tăng tồn kho tùy ý.
 
@@ -404,26 +436,23 @@ Response của category, product, warehouse, supplier, purchase order (và item)
 
 Hai lần khóa PO chỉ bao quanh các thay đổi cục bộ. Nhiều yêu cầu có thể gửi cùng phiếu sang Inventory, nhưng chỉ một lần cộng kho và một yêu cầu chuyển PO sang `RECEIVED`. Các yêu cầu còn lại nhận 409.
 
-Receive cộng tồn kho cho mọi item của PO bằng **1 câu upsert** (`InventoryRepositoryCustomImpl.addQuantities`):
+Inventory ghi phiếu, upsert các lô và lưu biến động trong cùng giao dịch. `InventoryLotRepositoryCustomImpl.addLotQuantities` sắp xếp theo sản phẩm rồi số lô trước khi gửi một câu lệnh MySQL 8.0.19+.
 
 ```sql
-INSERT INTO inventory (id, warehouse_id, product_id, quantity, created_at, created_by, updated_at, updated_by)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?), ...
-AS incoming
+INSERT INTO inventory (id, warehouse_id, product_id, lot_number, expiry_date, quantity,
+                       created_at, created_by, updated_at, updated_by)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) AS incoming
 ON DUPLICATE KEY UPDATE quantity = inventory.quantity + incoming.quantity,
                         updated_at = incoming.updated_at, updated_by = incoming.updated_by
 ```
 
-- Dòng inventory `(warehouse_id, product_id)` chưa có thì được tạo, có rồi thì cộng thêm. MySQL tự kiểm tra unique key `uk_inventory_warehouse_product`: transaction đầu INSERT dòng mới, transaction sau gặp trùng key thì chờ lock của dòng đó rồi cộng vào giá trị mới nhất. Không lost update, không trùng dòng, không lỗi 500.
-- Cách cũ (`SELECT ... FOR UPDATE` rồi INSERT nếu chưa có) bị race khi dòng inventory chưa tồn tại: không có dòng để lock, hai transaction cùng INSERT và MySQL báo deadlock (gap lock) hoặc trùng unique.
-- Các dòng VALUES được sắp theo `product_id`, nên mọi transaction lock theo cùng thứ tự, tránh deadlock khi hai PO nhiều item cùng chạm các product giống nhau.
-- Là native SQL nên `id` (UUID) và các cột audit (`created_at` / `created_by` khi tạo dòng mới, `updated_at` / `updated_by`) được gán trong Java, không qua `@GeneratedValue` / JPA Auditing. Cú pháp `AS incoming` cần MySQL 8.0.19 trở lên (`VALUES(col)` đã deprecated).
+Hai PO cùng kho và sản phẩm có thể ghi hai lô độc lập. Khi cùng lô, unique key khiến lượt sau chờ giao dịch trước. Lệnh upsert giữ hạn cũ và khóa dòng đến khi kết thúc giao dịch. Service đọc lại các lô vừa ghi, đối chiếu hạn và rollback toàn bộ khi có xung đột (409). Kiểm tra tồn để xóa kho hoặc sản phẩm dùng `EXISTS` trên lô có số lượng dương.
 
-Lô được cộng theo cùng cách, ngay sau inventory (`InventoryLotRepositoryCustomImpl.addLotQuantities`, unique key `(warehouse_id, product_id, lot_number)`, VALUES sắp theo `product_id` rồi `lot_number`). Thứ tự này quan trọng: dòng inventory của `(warehouse, product)` đã bị lock trước, nên 2 receive cùng product vào cùng kho chạy lần lượt trước khi chạm tới lô, không deadlock ở bảng lô. `ON DUPLICATE KEY UPDATE` chỉ cộng `quantity`, không ghi đè `expiry_date`; sau upsert, service đọc lại các lô (`FOR UPDATE`) và so hạn sử dụng, lệch thì ném 409 và rollback toàn bộ.
+### Chuyển dữ liệu từ hai bảng tồn
 
-Catalog kiểm tra tất cả ID sản phẩm của PO trong một truy vấn có khóa đọc. Purchasing ghi PO và item theo JDBC batch khi commit.
+Với DB mới dùng cấu hình tạo bảng và seed ở trên. Với DB cần giữ dữ liệu, dừng các tiến trình ghi, sao lưu và chạy [merge-inventory.sql](docs/db/merge-inventory.sql) trong schema Inventory bằng MySQL client. Tài khoản cần quyền tạo routine và sửa bảng. Dùng `spring.jpa.hibernate.ddl-auto=validate` và `spring.sql.init.mode=never` khi khởi động lại vì UAT mặc định tạo lại bảng.
 
-Test concurrency (`./mvnw test -Pmysql-tests`, cần MySQL thật) chạy nhiều thread receive cùng lúc, cả khi inventory đã có lẫn chưa có, và kiểm tra tồn kho = tổng, đúng 1 dòng inventory, đủ stock movement, tổng các lô = tồn kho. Có thêm test nhận song song vào cùng 1 lô mới (đúng 1 dòng lô, số lượng = tổng) và cùng số lô nhưng khác hạn (request sau 409, rollback, PO vẫn `PENDING`).
+Script đối chiếu tổng, lô và lịch sử trước khi đổi tên. Nếu có sai lệch, xử lý dữ liệu rồi chạy lại. Bảng tổng cũ được giữ dưới tên `inventory_totals_backup` để đối chiếu. Trước khi mở ghi, kiểm tra số lô, tổng theo kho và sản phẩm, cùng số biến động nối được với lô. MySQL tự commit DDL. Có thể chạy lại script khi bị gián đoạn hoặc khôi phục bản sao lưu cùng bản ứng dụng cũ trước khi mở ghi.
 
 ## Xử lý lỗi
 

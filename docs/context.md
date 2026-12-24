@@ -1,8 +1,14 @@
-# WMS – Quá trình thực hiện Mốc 2 đến Mốc 4
+# WMS – Kiến trúc và quá trình tách dịch vụ
 
-*Cập nhật ngày 18/12/2026.*
+*Cập nhật ngày 22/12/2026.*
 
-WMS chạy bốn service nghiệp vụ sau API Gateway. [Sơ đồ hiện tại](db/schema-moc4.dbml) thể hiện quyền sở hữu dữ liệu. [Hướng dẫn chạy dự án](../README.md) có các cổng và cấu hình local.
+WMS chạy bốn service nghiệp vụ sau API Gateway. [Sơ đồ hiện tại](db/schema-current.dbml) thể hiện quyền sở hữu dữ liệu. [Hướng dẫn chạy dự án](../README.md) có các cổng và cấu hình local.
+
+## Sau review ngày 22/12
+
+Trong schema Inventory, `inventory` lưu một dòng cho mỗi bộ kho, sản phẩm và số lô. API tổng gom theo kho và sản phẩm, API lô đọc trực tiếp từ cùng bảng. Kiểm tra tồn khi xóa dựa trên lô có số lượng dương. Phiếu nhận giữ vai trò chống ghi trùng. Hai phiếu khác nhau cùng lô được tuần tự hóa bởi lệnh upsert trên khóa duy nhất của lô.
+
+`stock_movements.inventory_id` tham chiếu dòng lô. Mapper chép kho và sản phẩm từ chính dòng đó để lọc lịch sử. Hai ID này phải bất biến trong suốt vòng đời của lô. [Cách chuyển dữ liệu cũ](../README.md#chuyển-dữ-liệu-từ-hai-bảng-tồn).
 
 ## Điểm xuất phát
 
@@ -59,7 +65,7 @@ Chuyển Warehouse, Inventory, Inventory Lot và Stock Movement sang [inventory-
 | API Gateway | 8080 | Không lưu dữ liệu nghiệp vụ | Cổng vào của client |
 | Identity | 8081 | `wms_identity` — `users` | `/api/auth/**` |
 | Catalog | 8082 | `wms_catalog` — `categories`, `products` | `/api/categories/**`, `/api/products/**` |
-| Inventory | 8083 | `wms_inventory` — `warehouses`, `inventory`, `inventory_lots`, `stock_movements`, `inventory_receipts` | `/api/warehouses/**`, `/api/inventory/**`, `/api/inventory-lots/**`, `/api/stock-movements/**` |
+| Inventory | 8083 | `wms_inventory` — `warehouses`, `inventory`, `stock_movements`, `inventory_receipts` | `/api/warehouses/**`, `/api/inventory/**`, `/api/inventory-lots/**`, `/api/stock-movements/**` |
 | Monolith | 8090 | `wms` — `suppliers`, `purchase_orders`, `purchase_order_items` | `/api/suppliers/**`, `/api/purchase-orders/**` |
 
 ### 6. Giữ quy tắc xóa mềm khi dữ liệu nằm ở nhiều service
@@ -68,11 +74,11 @@ Chuyển Warehouse, Inventory, Inventory Lot và Stock Movement sang [inventory-
 
 **Xóa kho.** Inventory khóa dòng kho, kiểm tra tồn tại kho rồi hỏi monolith qua `GET /internal/warehouses/{id}/in-use`. Đơn ở cả hai trạng thái `PENDING` và `RECEIVING` đều chặn xóa. Nếu không xác minh được dữ liệu vì mất kết nối, yêu cầu trả 503 và giữ nguyên bản ghi.
 
-**Xử lý hai thao tác đồng thời.** Trước khi tách, một giao dịch MySQL có thể giữ khóa sản phẩm và kho cho tới khi PO được lưu. Sau khi tách, khóa đọc bên Catalog hoặc Inventory được giải phóng ngay khi lời gọi kiểm tra kết thúc. Để bảo vệ khoảng thời gian còn lại, [OrderReferences](../services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/OrderReferences.java) ghi nhận các ID đang được sử dụng trước khi gọi REST và bỏ ghi nhận sau khi giao dịch commit hoặc rollback. Nếu thao tác xóa giữ khóa trước, truy vấn kiểm tra của PO chờ xóa xong rồi trả về kết quả mới. Bộ đếm nằm trong bộ nhớ nên chỉ bảo vệ được **một instance monolith**.
+**Xử lý hai thao tác đồng thời.** Trước khi tách, một giao dịch MySQL có thể giữ khóa sản phẩm và kho cho tới khi PO được lưu. Sau khi tách, khóa đọc bên Catalog hoặc Inventory được giải phóng ngay khi lời gọi kiểm tra kết thúc. Để bảo vệ khoảng thời gian còn lại, [OrderReferences](../services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/OrderReferences.java) ghi nhận các ID đang được sử dụng trước khi gọi REST và bỏ ghi nhận sau khi giao dịch commit hoặc rollback. Nếu thao tác xóa giữ khóa trước, truy vấn kiểm tra của PO chờ xóa xong rồi trả về kết quả mới. Ở mốc này bộ đếm nằm trong bộ nhớ nên chỉ bảo vệ được **một instance monolith**. Từ ngày 24/12, ghi nhận nằm trong bảng `order_references` của Purchasing nên dùng được với nhiều instance.
 
 ### 7. Thiết lập giao tiếp nội bộ và xử lý mất kết nối
 
-Các ứng dụng gọi trực tiếp nhau bằng Spring `RestClient` qua [ServiceClient](../libs/common-web/src/main/java/com/hung/wms/common/client/ServiceClient.java), chuyển tiếp JWT của người gọi. Gateway không công khai các đường dẫn `/internal/**`. Lệnh ghi kho còn yêu cầu header `X-WMS-Receipt-Key` và ID người nhận khớp với JWT. Khóa `wms.receipt-key` chỉ được cấu hình ở monolith và Inventory, tách biệt với `jwt.secret`.
+Các ứng dụng gọi trực tiếp nhau bằng Spring `RestClient` qua [ServiceClient](../libs/common-web/src/main/java/com/hung/wms/common/client/ServiceClient.java), chuyển tiếp JWT của người gọi. Gateway không công khai các đường dẫn `/internal/**`. Lệnh ghi kho yêu cầu header `X-WMS-Receipt-Key`. Từ ngày 24/12, lệnh này không cần JWT và lấy người nhận từ phiếu. Khóa `wms.receipt-key` chỉ được cấu hình ở monolith và Inventory, tách biệt với `jwt.secret`.
 
 Thời gian chờ kết nối là 1 giây. Thời gian chờ đọc phản hồi là 3 giây giữa các service và 6 giây tại Gateway. Đã bổ sung xử lý lỗi kết nối để client nhận HTTP 503 theo cấu trúc `ErrorResponse`. Lỗi nghiệp vụ đã xác định, chẳng hạn lô có hạn sử dụng khác, vẫn trả 409 kèm thông tin cần sửa.
 
@@ -81,7 +87,7 @@ Thời gian chờ kết nối là 1 giây. Thời gian chờ đọc phản hồi
 Sau khi tách Inventory, một giao dịch JPA trong monolith chỉ có thể thay đổi dữ liệu của PO. Nếu Inventory đã cộng hàng nhưng phản hồi bị mất, client không thể dựa vào lỗi mạng để kết luận rằng kho chưa nhận hàng. Vì vậy, luồng `POST /api/purchase-orders/{id}/receive` được chia thành ba giao dịch cục bộ.
 
 1. **Monolith chuẩn bị phiếu.** [PurchaseOrderServiceImpl](../services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImpl.java) khóa PO, kiểm tra mỗi dòng hàng có đúng một lô, lấy số lượng từ đơn và lấy người nhận từ JWT. Các dòng được sắp theo ID sản phẩm. Monolith lưu nội dung phiếu vào `pending_receipt`, chuyển `PENDING` sang `RECEIVING` và commit trước khi gọi Inventory. Trong thời gian chờ xác nhận, đơn không cho thêm dòng hoặc đổi nội dung phiếu.
-2. **Inventory ghi kho.** Monolith gửi phiếu tới `POST /internal/receipts`. Vì mỗi PO hiện chỉ nhận một lần, [InboundReceiptService](../services/inventory-service/src/main/java/com/hung/wms/inventory/service/InboundReceiptService.java) dùng `order_id` làm khóa chính của `inventory_receipts`. Giao dịch đầu tiên ghi phiếu, cộng tổng tồn, cộng lô và tạo biến động `IN`. Các thao tác này cùng thành công hoặc cùng rollback. Nếu nhận lại đúng phiếu đã ghi, Inventory xác nhận lại mã đơn và giữ nguyên số lượng. Nếu cùng mã nhưng khác nội dung, Inventory từ chối.
+2. **Inventory ghi kho.** Purchasing gửi phiếu tới `POST /internal/receipts`. Vì mỗi PO hiện chỉ nhận một lần, [InboundReceiptService](../services/inventory-service/src/main/java/com/hung/wms/inventory/service/InboundReceiptService.java) dùng `order_id` làm khóa chính của `inventory_receipts`. Giao dịch đầu tiên ghi phiếu, cộng số lượng vào lô và tạo biến động `IN`. Các thao tác này cùng thành công hoặc cùng rollback. Nếu nhận lại đúng phiếu đã ghi, Inventory xác nhận lại mã đơn và giữ nguyên số lượng. Nếu cùng mã nhưng khác nội dung, Inventory từ chối.
 3. **Monolith xác nhận đơn.** Khi nhận đúng mã xác nhận, monolith khóa lại PO, đối chiếu phiếu đang chờ, ghi người nhận và thời điểm xác nhận, chuyển sang `RECEIVED` rồi xóa phiếu tạm. Gọi nhận lại một PO đã hoàn tất trả 409.
 
 Nếu Inventory xác nhận lô trùng số nhưng khác hạn sử dụng, giao dịch kho rollback và PO trở về `PENDING` để người dùng sửa. Nếu timeout hoặc bước lưu xác nhận thất bại, PO giữ `RECEIVING`. Người nhận ban đầu có thể gửi lại cùng nội dung hoặc gọi `POST /api/purchase-orders/{id}/receive/retry` không cần body để sử dụng phiếu đã lưu. Hiện chưa có tác vụ tự động thử lại.
@@ -112,7 +118,7 @@ Bốn tình huống dưới đây đã được kiểm tra thêm với các ti�
 
 [API Gateway](../api-gateway/src/main/resources/application.yaml) giữ địa chỉ công khai ở `8080`. Trong Mốc 2 và 3, Gateway chuyển dần từng nhóm đường dẫn sang service mới. Ở Mốc 4, hai nhóm cuối là `/api/suppliers/**` và `/api/purchase-orders/**` chuyển sang Purchasing. Client vẫn dùng cùng URL và JWT. Đã bỏ module monolith và mọi route đến cổng `8090`.
 
-Catalog và Inventory dùng `wms.services.purchasing-url` để kiểm tra sản phẩm hoặc kho còn được đơn sử dụng hay không. Các đường dẫn `/internal/**` chỉ gọi trực tiếp giữa các service. Giới hạn một instance của `OrderReferences` hiện áp dụng cho Purchasing.
+Catalog và Inventory dùng `wms.services.purchasing-url` để kiểm tra sản phẩm hoặc kho còn được đơn sử dụng hay không. Các đường dẫn `/internal/**` chỉ gọi trực tiếp giữa các service. `OrderReferences` lưu trong DB của Purchasing nên không còn giới hạn một instance.
 
 Sau khi bỏ monolith, `clean verify` chạy trên 8 module. Bộ MySQL có 2 test Catalog, 11 test Inventory và 17 test Purchasing. [Test rollback khi xác nhận](../services/purchasing-service/src/test/java/com/hung/wms/concurrency/PurchaseOrderConcurrencyTest.java) kiểm tra cả nội dung phiếu gửi lại và việc nhả giao dịch trước khi gọi Inventory.
 
