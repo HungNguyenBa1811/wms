@@ -32,6 +32,15 @@ Backend quản lý kho viết bằng Spring Boot. Project tập trung vào busin
 - Mỗi service đặt cấu hình Spring, bảo mật, ModelMapper và các record `@ConfigurationProperties` trong `<package gốc>.common.config`. Package gốc là nơi chứa lớp `*ServiceApplication`.
 - Đăng ký các record mà service cần trong `PropertiesConfig`, rồi truyền qua constructor. Các record dùng chung như `JwtProperties` và `ReceiptProperties` nằm trong `libs/common-web`.
 
+## Quy ước merge nhánh frontend
+
+Frontend phát triển trên nhánh `feat/frontend-scaffold`. Khi merge nhánh này vào `master` mà bị conflict:
+
+- **Trong `frontend/`:** giữ toàn bộ bản của nhánh frontend.
+- **Các file còn lại, kể cả README:** coi bản trên nhánh frontend là cũ, lấy bản mới nhất của `master`.
+
+Sau khi merge, kiểm tra README còn mục hướng dẫn chạy frontend. Nếu mất thì thêm lại.
+
 ## Yêu cầu
 
 - JDK 17 trở lên
