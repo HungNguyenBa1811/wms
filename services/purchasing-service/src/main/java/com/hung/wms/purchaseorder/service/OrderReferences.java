@@ -1,56 +1,83 @@
 package com.hung.wms.purchaseorder.service;
 
-import com.hung.wms.purchaseorder.client.CatalogClient;
-import com.hung.wms.purchaseorder.client.InventoryClient;
+import com.hung.wms.purchaseorder.entity.OrderReferenceEntity;
+import com.hung.wms.purchaseorder.repository.OrderReferenceRepository;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-import lombok.RequiredArgsConstructor;
+import java.util.function.Supplier;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
-/**
- * Single Purchasing instance. Register before asking Catalog or Inventory for its shared lock. A delete holding the
- * exclusive lock either sees an in-flight reference here, sees a committed PO, or finishes before
- * validation (which then omits the deleted id). Never wait for the PO from the delete callback.
- */
+@Slf4j
 @Service
-@RequiredArgsConstructor
 public class OrderReferences {
-    private final CatalogClient catalog;
-    private final InventoryClient inventory;
-    private final ConcurrentHashMap<String, Integer> inFlight = new ConcurrentHashMap<>();
+    // Only matters when an instance dies while creating an order
+    private static final Duration LIFETIME = Duration.ofMinutes(5);
 
-    @Transactional(propagation = Propagation.MANDATORY)
-    public Set<String> activeIds(Set<String> ids) {
-        if (ids.isEmpty()) return Set.of();
-        register(ids);
-        return catalog.activeIds(ids);
+    private final OrderReferenceRepository repository;
+    private final TransactionTemplate newTransaction;
+
+    public OrderReferences(OrderReferenceRepository repository, PlatformTransactionManager transactionManager) {
+        this.repository = repository;
+        newTransaction = new TransactionTemplate(transactionManager);
+        newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
-    @Transactional(propagation = Propagation.MANDATORY)
-    public boolean activeWarehouse(String id) {
-        register(Set.of("warehouse:" + id));
-        return inventory.activeWarehouse(id);
+    public static String product(String id) {
+        return "product:" + id;
     }
 
-    public boolean warehouseInProgress(String id) {
-        return inProgress("warehouse:" + id);
+    public static String warehouse(String id) {
+        return "warehouse:" + id;
     }
 
-    private void register(Set<String> ids) {
-        ids.forEach(id -> inFlight.merge(id, 1, Integer::sum));
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCompletion(int status) {
-                ids.forEach(id -> inFlight.compute(id, (key, count) -> count == 1 ? null : count - 1));
-            }
-        });
+    // Committed before the work starts, so a delete handled by another instance sees it
+    public <T> T hold(Set<String> references, Supplier<T> work) {
+        LocalDateTime expiresAt = LocalDateTime.now().plus(LIFETIME);
+        List<OrderReferenceEntity> held = newTransaction.execute(tx -> repository.saveAll(
+                references.stream().map(reference -> new OrderReferenceEntity(reference, expiresAt)).toList()));
+        // Called inside a transaction: keep the references until it commits or rolls back
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    release(held);
+                }
+            });
+            return work.get();
+        }
+        try {
+            return work.get();
+        } finally {
+            release(held);
+        }
     }
 
-    public boolean inProgress(String id) {
-        return inFlight.containsKey(id);
+    public boolean inProgress(String reference) {
+        return repository.existsByReferenceAndExpiresAtAfter(reference, LocalDateTime.now());
+    }
+
+    @EventListener(ApplicationReadyEvent.class)
+    public void deleteExpired() {
+        newTransaction.executeWithoutResult(tx -> repository.deleteExpired(LocalDateTime.now()));
+    }
+
+    private void release(List<OrderReferenceEntity> held) {
+        try {
+            newTransaction.executeWithoutResult(tx -> repository.deleteAllByIdInBatch(
+                    held.stream().map(OrderReferenceEntity::getId).toList()));
+        } catch (RuntimeException ex) {
+            // The order is already saved or rejected: do not change that result
+            log.warn("Order references stay until they expire", ex);
+        }
     }
 }

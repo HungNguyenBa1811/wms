@@ -4,6 +4,7 @@ import com.hung.wms.common.security.AuthenticatedUser;
 import com.hung.wms.common.exception.BadRequestException;
 import com.hung.wms.common.exception.InvalidStateException;
 import com.hung.wms.common.exception.ResourceNotFoundException;
+import com.hung.wms.purchaseorder.client.CatalogClient;
 import com.hung.wms.purchaseorder.client.InboundReceipt;
 import com.hung.wms.purchaseorder.client.InboundReceipt.LotReceipt;
 import com.hung.wms.purchaseorder.client.InventoryClient;
@@ -30,6 +31,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -73,6 +75,8 @@ class PurchaseOrderServiceImplTest {
     @Mock
     private OrderReferences orderReferences;
     @Mock
+    private CatalogClient catalog;
+    @Mock
     private InventoryClient inventory;
     @Mock
     private TransactionTemplate transaction;
@@ -88,6 +92,7 @@ class PurchaseOrderServiceImplTest {
 
     @BeforeEach
     void stubMapper() {
+        when(orderReferences.hold(any(), any())).thenAnswer(call -> call.<Supplier<?>>getArgument(1).get());
         when(transaction.execute(any())).thenAnswer(call ->
                 call.<TransactionCallback<?>>getArgument(0).doInTransaction(null));
         when(purchaseOrderMapper.toEntity(any(PurchaseOrderRequest.class)))
@@ -117,9 +122,9 @@ class PurchaseOrderServiceImplTest {
             String productA = PRODUCT_A;
             String productB = PRODUCT_B;
             when(supplierLookupService.findActiveByIdForShare(SUPPLIER_ID)).thenReturn(Optional.of(supplier));
-            when(orderReferences.activeWarehouse(WAREHOUSE_ID)).thenReturn(true);
+            when(inventory.activeWarehouse(WAREHOUSE_ID)).thenReturn(true);
             // One batch request to Catalog
-            when(orderReferences.activeIds(Set.of(PRODUCT_A, PRODUCT_B)))
+            when(catalog.activeIds(Set.of(PRODUCT_A, PRODUCT_B)))
                     .thenReturn(Set.of(productA, productB));
             PurchaseOrderRequest request = poRequest(itemRequest(PRODUCT_A, 5, "10.00"), itemRequest(PRODUCT_B, 3, "2.50"));
 
@@ -165,7 +170,7 @@ class PurchaseOrderServiceImplTest {
         void warehouseNotFound() {
             // given
             when(supplierLookupService.findActiveByIdForShare(SUPPLIER_ID)).thenReturn(Optional.of(supplier()));
-            when(orderReferences.activeWarehouse(WAREHOUSE_ID)).thenReturn(false);
+            when(inventory.activeWarehouse(WAREHOUSE_ID)).thenReturn(false);
             PurchaseOrderRequest request = poRequest(itemRequest(PRODUCT_A, 1, "1.00"));
 
             // when / then
@@ -180,8 +185,8 @@ class PurchaseOrderServiceImplTest {
         void productNotFound() {
             // given
             when(supplierLookupService.findActiveByIdForShare(SUPPLIER_ID)).thenReturn(Optional.of(supplier()));
-            when(orderReferences.activeWarehouse(WAREHOUSE_ID)).thenReturn(true);
-            when(orderReferences.activeIds(Set.of(PRODUCT_A))).thenReturn(Set.of());
+            when(inventory.activeWarehouse(WAREHOUSE_ID)).thenReturn(true);
+            when(catalog.activeIds(Set.of(PRODUCT_A))).thenReturn(Set.of());
             PurchaseOrderRequest request = poRequest(itemRequest(PRODUCT_A, 1, "1.00"));
 
             // when / then
@@ -207,7 +212,7 @@ class PurchaseOrderServiceImplTest {
             po.getPurchaseOrderItems().add(item(po, PRODUCT_A, 5));
             String productB = PRODUCT_B;
             when(purchaseOrderRepository.findByIdForUpdate(PO_ID)).thenReturn(Optional.of(po));
-            when(orderReferences.activeIds(Set.of(PRODUCT_B))).thenReturn(Set.of(productB));
+            when(catalog.activeIds(Set.of(PRODUCT_B))).thenReturn(Set.of(productB));
 
             // when
             PurchaseOrderResponse response = purchaseOrderService.addPurchaseOrderItem(PO_ID, itemRequest(PRODUCT_B, 7, "3.00"));
@@ -249,7 +254,7 @@ class PurchaseOrderServiceImplTest {
                     .isInstanceOf(InvalidStateException.class)
                     .extracting("data").asInstanceOf(InstanceOfAssertFactories.MAP)
                     .containsEntry("status", PurchaseOrderStatus.RECEIVED);
-            verifyNoInteractions(orderReferences);
+            verifyNoInteractions(catalog);
             verify(purchaseOrderRepository, never()).save(any());
         }
 
@@ -275,7 +280,7 @@ class PurchaseOrderServiceImplTest {
             // given
             PurchaseOrderEntity po = purchaseOrder(PurchaseOrderStatus.PENDING);
             when(purchaseOrderRepository.findByIdForUpdate(PO_ID)).thenReturn(Optional.of(po));
-            when(orderReferences.activeIds(Set.of(PRODUCT_B))).thenReturn(Set.of());
+            when(catalog.activeIds(Set.of(PRODUCT_B))).thenReturn(Set.of());
 
             // when / then
             assertThatThrownBy(() -> purchaseOrderService.addPurchaseOrderItem(PO_ID, itemRequest(PRODUCT_B, 1, "1.00")))

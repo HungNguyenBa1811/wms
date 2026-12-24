@@ -5,6 +5,7 @@ import com.hung.wms.common.exception.BadRequestException;
 import com.hung.wms.common.exception.InvalidStateException;
 import com.hung.wms.common.exception.ResourceNotFoundException;
 import com.hung.wms.common.security.AuthenticatedUser;
+import com.hung.wms.purchaseorder.client.CatalogClient;
 import com.hung.wms.purchaseorder.client.InboundReceipt;
 import com.hung.wms.purchaseorder.client.InboundReceipt.LotReceipt;
 import com.hung.wms.purchaseorder.client.InventoryClient;
@@ -53,6 +54,9 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
     private OrderReferences orderReferences;
 
     @Autowired
+    private CatalogClient catalog;
+
+    @Autowired
     private InventoryClient inventory;
 
     @Autowired
@@ -64,14 +68,20 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
     private PurchaseOrderMapper purchaseOrderMapper;
 
     @Override
-    @Transactional
     public PurchaseOrderResponse createPurchaseOrder(PurchaseOrderRequest request) {
+        Set<String> references = request.getItems().stream()
+                .map(item -> OrderReferences.product(item.getProductId()))
+                .collect(Collectors.toSet());
+        references.add(OrderReferences.warehouse(request.getWarehouseId()));
+        return orderReferences.hold(references, () -> transaction.execute(tx -> create(request)));
+    }
+
+    private PurchaseOrderResponse create(PurchaseOrderRequest request) {
         PurchaseOrderEntity purchaseOrder = purchaseOrderMapper.toEntity(request);
-        // The supplier remains local. Warehouse and product validation go to their owning services.
         SupplierEntity supplier = supplierLookupService
                 .findActiveByIdForShare(request.getSupplierId())
                 .orElseThrow(() -> new ResourceNotFoundException("Supplier not found with id: " + request.getSupplierId()));
-        if (!orderReferences.activeWarehouse(request.getWarehouseId()))
+        if (!inventory.activeWarehouse(request.getWarehouseId()))
             throw new ResourceNotFoundException("Warehouse not found with id: " + request.getWarehouseId());
         purchaseOrder.setSupplier(supplier);
         purchaseOrder.setWarehouseId(request.getWarehouseId());
@@ -81,15 +91,17 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
     }
 
     @Override
-    @Transactional
     public PurchaseOrderResponse addPurchaseOrderItem(String id, PurchaseOrderItemRequest request) {
+        return orderReferences.hold(Set.of(OrderReferences.product(request.getProductId())),
+                () -> transaction.execute(tx -> addItem(id, request)));
+    }
+
+    private PurchaseOrderResponse addItem(String id, PurchaseOrderItemRequest request) {
         PurchaseOrderEntity purchaseOrder = purchaseOrderRepository
                 .findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Purchase order not found with id: " + id));
         if (purchaseOrder.getStatus() != PurchaseOrderStatus.PENDING)
             throw new InvalidStateException("Cannot add item: purchase order is not PENDING", statusData(purchaseOrder));
-        // Business check (needs the items already saved in the PO). A duplicate inside one create request is
-        // pure input and is rejected earlier by @UniqueProductIds on PurchaseOrderRequest
         if (purchaseOrder.getPurchaseOrderItems().stream()
                 .anyMatch(item -> item.getProductId().equals(request.getProductId())))
             throw new BadRequestException("Product already exists in this purchase order");
@@ -149,7 +161,6 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         return receipt;
     }
 
-    // The first commit freezes the items. No database lock is held during HTTP. Timeouts leave RECEIVING intact.
     private PurchaseOrderResponse deliver(InboundReceipt receipt, AuthenticatedUser user) {
         try {
             inventory.receive(receipt);
@@ -198,7 +209,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
     private void addItems(PurchaseOrderEntity order, List<PurchaseOrderItemRequest> requests) {
         if (requests.isEmpty()) return;
         Set<String> ids = requests.stream().map(PurchaseOrderItemRequest::getProductId).collect(Collectors.toSet());
-        Set<String> active = orderReferences.activeIds(ids);
+        Set<String> active = catalog.activeIds(ids);
         for (PurchaseOrderItemRequest request : requests) {
             if (!active.contains(request.getProductId()))
                 throw new ResourceNotFoundException("Product not found with id: " + request.getProductId());
@@ -208,8 +219,6 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         }
     }
 
-    // One receipt per PO item: the lot / expiry date from the request, the quantity from the PO item. The request
-    // must name exactly the products of the PO (duplicates are rejected earlier by @UniqueProductIds)
     private List<LotReceipt> lotReceipts(List<PurchaseOrderItemEntity> items, List<ReceiveItemRequest> lines) {
         Map<String, ReceiveItemRequest> lineByProduct = lines.stream()
                 .collect(Collectors.toMap(ReceiveItemRequest::getProductId, Function.identity()));
@@ -236,7 +245,6 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         return receipts;
     }
 
-    // ErrorResponse.data of the 409: the client reads the current status instead of parsing the message
     private Map<String, Object> statusData(PurchaseOrderEntity purchaseOrder) {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("purchaseOrderId", purchaseOrder.getId());

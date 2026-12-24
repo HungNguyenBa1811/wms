@@ -19,12 +19,12 @@ public class ProductUsageController {
 
     @GetMapping("/internal/warehouses/{id}/in-use")
     public boolean warehouseInUse(@PathVariable String id) {
-        return references.warehouseInProgress(id) || orders.hasPendingOrdersForWarehouse(id);
+        return references.inProgress(OrderReferences.warehouse(id)) || orders.hasPendingOrdersForWarehouse(id);
     }
 
     @GetMapping("/internal/products/{id}/usage")
     public Usage usage(@PathVariable String id) {
-        if (references.inProgress(id)) return Usage.ORDER_IN_PROGRESS;
+        if (references.inProgress(OrderReferences.product(id))) return Usage.ORDER_IN_PROGRESS;
         if (orders.hasPendingOrdersForProduct(id)) return Usage.PENDING_ORDER;
         return Usage.UNUSED;
     }
