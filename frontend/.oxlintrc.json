@@ -1,0 +1,9 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "typescript", "oxc"],
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "no-restricted-imports": ["error", { "paths": [{ "name": "lucide-react", "message": "Use Font Awesome classes: <i className=\"fas fa-box\" />" }] }],
+    "react/only-export-components": ["warn", { "allowConstantExport": true }]
+  }
+}
