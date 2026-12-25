@@ -28,7 +28,22 @@ WMS dùng REST với phiếu đã lưu. Trong khoảng thời gian từ lúc kho
 | Trạng thái | Thao tác |
 |---|---|
 | `PENDING` | Gửi `POST /api/purchase-orders/{id}/receive` kèm lô. Nếu Inventory xác nhận lô trùng số nhưng khác hạn, giao dịch kho rollback và đơn trở về trạng thái này để sửa. |
-| `RECEIVING` | Khi còn `nextRetryAt`, hệ thống sẽ [tự gửi lại](../README.md#tự-gửi-lại-phiếu-nhận-hàng). Người nhận ban đầu cũng có thể gọi `POST /api/purchase-orders/{id}/receive/retry` với JWT, không cần body. Không được đổi lô hay thêm dòng hàng. |
+| `RECEIVING` | Khi còn `nextRetryAt`, hệ thống sẽ [tự gửi lại](../README.md#tự-gửi-lại-phiếu-nhận-hàng). Người nhận ban đầu cũng có thể gọi `POST /api/purchase-orders/{id}/receive/retry` với JWT, không cần body. Không được đổi lô hay thêm dòng hàng. Khi `nextRetryAt` là `null`, `ADMIN` gọi `POST /api/purchase-orders/{id}/receive/reconcile` để đưa đơn về `RECEIVED` hoặc `PENDING` theo đúng những gì Inventory đã ghi. |
 | `RECEIVED` | Đơn đã hoàn tất. Gọi nhận tiếp hoặc retry trả 409. |
 
 Khi kiểm tra khôi phục sau khi khởi động lại, dùng `ddl-auto=validate` và `spring.sql.init.mode=never` trên các schema đã khởi tạo. Cấu hình UAT mặc định tạo lại bảng, xóa cả phiếu đang chờ và lịch sử chống cộng trùng.
+
+## Kiểm tra khóa và khôi phục trên MySQL
+
+Chạy từ thư mục gốc bằng PowerShell. Chọn tiền tố schema riêng vì JVM chạy test sẽ tạo lại các bảng trong schema test.
+
+```powershell
+.\mvnw.cmd test -pl 'services/purchasing-service,services/inventory-service' -am -Pmysql-tests '-Dwms.test.schema=wms_receive_check'
+.\mvnw.cmd test -pl services/purchasing-service -am '-Dtest=ReceiptRetryTest' '-Dsurefire.failIfNoSpecifiedTests=false'
+```
+
+- Purchasing đọc danh sách ID đến hạn trước. Mỗi worker khóa lại từng PO, kiểm tra trạng thái và thời hạn rồi ghi lịch tiếp theo trong cùng transaction. Khi nhận phản hồi, Purchasing lấy khóa mới và đối chiếu phiếu đang chờ trước khi cập nhật.
+- [ReceiptRecoveryTest](../services/inventory-service/src/test/java/com/hung/wms/concurrency/ReceiptRecoveryTest.java) chạy hai JVM Inventory dùng chung MySQL ở tầng service. JVM con commit một phiếu và giữ phiếu thứ hai sau khi flush. JVM chính gửi lại phiếu đầu, cho bốn request chờ phiếu thứ hai rồi dừng cưỡng bức JVM con. Test kiểm tra mỗi phiếu chỉ cộng 7 đơn vị và tạo một biến động, kể cả sau khi gửi lại các request gặp lỗi MySQL 1213.
+- Một test khác chủ động khóa hai phiếu theo thứ tự ngược nhau để tạo deadlock. Test kiểm tra transaction bị MySQL hủy không để lại phiếu, tồn hoặc biến động, sau đó gửi lại trong transaction mới. Các lần gửi lại trong test này do test gọi trực tiếp. [ReceiptRetryTest](../services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/service/ReceiptRetryTest.java) kiểm tra riêng lịch gửi lại và đối soát với Inventory giả lập.
+
+Kết quả đối soát chỉ phản ánh dữ liệu đã tới Inventory. Nếu một request cũ còn trên đường truyền khi Inventory trả về chưa có phiếu, khóa dòng không ngăn được nó tới sau đó. Khi nghi ngờ tình huống này, kiểm tra lại phiếu và biến động theo đơn trước khi nhập với lô khác.

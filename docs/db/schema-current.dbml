@@ -159,7 +159,7 @@ Table wms_inventory.inventory {
   id varchar(255) [pk]
   warehouse_id varchar(255) [not null]
   product_id varchar(255) [not null, note: 'ID sản phẩm trong wms_catalog.products']
-  lot_number varchar(100) [not null, note: 'nhap luc receive']
+  lot_number varchar(100) [not null, note: 'nhap luc receive, viet hoa, collation utf8mb4_0900_bin']
   expiry_date date [note: 'nhap luc receive, null = khong het han']
   quantity int [not null]
   created_at datetime [not null]

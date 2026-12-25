@@ -61,7 +61,7 @@ Gateway giữ nguyên URL của client trong suốt quá trình tách dịch v�
 
 Client gọi Gateway tại `http://localhost:8080`. Gateway chuyển `/api/auth/**` sang Identity, `/api/categories/**` và `/api/products/**` sang Catalog. Inventory nhận `/api/warehouses/**`, `/api/inventory/**`, `/api/inventory-lots/**`, `/api/stock-movements/**` và `/api/reports/**`. Purchasing nhận `/api/suppliers/**` và `/api/purchase-orders/**`.
 
-[Sơ đồ bốn schema](docs/db/schema-current.dbml) · [Cách xử lý khi nhận hàng bị gián đoạn](docs/receive-po.md)
+[Sơ đồ bốn schema](docs/db/schema-current.dbml) · [Cách xử lý khi nhận hàng bị gián đoạn](docs/receive-po.md) · [Kiến trúc và quá trình tách dịch vụ](docs/context.md) · [Kịch bản demo](DEMO.md)
 
 Mốc 5 · [Kiểm thử liên service](docs/moc5-test.md) · [Hiệu năng truy vấn và chi phí ghi](docs/moc5-query.md) · [Phân trang FEFO](docs/moc5-fefo.md) · [Rà soát tham số Java](docs/moc5-code.md)
 
@@ -71,7 +71,7 @@ Nếu nâng cấp từ Mốc 3, chuyển cấu hình local sang `services/purcha
 
 - Gateway và bốn service đăng ký vào Eureka theo `spring.application.name`. Cấu hình client dùng chung nằm ở [eureka-client.yaml](libs/common-web/src/main/resources/eureka-client.yaml).
 - URL trong `wms.services` có hai dạng. `lb://catalog-service` lấy một instance từ Eureka cho mỗi lần gọi. `http://localhost:8082` gọi thẳng một địa chỉ, dùng khi cần chèn proxy để thử lỗi.
-- Khi một instance dừng bình thường, nó tự rút khỏi danh bạ. Khi bị tắt đột ngột, các request rơi vào nó trả 503 cho đến khi Eureka loại nó. Đo ngày 24/12 trên máy local, lần dừng có rút đăng ký còn lỗi khoảng 2 giây, lần tắt đột ngột khoảng 26 giây. Chưa có retry tự động.
+- Khi một instance dừng bình thường, nó tự rút khỏi danh bạ. Khi bị tắt đột ngột, các request rơi vào nó trả 503 cho đến khi Eureka loại nó. Đo ngày 24/12 trên máy local, lần dừng có rút đăng ký còn lỗi khoảng 2 giây, lần tắt đột ngột khoảng 26 giây. Gateway và client nội bộ không tự gọi lại request lỗi, riêng phiếu nhận hàng có job gửi lại.
 - Catalog, Inventory và Purchasing đều chạy được hai instance dùng chung schema.
 
 Chạy Catalog thứ hai sau khi Catalog đầu đã khởi động xong. Hai tham số cuối giữ nguyên bảng và dữ liệu đang có.
@@ -102,8 +102,9 @@ Khi Inventory chưa xác nhận, PO giữ `RECEIVING` và Quartz trong Purchasin
 |---|---:|---:|---:|---:|---:|
 | Số phút sau khi bấm nhận hàng | 1 | 3 | 7 | 15 | 31 |
 
-- Sau lần 5, PO được coi là quá hạn. Job dừng, ghi log `ERROR` và giữ nguyên phiếu. Tìm bằng `GET /api/purchase-orders?status=RECEIVING`, dòng nào có `nextRetryAt` là `null` thì cần người kiểm tra. Người nhận ban đầu vẫn gửi lại bằng tay được.
-- Response của PO có `retryCount`, `nextRetryAt` và `lastError`.
+- Sau lần 5, job chờ thêm 1 phút. Nếu vẫn chưa có xác nhận thì PO được coi là quá hạn (khoảng 32 phút), job dừng, ghi log `ERROR` và giữ nguyên phiếu. Tìm bằng `GET /api/purchase-orders?status=RECEIVING`, dòng nào có `nextRetryAt` là `null` thì cần người kiểm tra. Người nhận ban đầu vẫn gửi lại bằng tay được.
+- Với PO quá hạn, `ADMIN` gọi `POST /api/purchase-orders/{id}/receive/reconcile` để đối soát với Inventory. Phiếu đã ghi kho thì PO thành `RECEIVED`, chưa ghi thì về `PENDING` để sửa lô và nhận lại. Phiếu còn đang được gửi thì trả 409.
+- Response của PO có `retryCount`, `nextRetryAt` và `lastError`. `lastError` được ghi từ lần nhận đầu tiên.
 - Nếu lô bị từ chối vì khác hạn, PO về `PENDING` và `lastError` ghi lý do.
 - Đổi thông số trong `wms.receipt-retry` của Purchasing.
 
@@ -114,6 +115,14 @@ ALTER TABLE wms_purchasing.purchase_orders
     ADD COLUMN retry_count INT NOT NULL DEFAULT 0,
     ADD COLUMN next_retry_at DATETIME(6) NULL,
     ADD COLUMN last_error TEXT NULL;
+```
+
+Số lô nay được viết hoa, bỏ khoảng trắng hai đầu và so sánh chính xác từng ký tự. DB đang giữ dữ liệu cần chạy thêm lệnh dưới khi không còn PO nào ở `RECEIVING`. Lệnh `UPDATE` báo trùng khóa nghĩa là có hai lô chỉ khác khoảng trắng, cần gộp bằng tay trước.
+
+```sql
+UPDATE wms_inventory.inventory SET lot_number = UPPER(TRIM(lot_number));
+ALTER TABLE wms_inventory.inventory
+    MODIFY lot_number VARCHAR(100) COLLATE utf8mb4_0900_bin NOT NULL;
 ```
 
 ### Quartz khi chạy nhiều instance
@@ -249,6 +258,7 @@ Có 2 role, lưu trong cột `role` của bảng `users` (schema `wms_identity`,
 | Tạo / sửa / xóa category, product, warehouse, supplier | x | - |
 | Tạo tài khoản | x | - |
 | Tạo purchase order, thêm item, receive | x | x |
+| Đối soát PO quá hạn, tạo lại báo cáo ngày | x | - |
 
 Quy tắc nằm trong `WebSecurityConfig` của từng service. POST / PUT / DELETE lên 4 nhóm dữ liệu nền yêu cầu `hasRole("ADMIN")`, các request còn lại chỉ cần đăng nhập. Muốn nâng một user lên `ADMIN` thì sửa trực tiếp cột `role` trong DB, chưa có API, rồi user đó phải đăng nhập lại (xem dưới).
 
@@ -371,6 +381,7 @@ Response có thêm `createdAt`, `createdBy`.
 | POST | `/purchase-orders/{id}/items` | Thêm item vào đơn |
 | POST | `/purchase-orders/{id}/receive` | Nhận hàng vào lô, cập nhật tồn kho |
 | POST | `/purchase-orders/{id}/receive/retry` | Người nhận ban đầu gửi lại phiếu đang `RECEIVING`. Không cần body |
+| POST | `/purchase-orders/{id}/receive/reconcile` | `ADMIN` đối soát PO quá hạn với Inventory. Không cần body |
 
 Tạo đơn:
 
@@ -429,6 +440,7 @@ Tồn tổng là kết quả chỉ đọc từ `SUM(quantity) GROUP BY warehouse
 | GET | `/inventory-lots?warehouseId=&productId=&lotNumber=&expiryBefore=` | Tồn kho theo lô, có phân trang, mặc định FEFO |
 
 - Lô xác định bởi `(warehouse, product, lotNumber)`, unique key `uk_inventory_lot_warehouse_product_lot`. Cùng số lô ở 2 product khác nhau là 2 lô khác nhau
+- Số lô được bỏ khoảng trắng hai đầu và viết hoa khi nhận và khi tìm: ` lot001 ` và `LOT001` là một lô. Khác dấu là lô khác
 - Receive vào lô đã có: cùng hạn thì cộng số lượng vào lô đó; khác hạn (kể cả 1 bên `null`) -> 409, `data` có `productId`, `lotNumber`, `existingExpiryDate`, `receivedExpiryDate`, cả lần receive bị rollback
 - Mỗi dòng `inventory` lưu số lượng một lô. ID lô được giữ khi chuyển schema.
 - Sort mặc định `expiryDate,asc` với `NULLS LAST`: lô hết hạn sớm nhất lên đầu, lô không có hạn xếp cuối (MySQL mặc định để NULL lên đầu khi ASC)
@@ -463,7 +475,7 @@ Response của category, product, warehouse, supplier, purchase order (và item)
 1. `PENDING` cho phép thêm item. Khi nhận, Purchasing khóa PO, kiểm tra lô, lấy số lượng từ đơn và lưu phiếu vào `pending_receipt` cùng trạng thái `RECEIVING`. Giao dịch này kết thúc trước khi gọi Inventory.
 2. Inventory dùng ID đơn làm mã phiếu vì mỗi PO chỉ nhận một lần. Khóa chính của `inventory_receipts` ngăn hai giao dịch cùng xử lý một mã. Ghi phiếu, cộng tổng, cộng lô và ghi biến động nằm trong cùng một giao dịch MySQL. Cùng mã và cùng dữ liệu trả lại xác nhận cũ, khác dữ liệu bị từ chối.
 3. Khi nhận đúng mã xác nhận, Purchasing khóa lại đơn, ghi `RECEIVED`, người nhận, thời điểm xác nhận và xóa phiếu tạm. Nếu Inventory từ chối vì lô cùng số có hạn khác, toàn bộ giao dịch kho rollback và PO về `PENDING` để sửa.
-4. Nếu mất kết nối hoặc chưa ghi được xác nhận, đơn giữ `RECEIVING` và chặn sửa item. Người nhận ban đầu có thể gửi lại cùng nội dung hoặc gọi `POST /api/purchase-orders/{id}/receive/retry` để dùng phiếu đã lưu. Kiểm tra trạng thái đơn trước khi thử lại. Chưa có tác vụ tự động thử lại. Purchasing cũng [tự gửi lại](#tự-gửi-lại-phiếu-nhận-hàng) tối đa 5 lần.
+4. Nếu mất kết nối hoặc chưa ghi được xác nhận, đơn giữ `RECEIVING` và chặn sửa item. Người nhận ban đầu có thể gửi lại cùng nội dung hoặc gọi `POST /api/purchase-orders/{id}/receive/retry` để dùng phiếu đã lưu. Kiểm tra trạng thái đơn trước khi thử lại. Purchasing cũng [tự gửi lại](#tự-gửi-lại-phiếu-nhận-hàng) tối đa 5 lần, sau đó `ADMIN` đối soát.
 
 - PO đã `RECEIVED` không thể thêm item hay receive lại (409).
 - PO phải có ít nhất một item mới được receive (400).
@@ -541,14 +553,16 @@ libs/common-web/           JWT, xử lý lỗi, phân trang và REST client
 |       |-- validation/    OnCreate, MaxBytes
 |       `-- security/      AuthenticatedUser, JwtAuthenticationFilter, JwtService (verify), SecurityErrorHandler 401/403, auditor
 libs/common-jpa/           BaseEntity, repository cơ sở, specification, JPA auditing, ModelMapper
-api-gateway/               Spring Cloud Gateway Server Web MVC, cổng 8080, route tĩnh + kiểm tra JWT
+discovery-server/          Eureka, cổng 8761
+api-gateway/               Spring Cloud Gateway Server Web MVC, cổng 8080, route qua Eureka + kiểm tra JWT
 services/
 |-- identity-service/      Cổng 8081, schema wms_identity: auth/, user/, ký JWT (JwtIssuer)
 |-- catalog-service/       Cổng 8082, schema wms_catalog, quản lý category/ và product/
-|-- inventory-service/     Cổng 8083, schema wms_inventory, quản lý warehouse/, inventory/ và stockmovement/
+|-- inventory-service/     Cổng 8083, schema wms_inventory, quản lý warehouse/, inventory/, stockmovement/ và báo cáo ngày
 `-- purchasing-service/    Cổng 8084, schema wms_purchasing, quản lý supplier/ và purchaseorder/
 infra/docker-compose.yml   MySQL cho local
-docs/                      Kế hoạch, sơ đồ DB
+docs/                      Kiến trúc, luồng nhận hàng, sơ đồ DB, báo cáo kiểm thử và đo query
+DEMO.md                    Kịch bản demo
 postman/                   Collection chạy qua gateway
 ```
 
@@ -585,5 +599,7 @@ ModelMapper giữ cấu hình STRICT và skip null; từng feature đăng ký ma
 ## Chưa có
 
 - API quản lý user và đổi role
+- Nhận hàng từng phần, một item chia nhiều lô, hàng hỏng hoặc bị từ chối
+- Thông báo khi PO quá hạn, hiện chỉ có log và trường trong API
 - Swagger gộp qua gateway
 - Integration test chạy không cần MySQL (test concurrency hiện vẫn cần MySQL thật)
