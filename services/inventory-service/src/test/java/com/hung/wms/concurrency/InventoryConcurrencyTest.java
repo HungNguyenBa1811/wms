@@ -18,6 +18,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 @DisplayName("Inventory: nhận hàng và thử lại đồng thời")
 class InventoryConcurrencyTest extends ConcurrencyTestSupport {
@@ -227,6 +228,16 @@ class InventoryConcurrencyTest extends ConcurrencyTestSupport {
         assertThat(lots).hasSize(1);
         assertThat(lots.get(0).getQuantity()).isEqualTo(expected);
         assertLotsMatchInventory(warehouse.getId(), product);
+    }
+
+    @Test
+    @DisplayName("Số lô được so sánh chính xác như Java: khác dấu hoặc khác hoa thường là lô khác, không lỗi 500")
+    void lotNumbersAreComparedExactly() {
+        LocalDate expiry = LocalDate.of(2030, 1, 1);
+        for (String lot : List.of("LO-A", "LÔ-A", "lo-a")) receive(newReceipt(product, 5), lot, expiry);
+
+        assertThat(lots(warehouse.getId(), product)).extracting(InventoryLotEntity::getLotNumber, InventoryLotEntity::getQuantity)
+                .containsExactlyInAnyOrder(tuple("LO-A", 5), tuple("LÔ-A", 5), tuple("lo-a", 5));
     }
 
     @Test

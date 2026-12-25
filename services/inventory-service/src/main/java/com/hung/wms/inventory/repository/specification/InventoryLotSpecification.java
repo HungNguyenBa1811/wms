@@ -1,5 +1,6 @@
 package com.hung.wms.inventory.repository.specification;
 
+import com.hung.wms.common.util.LotNumbers;
 import com.hung.wms.inventory.dto.request.InventoryLotSearchRequest;
 import com.hung.wms.inventory.entity.InventoryLotEntity;
 import org.springframework.data.jpa.domain.Specification;
@@ -15,7 +16,7 @@ public class InventoryLotSpecification {
         return Specification.allOf(
                 equal("warehouse.id", request.getWarehouseId()),
                 equal("productId", request.getProductId()),
-                startsWith("lotNumber", request.getLotNumber()),
+                startsWith("lotNumber", LotNumbers.normalize(request.getLotNumber())),
                 lessThan("expiryDate", request.getExpiryBefore())
         );
     }

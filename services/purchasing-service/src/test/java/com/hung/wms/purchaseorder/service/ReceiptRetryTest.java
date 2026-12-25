@@ -242,6 +242,16 @@ class ReceiptRetryTest {
     }
 
     @Test
+    @DisplayName("số lô được cắt khoảng trắng và viết hoa trước khi gửi")
+    void normalizesLotNumbers() {
+        doNothing().when(inventory).receive(any());
+
+        receive(newOrder(), "  lot-a1 ");
+
+        verify(inventory).receive(argThat(receipt -> receipt.items().get(0).lotNumber().equals("LOT-A1")));
+    }
+
+    @Test
     void schedulerScansEveryThirtySeconds() throws Exception {
         CronTrigger trigger = (CronTrigger) scheduler.getTrigger(TriggerKey.triggerKey("receipt-retry"));
         assertThat(trigger.getCronExpression()).isEqualTo("0/30 * * * * ?");

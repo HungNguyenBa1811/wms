@@ -8,6 +8,7 @@ import com.hung.wms.common.exception.InvalidStateException;
 import com.hung.wms.common.exception.LotExpiryMismatchException;
 import com.hung.wms.common.exception.ResourceNotFoundException;
 import com.hung.wms.common.security.AuthenticatedUser;
+import com.hung.wms.common.util.LotNumbers;
 import com.hung.wms.purchaseorder.client.CatalogClient;
 import com.hung.wms.purchaseorder.client.InboundReceipt;
 import com.hung.wms.purchaseorder.client.InboundReceipt.LotReceipt;
@@ -344,7 +345,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
                 throw new BadRequestException("Missing lot for product " + productId);
             receipts.add(LotReceipt.builder()
                     .productId(productId)
-                    .lotNumber(line.getLotNumber())
+                    .lotNumber(LotNumbers.normalize(line.getLotNumber()))
                     .expiryDate(line.getExpiryDate())
                     .quantity(item.getQuantity())
                     .build());

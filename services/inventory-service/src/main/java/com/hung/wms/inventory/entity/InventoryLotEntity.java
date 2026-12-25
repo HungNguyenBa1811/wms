@@ -6,6 +6,7 @@ import jakarta.persistence.*;
 import java.time.LocalDate;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.Collate;
 
 @Getter
 @Setter
@@ -29,6 +30,8 @@ public class InventoryLotEntity extends BaseEntity {
     @Column(name = "product_id", nullable = false)
     private String productId;
 
+    // Compare exactly like Java does: the default collation treats LO-A and LÔ-A as equal
+    @Collate("utf8mb4_0900_bin")
     @Column(name = "lot_number", nullable = false, length = 100)
     private String lotNumber;
 

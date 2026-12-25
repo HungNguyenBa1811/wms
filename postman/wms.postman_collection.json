@@ -2592,6 +2592,7 @@
                 "exec": [
                   "// One lot number per run (unique even without resetting the DB); expiry 180 days ahead, yyyy-MM-dd",
                   "pm.collectionVariables.set('lotNumber', 'LOT-' + Date.now());",
+                  "pm.collectionVariables.set('typedLotNumber', ' ' + pm.collectionVariables.get('lotNumber').toLowerCase() + ' ');",
                   "const d = new Date(Date.now() + 180 * 24 * 3600 * 1000);",
                   "pm.collectionVariables.set('lotExpiry', d.toISOString().slice(0, 10));",
                   "d.setDate(d.getDate() + 1);",
@@ -3122,7 +3123,7 @@
           }
         },
         {
-          "name": "Receive second PO - same lot, same expiry date -> merged into the lot",
+          "name": "Receive second PO - same lot, same expiry date -> merged into the lot even when typed in lower case",
           "event": [
             {
               "listen": "test",
@@ -3146,7 +3147,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"items\": [\n    { \"productId\": \"{{seededProductId}}\", \"lotNumber\": \"{{lotNumber}}\", \"expiryDate\": \"{{lotExpiry}}\" }\n  ]\n}"
+              "raw": "{\n  \"items\": [\n    { \"productId\": \"{{seededProductId}}\", \"lotNumber\": \"{{typedLotNumber}}\", \"expiryDate\": \"{{lotExpiry}}\" }\n  ]\n}"
             }
           }
         },
