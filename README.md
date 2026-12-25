@@ -195,7 +195,7 @@ Import file `postman/wms.postman_collection.json` vào Postman. `baseUrl` là ga
 
 - Product API: các case thành công và edge case (trùng code, category không tồn tại, ...)
 - Category API: CRUD, filter / phân trang, trùng tên 409, xóa category còn product 409
-- Auth: register bằng `ADMIN` (không token -> 401, `STAFF` -> 403), login, token sai / thiếu / sửa chữ ký -> 401, login kèm token hỏng vẫn 200, `STAFF` ghi dữ liệu nền -> 403, password quá 72 byte -> 400
+- Auth: register bằng `ADMIN` (không token -> 401, `STAFF` -> 403), login, đổi mật khẩu, token sai / thiếu / sửa chữ ký -> 401, login kèm token hỏng vẫn 200, `STAFF` ghi dữ liệu nền -> 403, password quá 72 byte -> 400
 - Folder `JWT expiry`: chạy riêng khi server dùng token ngắn hạn, ví dụ `mvnw.cmd spring-boot:run -pl services/identity-service -Dspring-boot.run.arguments=--jwt.expiration=10s`; token hết hạn -> 401. Với `jwt.expiration: 10d` mặc định thì test này được skip
 - Purchase order flow: tạo PO, thêm item, các lỗi receive (không body, thiếu lô, product ngoài PO, hạn đã qua, trùng product), receive, receive lần hai, kiểm tra inventory, lô (FEFO, `expiryBefore`, tổng lô = tồn kho), stock movement có lô, PO thứ hai cùng số lô khác hạn (409) rồi cùng hạn (cộng vào lô)
 - Collection giả định DB mới khởi động (`ddl-auto: create`): chạy lại lần hai trên cùng DB thì folder Category fail vì tên `Toys` đã tồn tại
@@ -210,6 +210,7 @@ Token được kiểm tra 2 lớp: gateway verify chữ ký và hạn, sai thì 
 |---|---|---|
 | POST | `/auth/register` | Chỉ `ADMIN`: tạo tài khoản cho nhân viên, người ngoài không tự đăng ký được. Role luôn là `STAFF` (server không nhận `role` từ client). Username 3 đến 50 ký tự, password 8 ký tự trở lên và tối đa 72 byte UTF-8 |
 | POST | `/auth/login` | Trả `{ accessToken, tokenType: "Bearer" }` |
+| PUT | `/auth/password` | User đang đăng nhập đổi mật khẩu của chính mình: `{ currentPassword, newPassword }`, trả 204. Sai mật khẩu cũ trả 400. Mật khẩu mới theo quy tắc của register |
 
 Có 2 role, lưu trong cột `role` của bảng `users` (schema `wms_identity`, chỉ identity-service đọc / ghi):
 
@@ -225,6 +226,7 @@ Quy tắc nằm trong `WebSecurityConfig` của từng service. POST / PUT / DEL
 User nằm trong token: khi login, identity ghi username (`sub`), role (claim `role`) và id user (claim `uid`) vào JWT. Mỗi request, `JwtAuthenticationFilter` (trong `common-web`, dùng chung cho gateway và các service) chỉ verify chữ ký + hạn của token rồi lấy user từ đó, **không query bảng `users`**. Đánh đổi:
 
 - Đổi role trong DB chỉ có hiệu lực khi user đăng nhập lại để lấy token mới. Token cũ vẫn mang role cũ cho tới khi hết hạn (`jwt.expiration`, mặc định 10 ngày)
+- Đổi mật khẩu không thu hồi token đã phát, token cũ vẫn dùng được tới khi hết hạn
 - Tương tự, user bị xóa khỏi DB vẫn dùng được token cũ tới khi hết hạn (hiện chưa có API xóa user)
 - Token phát ra trước khi có claim `role` / `uid` bị coi là không hợp lệ (401), chỉ cần đăng nhập lại
 
