@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.any;
@@ -21,7 +22,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// /api/auth/** is permitAll: no @WithMockUser here
+// Login is public, register needs ADMIN
 @WebMvcTest(AuthController.class)
 @DisplayName("AuthController (@WebMvcTest)")
 class AuthControllerTest extends ControllerSliceTestSupport {
@@ -33,6 +34,7 @@ class AuthControllerTest extends ControllerSliceTestSupport {
     private AuthService authService;
 
     @Test
+    @WithMockUser(roles = "ADMIN")
     @DisplayName("POST /api/auth/register -> 201, không trả password")
     void register() throws Exception {
         // given
@@ -51,6 +53,7 @@ class AuthControllerTest extends ControllerSliceTestSupport {
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
     @DisplayName("POST /api/auth/register trùng username -> 409")
     void registerDuplicate() throws Exception {
         // given
@@ -63,6 +66,7 @@ class AuthControllerTest extends ControllerSliceTestSupport {
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
     @DisplayName("POST /api/auth/register password quá 72 byte UTF-8 -> 400")
     void registerPasswordTooLong() throws Exception {
         // given: 40 Vietnamese characters = 80 bytes in UTF-8
@@ -73,6 +77,23 @@ class AuthControllerTest extends ControllerSliceTestSupport {
         mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(errorResponse(400, "Validation failed", "/api/auth/register"))
                 .andExpect(jsonPath("$.detail[0]").value(startsWith("password: Password must be at most 72 bytes")));
+        verifyNoInteractions(authService);
+    }
+
+    @Test
+    @DisplayName("POST /api/auth/register không token -> 401")
+    void registerWithoutToken() throws Exception {
+        mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(REGISTER_BODY))
+                .andExpect(errorResponse(401, "Authentication is required", "/api/auth/register"));
+        verifyNoInteractions(authService);
+    }
+
+    @Test
+    @WithMockUser(roles = "STAFF")
+    @DisplayName("POST /api/auth/register bằng STAFF -> 403")
+    void registerAsStaff() throws Exception {
+        mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(REGISTER_BODY))
+                .andExpect(errorResponse(403, "You do not have permission to access this resource", "/api/auth/register"));
         verifyNoInteractions(authService);
     }
 

@@ -13,7 +13,7 @@ Backend quản lý kho viết bằng Spring Boot. Project tập trung vào busin
 - Xem lịch sử biến động kho (audit trail)
 - Xử lý exception tập trung, trả về HTTP status đúng ngữ nghĩa
 - Bean Validation cho mọi request body và query param
-- Đăng ký / đăng nhập bằng JWT, phân quyền 2 role: `ADMIN` ghi dữ liệu nền, `STAFF` chỉ đọc và chạy luồng nhập hàng
+- Đăng nhập bằng JWT, phân quyền 2 role: `ADMIN` tạo tài khoản và ghi dữ liệu nền, `STAFF` chỉ đọc và chạy luồng nhập hàng
 - Swagger UI tại `/swagger-ui.html`
 
 ## Công nghệ
@@ -54,7 +54,7 @@ Gateway giữ nguyên URL của client trong suốt quá trình tách dịch v�
 |---|---|---|---|---|
 | Eureka | `discovery-server/` | 8761 | - | Danh bạ service, xem tại `http://localhost:8761` |
 | API Gateway | `api-gateway/` | 8080 | - | Cổng vào duy nhất, kiểm tra JWT (401 sớm), chuyển request theo path |
-| Identity service | `services/identity-service/` | 8081 | `wms_identity` | User, đăng ký, đăng nhập, ký JWT |
+| Identity service | `services/identity-service/` | 8081 | `wms_identity` | User, tạo tài khoản, đăng nhập, ký JWT |
 | Catalog service | `services/catalog-service/` | 8082 | `wms_catalog` | Category, Product, kiểm tra sản phẩm cho PO |
 | Inventory service | `services/inventory-service/` | 8083 | `wms_inventory` | Kho, tồn, lô, biến động và phiếu nhận |
 | Purchasing service | `services/purchasing-service/` | 8084 | `wms_purchasing` | Nhà cung cấp, đơn mua hàng và điều phối nhận hàng |
@@ -194,20 +194,20 @@ Import file `postman/wms.postman_collection.json` vào Postman. `baseUrl` là ga
 
 - Product API: các case thành công và edge case (trùng code, category không tồn tại, ...)
 - Category API: CRUD, filter / phân trang, trùng tên 409, xóa category còn product 409
-- Auth: register, login, token sai / thiếu / sửa chữ ký -> 401, login kèm token hỏng vẫn 200, `STAFF` ghi dữ liệu nền -> 403, password quá 72 byte -> 400
+- Auth: register bằng `ADMIN` (không token -> 401, `STAFF` -> 403), login, token sai / thiếu / sửa chữ ký -> 401, login kèm token hỏng vẫn 200, `STAFF` ghi dữ liệu nền -> 403, password quá 72 byte -> 400
 - Folder `JWT expiry`: chạy riêng khi server dùng token ngắn hạn, ví dụ `mvnw.cmd spring-boot:run -pl services/identity-service -Dspring-boot.run.arguments=--jwt.expiration=10s`; token hết hạn -> 401. Với `jwt.expiration: 10d` mặc định thì test này được skip
 - Purchase order flow: tạo PO, thêm item, các lỗi receive (không body, thiếu lô, product ngoài PO, hạn đã qua, trùng product), receive, receive lần hai, kiểm tra inventory, lô (FEFO, `expiryBefore`, tổng lô = tồn kho), stock movement có lô, PO thứ hai cùng số lô khác hạn (409) rồi cùng hạn (cộng vào lô)
 - Collection giả định DB mới khởi động (`ddl-auto: create`): chạy lại lần hai trên cùng DB thì folder Category fail vì tên `Toys` đã tồn tại
 
 ## Xác thực và phân quyền
 
-Mọi endpoint ngoài `/api/auth/**` và Swagger đều cần header `Authorization: Bearer <accessToken>`. Thiếu hoặc sai token trả 401, đúng token nhưng không đủ quyền trả 403. Cả hai trả body `ErrorResponse` giống các lỗi khác (do `SecurityErrorHandler` ghi, vì lỗi sinh ra trong security filter chain nên `GlobalExceptionHandler` không bắt được).
+Mọi endpoint ngoài `/api/auth/login` và Swagger đều cần header `Authorization: Bearer <accessToken>`. Thiếu hoặc sai token trả 401, đúng token nhưng không đủ quyền trả 403. Cả hai trả body `ErrorResponse` giống các lỗi khác (do `SecurityErrorHandler` ghi, vì lỗi sinh ra trong security filter chain nên `GlobalExceptionHandler` không bắt được).
 
 Token được kiểm tra 2 lớp: gateway verify chữ ký và hạn, sai thì trả 401 ngay, không chuyển request đi; service nhận request (Purchasing, catalog, inventory, identity) verify lại và tự kiểm tra role. Gọi thẳng cổng 8084 / 8083 / 8082 / 8081 không có token vẫn bị 401. Gateway chỉ xác thực, không kiểm tra role.
 
 | Method | Endpoint | Mô tả |
 |---|---|---|
-| POST | `/auth/register` | Tạo tài khoản, role luôn là `STAFF` (server không nhận `role` từ client). Username 3 đến 50 ký tự, password 8 ký tự trở lên và tối đa 72 byte UTF-8 |
+| POST | `/auth/register` | Chỉ `ADMIN`: tạo tài khoản cho nhân viên, người ngoài không tự đăng ký được. Role luôn là `STAFF` (server không nhận `role` từ client). Username 3 đến 50 ký tự, password 8 ký tự trở lên và tối đa 72 byte UTF-8 |
 | POST | `/auth/login` | Trả `{ accessToken, tokenType: "Bearer" }` |
 
 Có 2 role, lưu trong cột `role` của bảng `users` (schema `wms_identity`, chỉ identity-service đọc / ghi):
@@ -216,9 +216,10 @@ Có 2 role, lưu trong cột `role` của bảng `users` (schema `wms_identity`,
 |---|---|---|
 | Đọc category / product / warehouse / supplier, inventory, stock movement | x | x |
 | Tạo / sửa / xóa category, product, warehouse, supplier | x | - |
+| Tạo tài khoản | x | - |
 | Tạo purchase order, thêm item, receive | x | x |
 
-Quy tắc nằm trong `WebSecurityConfig` của Purchasing, Catalog và Inventory. POST / PUT / DELETE lên 4 nhóm dữ liệu nền yêu cầu `hasRole("ADMIN")`, các request còn lại chỉ cần đăng nhập. Muốn nâng một user lên `ADMIN` thì sửa trực tiếp cột `role` trong DB, chưa có API, rồi user đó phải đăng nhập lại (xem dưới).
+Quy tắc nằm trong `WebSecurityConfig` của từng service. POST / PUT / DELETE lên 4 nhóm dữ liệu nền yêu cầu `hasRole("ADMIN")`, các request còn lại chỉ cần đăng nhập. Muốn nâng một user lên `ADMIN` thì sửa trực tiếp cột `role` trong DB, chưa có API, rồi user đó phải đăng nhập lại (xem dưới).
 
 User nằm trong token: khi login, identity ghi username (`sub`), role (claim `role`) và id user (claim `uid`) vào JWT. Mỗi request, `JwtAuthenticationFilter` (trong `common-web`, dùng chung cho gateway và các service) chỉ verify chữ ký + hạn của token rồi lấy user từ đó, **không query bảng `users`**. Đánh đổi:
 
@@ -419,7 +420,7 @@ Các cột audit được điền tự động bằng Spring Data JPA Auditing (
 
 - `createdAt` / `updatedAt`: thời điểm insert / update
 - `createdBy` / `updatedBy`: **username** của người đang đăng nhập (`SecurityAuditorAware` đọc từ `SecurityContext`, chính là `sub` của JWT). Lưu username (String) thay vì FK tới `users`: không cần JOIN, và hợp với hướng tách service sau này (service khác không có bảng `users`)
-- Không có người đăng nhập (đăng ký tài khoản, `data.sql`, test gọi thẳng service) -> `createdBy` = `null`. Không dùng giá trị giả như `"system"` để không trùng với username thật
+- Không có người đăng nhập (`data.sql`, test gọi thẳng service) -> `createdBy` = `null`. Không dùng giá trị giả như `"system"` để không trùng với username thật
 
 Response của category, product, warehouse, supplier, purchase order (và item), inventory, stock movement đều có `createdAt` và `createdBy`. `StockMovement.performedBy` (id user) vẫn giữ vì là dữ liệu nghiệp vụ của API; `PurchaseOrder.receivedBy` (`{ id, username }`) / `receivedAt` khác nghĩa với `createdBy` (người tạo PO khác người nhận hàng). Cả hai là cột thường, không có FK: bảng `users` nằm ở schema `wms_identity`, id và username được chép từ token lúc receive.
 

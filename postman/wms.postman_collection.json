@@ -2,7 +2,7 @@
   "info": {
     "name": "WMS API",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Run through the gateway with the identity, catalog, inventory and purchasing seed data (UAT recreates tables on startup). Every endpoint except /api/auth/** needs a JWT: the collection sends `Authorization: Bearer {{accessToken}}`. Run the whole collection in order from a fresh start: the Auth folder runs first and ends with Login as admin, which saves `accessToken`. If you run a single request and `accessToken` is empty, the collection pre-request script logs in as admin / admin first. Create product saves `productId`, Create purchase order saves `purchaseOrderId`, and Soft delete - in use needs the stock added by the Purchase order flow."
+    "description": "Run through the gateway with the identity, catalog, inventory and purchasing seed data (UAT recreates tables on startup). Every endpoint except /api/auth/login needs a JWT: the collection sends `Authorization: Bearer {{accessToken}}`. Run the whole collection in order from a fresh start: the Auth folder runs first and ends with Login as admin, which saves `accessToken`. If you run a single request and `accessToken` is empty, the collection pre-request script logs in as admin / admin first. Create product saves `productId`, Create purchase order saves `purchaseOrderId`, and Soft delete - in use needs the stock added by the Purchase order flow."
   },
   "variable": [
     {
@@ -119,6 +119,37 @@
       },
       "item": [
         {
+          "name": "Register without token -> 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"outsider\",\n  \"email\": \"outsider@example.com\",\n  \"password\": \"{{newPassword}}\"\n}"
+            }
+          }
+        },
+        {
           "name": "Register new user",
           "event": [
             {
@@ -161,6 +192,16 @@
               }
             ],
             "url": "{{baseUrl}}/api/auth/register",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"username\": \"{{newUsername}}\",\n  \"email\": \"{{newEmail}}\",\n  \"password\": \"{{newPassword}}\"\n}"
@@ -189,6 +230,16 @@
               }
             ],
             "url": "{{baseUrl}}/api/auth/register",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"username\": \"{{newUsername}}\",\n  \"email\": \"other_{{newEmail}}\",\n  \"password\": \"{{newPassword}}\"\n}"
@@ -217,6 +268,16 @@
               }
             ],
             "url": "{{baseUrl}}/api/auth/register",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"username\": \"other_{{newUsername}}\",\n  \"email\": \"{{newEmail}}\",\n  \"password\": \"{{newPassword}}\"\n}"
@@ -249,6 +310,16 @@
               }
             ],
             "url": "{{baseUrl}}/api/auth/register",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"username\": \"a b\",\n  \"email\": \"not-an-email\",\n  \"password\": \"short\"\n}"
@@ -279,7 +350,14 @@
             ],
             "url": "{{baseUrl}}/api/auth/register",
             "auth": {
-              "type": "noauth"
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
             },
             "body": {
               "mode": "raw",
@@ -319,6 +397,16 @@
               }
             ],
             "url": "{{baseUrl}}/api/auth/register",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"username\": \"{{roleUsername}}\",\n  \"email\": \"{{roleUsername}}@example.com\",\n  \"password\": \"{{newPassword}}\",\n  \"role\": \"ADMIN\"\n}"
@@ -470,6 +558,44 @@
                   "type": "string"
                 }
               ]
+            }
+          }
+        },
+        {
+          "name": "Staff cannot register users -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{staffToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"outsider\",\n  \"email\": \"outsider@example.com\",\n  \"password\": \"{{newPassword}}\"\n}"
             }
           }
         },
@@ -3389,7 +3515,7 @@
           "  } catch (e) { return true; }",
           "};",
           "const saved = pm.collectionVariables.get('accessToken');",
-          "if (!pm.request.url.getPath().startsWith('/api/auth/') && (!saved || tokenExpired(saved))) {",
+          "if (pm.request.url.getPath() !== '/api/auth/login' && (!saved || tokenExpired(saved))) {",
           "  pm.sendRequest({",
           "    url: pm.collectionVariables.get('baseUrl') + '/api/auth/login',",
           "    method: 'POST',",
