@@ -1,0 +1,64 @@
+# WMS frontend
+
+The English warehouse UI supports sign-in, paginated purchase orders and inventory lots. It uses React, React Router, strict TypeScript, Vite, Tailwind CSS and shadcn/ui with Base UI.
+
+## Run locally
+
+Use Node.js 22.12 or later and npm. Start the gateway and the services using the [repository setup guide](../README.md). Use an account from that environment.
+
+From the repository root, run the following commands.
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+Open the URL printed by Vite, usually `http://localhost:5173`. [vite.config.ts](vite.config.ts) forwards `/api` to `http://localhost:8080`. A production host must also route `/api` to the gateway and serve `index.html` for browser routes such as `/purchase-orders`.
+
+| Command from `frontend/` | Purpose |
+| --- | --- |
+| `npm run dev` | Start Vite with hot reload |
+| `npm run lint` | Check React rules, imports and code quality with Oxlint |
+| `npm run build` | Type-check and build the production files in `dist/` |
+| `npm run preview` | Serve the latest local build |
+
+## Where code belongs
+
+| Directory | Responsibility |
+| --- | --- |
+| [src/app](src/app) | Route composition, layout, sidebar and error boundaries |
+| [src/modules/auth](src/modules/auth) | Login action, session operations and route guard |
+| [src/modules/purchase-orders](src/modules/purchase-orders) | Order list, status display, loader and order types |
+| [src/modules/inventory](src/modules/inventory) | Inventory lots, loader and lot types |
+| [src/shared/api](src/shared/api) | Gateway client, access token storage, paginated requests and the page envelope |
+| [src/shared/lists](src/shared/lists) | Reusable list heading and pagination |
+| [src/shared/ui](src/shared/ui) | Local shadcn components and their public exports |
+
+Each folder above exposes its public API through `index.tsx`. The `~` alias points to `src`. Use named imports from the owning folder across boundaries and relative imports within it.
+
+```tsx
+import { purchaseOrdersRoute } from '~/modules/purchase-orders'
+import { loadPage, type Page } from '~/shared/api'
+import { ListHeading, Pager } from '~/shared/lists'
+import { Button, Table } from '~/shared/ui'
+```
+
+Keep barrels small and explicit. Export routes, types and components that callers actually need. Import a sibling from its file inside the same module to avoid a circular dependency through the barrel. Oxlint rejects deep alias imports such as `~/shared/ui/button`. Shared code should stay independent of business modules.
+
+## Add a feature
+
+1. Start with the owning module. Add a folder under `src/modules` for a new business area. Keep page components, DTOs, local controls and requests together.
+2. Define the route in `routes.ts` with `satisfies RouteObject`. Follow the [inventory example](src/modules/inventory/routes.ts) to load the page lazily while its loader fetches data. Use `loadPage<T>` for paginated reads and `api<T>` for other requests. Both accept paths relative to `/api`.
+3. Explicitly export the route from the module's `index.tsx`. Register it in [app/router.tsx](src/app/router.tsx). For top-level navigation, reference the route's path in [AppLayout.tsx](src/app/AppLayout.tsx).
+4. Add loading, empty and error states. Verify keyboard navigation and narrow screens. Preserve query parameters when paging. Update the [API plan](API_PLAN.md) when an operation becomes available.
+
+## Use shadcn/ui
+
+Check [the UI barrel](src/shared/ui/index.tsx) before adding a primitive. For a missing component, run the local CLI from `frontend/`, for example `npx shadcn add dialog`. Review the generated files and dependency changes before accepting replacements.
+
+- [components.json](components.json) targets `src/shared/ui` with the Base Nova style. Re-export the components you use from that folder's `index.tsx`. Use relative imports for other primitives inside the same folder.
+- Keep business logic and domain labels in feature modules. Use the semantic colour variables in [index.css](src/index.css) for the charcoal theme.
+- Follow the repository's Font Awesome 5 convention for library icons. Replace any generated Lucide imports before linting. The sidebar uses local SVGs.
+
+See [HANDOFF.md](HANDOFF.md) for verification steps, backend compatibility and open work.

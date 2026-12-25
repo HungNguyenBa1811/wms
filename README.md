@@ -97,17 +97,15 @@ Muốn xem job chạy ngay, khởi động Inventory với `"--wms.report.daily-
 
 ### Frontend
 
-`frontend/` dùng React, Vite, TypeScript, Tailwind CSS và shadcn (bản Base UI). **Đây mới là scaffold.** Các trang đăng nhập, đơn nhập hàng và tồn theo lô chỉ để kiểm tra kết nối với Gateway, sẽ được thay khi làm UI thật. Cần Node 22.12 trở lên. Chạy backend trước rồi mở `http://localhost:5173`:
+The [React frontend](frontend/README.md) supports sign-in, purchase orders and inventory lots. Start the backend first, then run these commands with Node.js 22.12 or later.
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
-- Vite chuyển `/api` sang Gateway ở cổng 8080 nên không cần cấu hình CORS khi chạy local.
-- Import trong `src` dùng alias `~`, ví dụ `~/lib/api`.
-- Icon dùng class Font Awesome 5, ví dụ `<i className="fas fa-boxes" />`. Không dùng lucide. Lint báo lỗi nếu import `lucide-react`, nên sau khi chạy `npx shadcn add` cần thay icon và gỡ gói này.
+Open the URL printed by Vite, normally `http://localhost:5173`. The dev server proxies `/api` to the gateway on port 8080. See the [frontend handoff](frontend/HANDOFF.md) and [API plan](frontend/API_PLAN.md) for current coverage and next steps.
 
 ### Kiểm tra dữ liệu giữa các ứng dụng
 
