@@ -1,0 +1,16 @@
+# Schedule shared through the database: with several instances, one of them runs each firing
+spring:
+  config:
+    activate:
+      on-profile: "!test"
+  quartz:
+    job-store-type: jdbc
+    # Take a changed cron from the configuration on restart
+    overwrite-existing-jobs: true
+    jdbc:
+      # The script bundled with Quartz drops the tables on every start
+      schema: classpath:quartz-tables-mysql.sql
+      initialize-schema: always
+    properties:
+      org.quartz.scheduler.instanceId: AUTO
+      org.quartz.jobStore.isClustered: true

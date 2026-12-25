@@ -90,10 +90,17 @@ Quartz trong Inventory chạy lúc 1 giờ sáng, cộng các biến động `IN
 | `POST /api/reports/daily-inbound?date=2026-12-24` | ADMIN | Tạo lại báo cáo của một ngày |
 
 - Mỗi lần chạy thay toàn bộ dòng của ngày đó nên chạy lại không bị cộng trùng.
-- Lịch nằm trong bộ nhớ. Nếu Inventory tắt lúc 1 giờ, lượt đó bị bỏ qua và cần gọi API tạo lại.
-- Khi chạy Inventory thứ hai, thêm `--spring.quartz.auto-startup=false` để chỉ một instance chạy job.
+- Nếu mọi instance Inventory đều tắt lúc 1 giờ, lượt đó bị bỏ qua và cần gọi API tạo lại.
 
 Muốn xem job chạy ngay, khởi động Inventory với `"--wms.report.daily-inbound-cron=0/30 * * * * ?"`.
+
+### Quartz khi chạy nhiều instance
+
+Lịch của Inventory nằm trong các bảng `QRTZ_*` của schema `wms_inventory`. Các instance dùng chung schema tự chia việc, mỗi lượt chỉ một instance chạy. Khi một instance chết, instance còn lại nhận tiếp.
+
+- Thêm instance chỉ cần đổi cổng và dùng `validate`, `init.mode=never` như lệnh chạy Catalog thứ hai. Không cần thêm service hay cấu hình Quartz.
+- Đồng hồ các máy phải lệch nhau dưới một giây.
+- Cấu hình chung là [quartz-cluster.yaml](libs/common-jpa/src/main/resources/quartz-cluster.yaml). Script tạo bảng là bản riêng, vì script mặc định của Quartz xóa bảng mỗi lần khởi động.
 
 ### Kiểm tra dữ liệu giữa các ứng dụng
 
