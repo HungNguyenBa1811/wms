@@ -4,8 +4,8 @@ export function ErrorPage() {
   const error = useRouteError()
   const message = isRouteErrorResponse(error)
     ? error.status === 404
-      ? 'Không tìm thấy trang'
-      : `Lỗi ${error.status}`
+      ? 'Page not found'
+      : `Request failed (HTTP ${error.status})`
     : (error as Error).message
 
   return (
