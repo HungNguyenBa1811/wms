@@ -167,11 +167,12 @@ Muốn xem job chạy ngay, khởi động Inventory với `"--wms.report.daily-
 
 Cấu hình hiện tại dùng `spring.jpa.hibernate.ddl-auto: create`, nghĩa là **mỗi lần khởi động, các bảng do ứng dụng quản lý bị xóa và tạo lại**. `data.sql` nạp dữ liệu mẫu với ID cố định tương ứng giữa các service. Khi cần thử lại phiếu chờ xác nhận, giữ nguyên cơ sở dữ liệu cả hai bên. Khởi động lại với `ddl-auto: create` sẽ xóa cả lịch sử chống cộng trùng. Nếu schema đã được khởi tạo và cần giữ dữ liệu khi khởi động lại, dùng `--spring.jpa.hibernate.ddl-auto=validate --spring.sql.init.mode=never` cho từng ứng dụng có DB.
 
-Hai tài khoản có sẵn để thử:
+Ba tài khoản có sẵn để thử (chỉ dùng cho môi trường dev):
 
 | Username | Password | Role |
 |---|---|---|
-| `admin` | `admin` | `ADMIN` |
+| `admin` | `12345678` | `ADMIN` |
+| `string` | `stringst` | `ADMIN` |
 | `staff` | `staff` | `STAFF` |
 
 ## Chạy test
