@@ -26,6 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.mockito.ArgumentMatchers.any;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -171,6 +172,19 @@ class PurchaseOrderControllerTest extends ControllerSliceTestSupport {
             assertThat(line.getLotNumber()).isEqualTo("LOT-2026-001");
             assertThat(line.getExpiryDate()).isEqualTo(LocalDate.of(2999, 6, 30));
         });
+    }
+
+    @Test
+    @DisplayName("POST /api/purchase-orders/{id}/receive/reconcile: STAFF -> 403, ADMIN -> 200")
+    void reconcileNeedsAdmin() throws Exception {
+        when(purchaseOrderService.reconcileReceipt(PO_ID)).thenReturn(response("PENDING"));
+
+        mockMvc.perform(post("/api/purchase-orders/{id}/receive/reconcile", PO_ID).with(user("staff").roles("STAFF")))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(purchaseOrderService);
+        mockMvc.perform(post("/api/purchase-orders/{id}/receive/reconcile", PO_ID).with(user("admin").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDING"));
     }
 
     @Test

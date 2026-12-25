@@ -1,6 +1,7 @@
 package com.hung.wms.purchaseorder.service;
 
 import com.hung.wms.common.exception.AppException;
+import com.hung.wms.common.exception.InvalidStateException;
 import com.hung.wms.common.exception.LotExpiryMismatchException;
 import com.hung.wms.common.security.AuthenticatedUser;
 import com.hung.wms.purchaseorder.client.CatalogClient;
@@ -88,6 +89,7 @@ class ReceiptRetryTest {
     void waitsForTheFirstDelay() {
         String id = unconfirmedOrder();
         assertNextRetryIn(id, Duration.ofMinutes(1));
+        assertThat(orders.findPurchaseOrderById(id).getLastError()).isEqualTo("Inventory service is unavailable");
 
         orders.retryDueReceipts();
 
@@ -122,6 +124,9 @@ class ReceiptRetryTest {
             orders.retryDueReceipts();
             assertNextRetryIn(id, Duration.ofMinutes(minutes));
         }
+        makeDue(id);
+        orders.retryDueReceipts();
+        assertNextRetryIn(id, Duration.ofMinutes(1));
         makeDue(id);
         orders.retryDueReceipts();
         orders.retryDueReceipts();
@@ -171,6 +176,72 @@ class ReceiptRetryTest {
     }
 
     @Test
+    @DisplayName("đối soát: Inventory đã ghi kho -> RECEIVED, không gửi lại phiếu")
+    void reconcileConfirmsAPostedReceipt() {
+        String id = unconfirmedOrder();
+        stopRetrying(id);
+        when(inventory.receiptPosted(id)).thenReturn(true);
+
+        PurchaseOrderResponse order = orders.reconcileReceipt(id);
+
+        assertThat(order.getStatus()).isEqualTo("RECEIVED");
+        assertThat(order.getReceivedBy().getUsername()).isEqualTo("staff");
+        verify(inventory, times(1)).receive(any());
+    }
+
+    @Test
+    @DisplayName("đối soát: Inventory chưa ghi kho -> PENDING kèm lý do, nhận lại được với lô khác")
+    void reconcileReopensAnUnpostedReceipt() {
+        String id = unconfirmedOrder();
+        stopRetrying(id);
+
+        PurchaseOrderResponse order = orders.reconcileReceipt(id);
+
+        assertThat(order.getStatus()).isEqualTo("PENDING");
+        assertThat(order.getLastError()).isEqualTo("Inventory service is unavailable");
+        doNothing().when(inventory).receive(any());
+        assertThat(receive(id, "LOT-2").getStatus()).isEqualTo("RECEIVED");
+    }
+
+    @Test
+    @DisplayName("đối soát bị từ chối khi phiếu còn đang được gửi, kể cả khi người nhận vừa gửi tay")
+    void reconcileWaitsForAttemptsInProgress() {
+        String id = unconfirmedOrder();
+        assertThatThrownBy(() -> orders.reconcileReceipt(id)).isInstanceOf(InvalidStateException.class);
+
+        stopRetrying(id);
+        assertThatThrownBy(() -> orders.retryReceipt(id, RECEIVER)).isSameAs(UNAVAILABLE);
+        assertThatThrownBy(() -> orders.reconcileReceipt(id)).isInstanceOf(InvalidStateException.class);
+
+        // The receiver sends it again while Inventory is being asked
+        stopRetrying(id);
+        when(inventory.receiptPosted(id)).thenAnswer(call -> {
+            assertThatThrownBy(() -> orders.retryReceipt(id, RECEIVER)).isSameAs(UNAVAILABLE);
+            return false;
+        });
+        assertThatThrownBy(() -> orders.reconcileReceipt(id)).isInstanceOf(InvalidStateException.class);
+        assertThat(orders.findPurchaseOrderById(id).getStatus()).isEqualTo("RECEIVING");
+    }
+
+    @Test
+    void staleReconciliationCannotReopenAReplacementReceipt() {
+        String id = unconfirmedOrder();
+        stopRetrying(id);
+        when(inventory.receiptPosted(id)).thenAnswer(call -> {
+            // Another request finishes reconciliation while the first response is delayed.
+            assertThat(orders.reconcileReceipt(id).getStatus()).isEqualTo("PENDING");
+            assertThatThrownBy(() -> receive(id, "LOT-2")).isSameAs(UNAVAILABLE);
+            stopRetrying(id);
+            return false;
+        }).thenReturn(false);
+
+        assertThatThrownBy(() -> orders.reconcileReceipt(id)).isInstanceOf(InvalidStateException.class);
+        assertThat(orders.findPurchaseOrderById(id).getStatus()).isEqualTo("RECEIVING");
+        doNothing().when(inventory).receive(any());
+        assertThat(receive(id, "LOT-2").getStatus()).isEqualTo("RECEIVED");
+    }
+
+    @Test
     void schedulerScansEveryThirtySeconds() throws Exception {
         CronTrigger trigger = (CronTrigger) scheduler.getTrigger(TriggerKey.triggerKey("receipt-retry"));
         assertThat(trigger.getCronExpression()).isEqualTo("0/30 * * * * ?");
@@ -178,6 +249,19 @@ class ReceiptRetryTest {
     }
 
     private String unconfirmedOrder() {
+        String id = newOrder();
+        assertThatThrownBy(() -> receive(id, "LOT-1")).isSameAs(UNAVAILABLE);
+        return id;
+    }
+
+    private PurchaseOrderResponse receive(String id, String lotNumber) {
+        ReceiveItemRequest line = new ReceiveItemRequest();
+        line.setProductId("product-1");
+        line.setLotNumber(lotNumber);
+        return orders.receivePurchaseOrder(new ReceivePurchaseOrderCommand(id, List.of(line), RECEIVER));
+    }
+
+    private String newOrder() {
         SupplierEntity supplier = new SupplierEntity();
         supplier.setName("Retry supplier");
         PurchaseOrderItemRequest item = new PurchaseOrderItemRequest();
@@ -188,14 +272,11 @@ class ReceiptRetryTest {
         request.setSupplierId(supplierRepository.save(supplier).getId());
         request.setWarehouseId("warehouse-1");
         request.getItems().add(item);
-        String id = orders.createPurchaseOrder(request).getId();
+        return orders.createPurchaseOrder(request).getId();
+    }
 
-        ReceiveItemRequest line = new ReceiveItemRequest();
-        line.setProductId("product-1");
-        line.setLotNumber("LOT-1");
-        assertThatThrownBy(() -> orders.receivePurchaseOrder(new ReceivePurchaseOrderCommand(id, List.of(line), RECEIVER)))
-                .hasMessage("Inventory service is unavailable");
-        return id;
+    private void stopRetrying(String id) {
+        jdbc.update("UPDATE purchase_orders SET next_retry_at = NULL WHERE id = ?", id);
     }
 
     private void makeDue(String id) {

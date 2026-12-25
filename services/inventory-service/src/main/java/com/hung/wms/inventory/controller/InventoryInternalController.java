@@ -40,6 +40,11 @@ public class InventoryInternalController {
         return warehouses.findActiveByIdForShare(id).filter(w -> w.getId().equals(id)).isPresent();
     }
 
+    @GetMapping("/internal/receipts/{orderId}/posted")
+    public boolean receiptPosted(@PathVariable String orderId) {
+        return receipts.isPosted(orderId);
+    }
+
     // Trusts the receiver named in the receipt: only Purchasing knows the key
     @PostMapping("/internal/receipts")
     public String receive(@Valid @RequestBody InboundReceipt receipt,

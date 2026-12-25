@@ -65,4 +65,9 @@ public class PurchaseOrderController {
     public PurchaseOrderResponse retryReceipt(@PathVariable String id, @AuthenticationPrincipal AuthenticatedUser user) {
         return purchaseOrderService.retryReceipt(id, user);
     }
+
+    @PostMapping("/{id}/receive/reconcile")
+    public PurchaseOrderResponse reconcileReceipt(@PathVariable String id) {
+        return purchaseOrderService.reconcileReceipt(id);
+    }
 }

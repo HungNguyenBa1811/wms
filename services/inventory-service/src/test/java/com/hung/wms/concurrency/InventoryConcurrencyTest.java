@@ -12,6 +12,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -226,6 +227,22 @@ class InventoryConcurrencyTest extends ConcurrencyTestSupport {
         assertThat(lots).hasSize(1);
         assertThat(lots.get(0).getQuantity()).isEqualTo(expected);
         assertLotsMatchInventory(warehouse.getId(), product);
+    }
+
+    @Test
+    @DisplayName("Hỏi phiếu đã ghi kho chưa: chờ phiếu đang ghi dở rồi mới trả lời")
+    void postedCheckWaitsForAReceiptInProgress() {
+        String order = newReceipt(product, 5);
+        assertThat(inbound.isPosted(order)).isFalse();
+
+        HeldTransaction posting = holdTransaction(() -> receive(order));
+        AtomicBoolean posted = new AtomicBoolean();
+        Future<Void> check = async(() -> posted.set(inbound.isPosted(order)));
+
+        assertBlocked(check);
+        assertThat(posting.commit()).isNull();
+        assertThat(outcome(check)).isNull();
+        assertThat(posted).isTrue();
     }
 
     private String newReceipt(String productId, int quantity) {

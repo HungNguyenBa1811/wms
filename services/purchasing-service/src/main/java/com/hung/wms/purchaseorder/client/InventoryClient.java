@@ -27,6 +27,11 @@ public class InventoryClient {
                 .retrieve().body(Boolean.class));
     }
 
+    public boolean receiptPosted(String orderId) {
+        return inventory.call(client -> client.get().uri("/internal/receipts/{id}/posted", orderId)
+                .retrieve().body(Boolean.class));
+    }
+
     public void receive(InboundReceipt receipt) {
         String acknowledged = inventory.call(client -> {
             try {
