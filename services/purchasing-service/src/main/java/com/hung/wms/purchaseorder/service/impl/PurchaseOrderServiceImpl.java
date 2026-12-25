@@ -1,5 +1,7 @@
 package com.hung.wms.purchaseorder.service.impl;
 
+import com.hung.wms.common.config.ReceiptRetryProperties;
+import com.hung.wms.common.exception.AppException;
 import com.hung.wms.common.dto.response.PageResponse;
 import com.hung.wms.common.exception.BadRequestException;
 import com.hung.wms.common.exception.InvalidStateException;
@@ -37,12 +39,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+@Slf4j
 @Service
 public class PurchaseOrderServiceImpl implements PurchaseOrderService {
     @Autowired
@@ -63,7 +68,11 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
     @Autowired
     private TransactionTemplate transaction;
 
+    @Autowired
+    private ReceiptRetryProperties retry;
+
     private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final Limit RETRY_BATCH = Limit.of(100);
 
     @Autowired
     private PurchaseOrderMapper purchaseOrderMapper;
@@ -122,6 +131,48 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         return deliver(receipt);
     }
 
+    @Override
+    public void retryDueReceipts() {
+        purchaseOrderRepository.findIdsToRetry(PurchaseOrderStatus.RECEIVING, LocalDateTime.now(), RETRY_BATCH)
+                .forEach(this::retryDueReceipt);
+    }
+
+    private void retryDueReceipt(String id) {
+        try {
+            InboundReceipt receipt = transaction.execute(tx -> claimRetry(id));
+            if (receipt != null) deliver(receipt);
+        } catch (RuntimeException ex) {
+            transaction.executeWithoutResult(tx -> recordFailure(id, ex));
+        }
+    }
+
+    // Count the attempt and plan the next one before calling Inventory: another instance then skips this order,
+    // and a crash during the call still leaves it due later
+    private InboundReceipt claimRetry(String id) {
+        PurchaseOrderEntity order = lockedOrder(id);
+        LocalDateTime now = LocalDateTime.now();
+        if (order.getStatus() != PurchaseOrderStatus.RECEIVING
+                || order.getNextRetryAt() == null || order.getNextRetryAt().isAfter(now))
+            return null;
+        int attempt = order.getRetryCount() + 1;
+        order.setRetryCount(attempt);
+        order.setNextRetryAt(attempt < retry.maxAttempts()
+                ? now.plus(retry.firstDelay().multipliedBy(1L << attempt))
+                : null);
+        return pendingReceipt(order);
+    }
+
+    private void recordFailure(String id, RuntimeException failure) {
+        PurchaseOrderEntity order = lockedOrder(id);
+        // A manual retry finished it meanwhile
+        if (order.getStatus() == PurchaseOrderStatus.RECEIVED) return;
+        order.setLastError(failure instanceof AppException ? failure.getMessage() : "Unexpected error, see the log");
+        if (order.getStatus() == PurchaseOrderStatus.RECEIVING && order.getNextRetryAt() == null)
+            log.error("Purchase order {} needs a manual check: {} automatic attempts failed", id, order.getRetryCount(), failure);
+        else
+            log.warn("Automatic receipt of purchase order {} failed, attempt {}: {}", id, order.getRetryCount(), failure.toString());
+    }
+
     private PurchaseOrderEntity lockedOrder(String id) {
         return purchaseOrderRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Purchase order not found with id: " + id));
@@ -164,6 +215,9 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         }
         order.setPendingReceipt(JSON.writeValueAsString(receipt));
         order.setStatus(PurchaseOrderStatus.RECEIVING);
+        order.setRetryCount(0);
+        order.setNextRetryAt(LocalDateTime.now().plus(retry.firstDelay()));
+        order.setLastError(null);
         return receipt;
     }
 
@@ -177,6 +231,8 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
                         && JSON.writeValueAsString(receipt).equals(order.getPendingReceipt())) {
                     order.setPendingReceipt(null);
                     order.setStatus(PurchaseOrderStatus.PENDING);
+                    order.setNextRetryAt(null);
+                    order.setLastError(rejectedLot.getMessage());
                 }
                 return null;
             });
@@ -188,6 +244,8 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
                 throw new InvalidStateException("Cannot receive: purchase order is not PENDING", statusData(order));
             order.setStatus(PurchaseOrderStatus.RECEIVED);
             order.setPendingReceipt(null);
+            order.setNextRetryAt(null);
+            order.setLastError(null);
             order.setReceivedAt(LocalDateTime.now());
             order.setReceivedById(receipt.userId());
             order.setReceivedByUsername(receipt.username());

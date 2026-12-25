@@ -1,5 +1,6 @@
 package com.hung.wms.purchaseorder.service.impl;
 
+import com.hung.wms.common.config.ReceiptRetryProperties;
 import com.hung.wms.common.security.AuthenticatedUser;
 import com.hung.wms.common.exception.BadRequestException;
 import com.hung.wms.common.exception.InvalidStateException;
@@ -26,6 +27,7 @@ import com.hung.wms.purchaseorder.repository.PurchaseOrderRepository;
 import com.hung.wms.supplier.entity.SupplierEntity;
 import com.hung.wms.supplier.service.SupplierLookupService;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -44,6 +46,7 @@ import org.mockito.InjectMocks;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.quality.Strictness;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -83,6 +86,8 @@ class PurchaseOrderServiceImplTest {
     private TransactionTemplate transaction;
     @Mock
     private PurchaseOrderMapper purchaseOrderMapper;
+    @Spy
+    private ReceiptRetryProperties retry = new ReceiptRetryProperties("0/30 * * * * ?", Duration.ofMinutes(1), 5);
 
     @InjectMocks
     private PurchaseOrderServiceImpl purchaseOrderService;

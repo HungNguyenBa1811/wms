@@ -94,9 +94,31 @@ Quartz trong Inventory chạy lúc 1 giờ sáng, cộng các biến động `IN
 
 Muốn xem job chạy ngay, khởi động Inventory với `"--wms.report.daily-inbound-cron=0/30 * * * * ?"`.
 
+### Tự gửi lại phiếu nhận hàng
+
+Khi Inventory chưa xác nhận, PO giữ `RECEIVING` và Quartz trong Purchasing tự gửi lại đúng phiếu đã lưu. Job quét mỗi 30 giây.
+
+| Lần tự gửi lại | 1 | 2 | 3 | 4 | 5 |
+|---|---:|---:|---:|---:|---:|
+| Số phút sau khi bấm nhận hàng | 1 | 3 | 7 | 15 | 31 |
+
+- Sau lần 5, PO được coi là quá hạn. Job dừng, ghi log `ERROR` và giữ nguyên phiếu. Tìm bằng `GET /api/purchase-orders?status=RECEIVING`, dòng nào có `nextRetryAt` là `null` thì cần người kiểm tra. Người nhận ban đầu vẫn gửi lại bằng tay được.
+- Response của PO có `retryCount`, `nextRetryAt` và `lastError`.
+- Nếu lô bị từ chối vì khác hạn, PO về `PENDING` và `lastError` ghi lý do.
+- Đổi thông số trong `wms.receipt-retry` của Purchasing.
+
+DB đang giữ dữ liệu cần thêm cột trước khi chạy bản này. PO đã ở `RECEIVING` từ trước không được tự gửi lại, cần gửi bằng tay.
+
+```sql
+ALTER TABLE wms_purchasing.purchase_orders
+    ADD COLUMN retry_count INT NOT NULL DEFAULT 0,
+    ADD COLUMN next_retry_at DATETIME(6) NULL,
+    ADD COLUMN last_error TEXT NULL;
+```
+
 ### Quartz khi chạy nhiều instance
 
-Lịch của Inventory nằm trong các bảng `QRTZ_*` của schema `wms_inventory`. Các instance dùng chung schema tự chia việc, mỗi lượt chỉ một instance chạy. Khi một instance chết, instance còn lại nhận tiếp.
+Lịch của Inventory và Purchasing nằm trong các bảng `QRTZ_*` của schema từng service. Các instance dùng chung schema tự chia việc, mỗi lượt chỉ một instance chạy. Khi một instance chết, instance còn lại nhận tiếp, đo ngày 25/12 trên máy local khoảng 18 giây.
 
 - Thêm instance chỉ cần đổi cổng và dùng `validate`, `init.mode=never` như lệnh chạy Catalog thứ hai. Không cần thêm service hay cấu hình Quartz.
 - Đồng hồ các máy phải lệch nhau dưới một giây.
@@ -441,7 +463,7 @@ Response của category, product, warehouse, supplier, purchase order (và item)
 1. `PENDING` cho phép thêm item. Khi nhận, Purchasing khóa PO, kiểm tra lô, lấy số lượng từ đơn và lưu phiếu vào `pending_receipt` cùng trạng thái `RECEIVING`. Giao dịch này kết thúc trước khi gọi Inventory.
 2. Inventory dùng ID đơn làm mã phiếu vì mỗi PO chỉ nhận một lần. Khóa chính của `inventory_receipts` ngăn hai giao dịch cùng xử lý một mã. Ghi phiếu, cộng tổng, cộng lô và ghi biến động nằm trong cùng một giao dịch MySQL. Cùng mã và cùng dữ liệu trả lại xác nhận cũ, khác dữ liệu bị từ chối.
 3. Khi nhận đúng mã xác nhận, Purchasing khóa lại đơn, ghi `RECEIVED`, người nhận, thời điểm xác nhận và xóa phiếu tạm. Nếu Inventory từ chối vì lô cùng số có hạn khác, toàn bộ giao dịch kho rollback và PO về `PENDING` để sửa.
-4. Nếu mất kết nối hoặc chưa ghi được xác nhận, đơn giữ `RECEIVING` và chặn sửa item. Người nhận ban đầu có thể gửi lại cùng nội dung hoặc gọi `POST /api/purchase-orders/{id}/receive/retry` để dùng phiếu đã lưu. Kiểm tra trạng thái đơn trước khi thử lại. Chưa có tác vụ tự động thử lại.
+4. Nếu mất kết nối hoặc chưa ghi được xác nhận, đơn giữ `RECEIVING` và chặn sửa item. Người nhận ban đầu có thể gửi lại cùng nội dung hoặc gọi `POST /api/purchase-orders/{id}/receive/retry` để dùng phiếu đã lưu. Kiểm tra trạng thái đơn trước khi thử lại. Chưa có tác vụ tự động thử lại. Purchasing cũng [tự gửi lại](#tự-gửi-lại-phiếu-nhận-hàng) tối đa 5 lần.
 
 - PO đã `RECEIVED` không thể thêm item hay receive lại (409).
 - PO phải có ít nhất một item mới được receive (400).

@@ -9,7 +9,7 @@ Khi mất kết nối, Purchasing có thể không biết Inventory đã cộng 
 | Cách xử lý | Khi Inventory đã ghi kho nhưng Purchasing gặp lỗi |
 |---|---|
 | Bọc lời gọi HTTP trong `@Transactional` của Purchasing | Rollback chỉ tác động lên đơn. Kho đã thay đổi và khóa PO còn bị giữ trong lúc chờ mạng. |
-| Lưu phiếu, gọi REST và cho thử lại cùng mã | Purchasing giữ phiếu ở `RECEIVING`. Inventory nhận diện phiếu cũ và trả lại xác nhận. Người nhận chủ động thử lại. |
+| Lưu phiếu, gọi REST và cho thử lại cùng mã | Purchasing giữ phiếu ở `RECEIVING`. Inventory nhận diện phiếu cũ và trả lại xác nhận. Job tự gửi lại 5 lần, người nhận cũng có thể tự thử lại. |
 | Ghi sự kiện bằng transactional outbox và xử lý bất đồng bộ | Có thể tự gửi lại sau sự cố. Cần tiến trình chuyển sự kiện, cơ chế chống xử lý trùng và theo dõi xác nhận. |
 | Saga có bước bù trừ | Cần thêm nghiệp vụ đảo biến động, kể cả trường hợp hàng đã được sử dụng. Hiện WMS chỉ cần hoàn tất phiếu đã nhận. |
 
@@ -28,7 +28,7 @@ WMS dùng REST với phiếu đã lưu. Trong khoảng thời gian từ lúc kho
 | Trạng thái | Thao tác |
 |---|---|
 | `PENDING` | Gửi `POST /api/purchase-orders/{id}/receive` kèm lô. Nếu Inventory xác nhận lô trùng số nhưng khác hạn, giao dịch kho rollback và đơn trở về trạng thái này để sửa. |
-| `RECEIVING` | Người nhận ban đầu gọi `POST /api/purchase-orders/{id}/receive/retry` với JWT, không cần body. Không được đổi lô hay thêm dòng hàng. |
+| `RECEIVING` | Khi còn `nextRetryAt`, hệ thống sẽ [tự gửi lại](../README.md#tự-gửi-lại-phiếu-nhận-hàng). Người nhận ban đầu cũng có thể gọi `POST /api/purchase-orders/{id}/receive/retry` với JWT, không cần body. Không được đổi lô hay thêm dòng hàng. |
 | `RECEIVED` | Đơn đã hoàn tất. Gọi nhận tiếp hoặc retry trả 409. |
 
 Khi kiểm tra khôi phục sau khi khởi động lại, dùng `ddl-auto=validate` và `spring.sql.init.mode=never` trên các schema đã khởi tạo. Cấu hình UAT mặc định tạo lại bảng, xóa cả phiếu đang chờ và lịch sử chống cộng trùng.

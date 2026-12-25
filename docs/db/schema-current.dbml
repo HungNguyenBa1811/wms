@@ -103,6 +103,9 @@ Table wms_purchasing.purchase_orders {
   supplier_id varchar(255) [not null]
   warehouse_id varchar(255) [not null]
   pending_receipt longtext
+  retry_count int [not null, default: 0]
+  next_retry_at datetime [note: 'null khi RECEIVING: het luot tu gui lai']
+  last_error text
   status wms_purchasing.purchase_order_status [not null]
   received_at datetime
   received_by_id varchar(255) [note: 'id user (wms_identity.users), chep tu JWT, khong FK']

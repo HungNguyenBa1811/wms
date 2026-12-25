@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.ColumnDefault;
 
 @Getter
 @Setter
@@ -32,6 +33,17 @@ public class PurchaseOrderEntity extends BaseEntity {
     // Set only while RECEIVING
     @Column(name = "pending_receipt", columnDefinition = "LONGTEXT")
     private String pendingReceipt;
+
+    @ColumnDefault("0")
+    @Column(name = "retry_count", nullable = false)
+    private int retryCount;
+
+    // Null while RECEIVING: no automatic attempt left, someone has to check the order
+    @Column(name = "next_retry_at")
+    private LocalDateTime nextRetryAt;
+
+    @Column(name = "last_error", columnDefinition = "TEXT")
+    private String lastError;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
