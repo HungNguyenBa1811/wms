@@ -12,6 +12,9 @@ public class PurchaseOrderResponse {
     private String id, supplierId, warehouseId, status;
     private LocalDateTime createdAt;
     private String createdBy;
+    private int retryCount;
+    private LocalDateTime nextRetryAt;
+    private String lastError;
     private LocalDateTime receivedAt;
     private ReceivedByResponse receivedBy;
     private List<PurchaseOrderItemResponse> items = new ArrayList<>();

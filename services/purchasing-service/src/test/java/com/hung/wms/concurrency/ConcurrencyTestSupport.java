@@ -49,6 +49,7 @@ import static org.assertj.core.api.Assertions.fail;
         properties = {
                 "spring.datasource.url=jdbc:mysql://localhost:3306/${wms.test.schema:wms}_purchasing_test?createDatabaseIfNotExist=true",
                 "spring.jpa.show-sql=false",
+                "spring.quartz.auto-startup=false",
                 "eureka.client.enabled=false"
         }
 )

@@ -30,4 +30,9 @@ public class InboundReceiptService {
 
         posting.post(receipt);
     }
+
+    @Transactional
+    public boolean isPosted(String orderId) {
+        return receipts.findByIdForUpdate(orderId).isPresent();
+    }
 }

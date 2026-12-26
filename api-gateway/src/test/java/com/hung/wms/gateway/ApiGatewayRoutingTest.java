@@ -79,7 +79,7 @@ class ApiGatewayRoutingTest {
     }
 
     @Test
-    @DisplayName("/api/auth/** không cần token -> chuyển sang identity-service")
+    @DisplayName("/api/auth/login không cần token -> chuyển sang identity-service")
     void authGoesToIdentityWithoutToken() throws Exception {
         mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isOk())
@@ -96,6 +96,14 @@ class ApiGatewayRoutingTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isOk());
         assertThat(identityCalls).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("/api/auth/register không token -> 401 ở gateway, identity không nhận request")
+    void registerWithoutTokenStoppedAtGateway() throws Exception {
+        mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnauthorized());
+        assertThat(identityCalls).isEmpty();
     }
 
     @Test

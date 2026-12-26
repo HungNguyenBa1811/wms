@@ -8,8 +8,10 @@ import com.hung.wms.purchaseorder.client.InboundReceipt;
 import com.hung.wms.purchaseorder.entity.PurchaseOrderEntity;
 import com.hung.wms.purchaseorder.mapper.PurchaseOrderMapper;
 import com.hung.wms.supplier.entity.SupplierEntity;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -107,6 +109,38 @@ class PurchaseOrderConcurrencyTest extends ConcurrencyTestSupport {
         ArgumentCaptor<InboundReceipt> sent = ArgumentCaptor.forClass(InboundReceipt.class);
         verify(inventory, times(2)).receive(sent.capture());
         assertThat(sent.getAllValues().get(1)).isEqualTo(sent.getAllValues().get(0));
+    }
+
+    @Test
+    @DisplayName("Hai worker và một người cùng gửi lại 1 PO: worker chỉ gửi 1 lần, PO được nhận đúng 1 lần")
+    void workersAndManualRetryOnTheSameOrder() {
+        String id = newPurchaseOrder(supplier.getId(), warehouse, List.of(itemRequest(product, 5)));
+        AuthenticatedUser receiver = new AuthenticatedUser(SEED_USER_ID, SEED_USERNAME, "ADMIN");
+        AtomicInteger calls = new AtomicInteger();
+        doAnswer(call -> {
+            if (calls.incrementAndGet() == 1) throw new AppException(HttpStatus.SERVICE_UNAVAILABLE, "lost ACK");
+            Thread.sleep(500);
+            return null;
+        }).when(inventory).receive(argThat(receipt -> receipt != null && receipt.orderId().equals(id)));
+        assertThatThrownBy(() -> receive(id)).hasMessage("lost ACK");
+        transactionTemplate.executeWithoutResult(tx ->
+                purchaseOrderRepository.findByIdForUpdate(id).orElseThrow().setNextRetryAt(LocalDateTime.now().minusSeconds(1)));
+
+        List<Throwable> workers = outcomes(runTogether(List.of(
+                purchaseOrderService::retryDueReceipts, purchaseOrderService::retryDueReceipts,
+                () -> {
+                    try {
+                        purchaseOrderService.retryReceipt(id, receiver);
+                    } catch (InvalidStateException alreadyReceived) {
+                        // 409 when a worker confirms first
+                    }
+                })));
+
+        assertThat(workers).containsOnlyNulls();
+        assertThat(status(id)).isEqualTo("RECEIVED");
+        assertThat(purchaseOrderService.findPurchaseOrderById(id).getRetryCount()).isLessThanOrEqualTo(1);
+        // First request, at most one worker, at most one manual retry
+        assertThat(calls.get()).isBetween(2, 3);
     }
 
     // ---------- Add item (lock PO + check trùng product) ----------

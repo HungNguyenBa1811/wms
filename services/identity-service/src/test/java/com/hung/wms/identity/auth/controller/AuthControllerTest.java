@@ -1,5 +1,7 @@
 package com.hung.wms.identity.auth.controller;
 
+import com.hung.wms.common.security.AuthenticatedUser;
+import com.hung.wms.identity.auth.dto.request.ChangePasswordRequest;
 import com.hung.wms.identity.auth.dto.request.LoginRequest;
 import com.hung.wms.identity.auth.dto.request.RegisterRequest;
 import com.hung.wms.identity.auth.dto.response.TokenResponse;
@@ -12,16 +14,23 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.AuthorityUtils;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// /api/auth/** is permitAll: no @WithMockUser here
+// Login is public, register needs ADMIN
 @WebMvcTest(AuthController.class)
 @DisplayName("AuthController (@WebMvcTest)")
 class AuthControllerTest extends ControllerSliceTestSupport {
@@ -33,6 +42,7 @@ class AuthControllerTest extends ControllerSliceTestSupport {
     private AuthService authService;
 
     @Test
+    @WithMockUser(roles = "ADMIN")
     @DisplayName("POST /api/auth/register -> 201, không trả password")
     void register() throws Exception {
         // given
@@ -51,6 +61,7 @@ class AuthControllerTest extends ControllerSliceTestSupport {
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
     @DisplayName("POST /api/auth/register trùng username -> 409")
     void registerDuplicate() throws Exception {
         // given
@@ -63,6 +74,7 @@ class AuthControllerTest extends ControllerSliceTestSupport {
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
     @DisplayName("POST /api/auth/register password quá 72 byte UTF-8 -> 400")
     void registerPasswordTooLong() throws Exception {
         // given: 40 Vietnamese characters = 80 bytes in UTF-8
@@ -73,6 +85,23 @@ class AuthControllerTest extends ControllerSliceTestSupport {
         mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(errorResponse(400, "Validation failed", "/api/auth/register"))
                 .andExpect(jsonPath("$.detail[0]").value(startsWith("password: Password must be at most 72 bytes")));
+        verifyNoInteractions(authService);
+    }
+
+    @Test
+    @DisplayName("POST /api/auth/register không token -> 401")
+    void registerWithoutToken() throws Exception {
+        mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(REGISTER_BODY))
+                .andExpect(errorResponse(401, "Authentication is required", "/api/auth/register"));
+        verifyNoInteractions(authService);
+    }
+
+    @Test
+    @WithMockUser(roles = "STAFF")
+    @DisplayName("POST /api/auth/register bằng STAFF -> 403")
+    void registerAsStaff() throws Exception {
+        mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(REGISTER_BODY))
+                .andExpect(errorResponse(403, "You do not have permission to access this resource", "/api/auth/register"));
         verifyNoInteractions(authService);
     }
 
@@ -110,6 +139,37 @@ class AuthControllerTest extends ControllerSliceTestSupport {
         mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content("{\"username\": \"admin\"}"))
                 .andExpect(errorResponse(400, "Validation failed", "/api/auth/login"))
                 .andExpect(jsonPath("$.detail[0]").value("password: Password is required"));
+        verifyNoInteractions(authService);
+    }
+
+    @Test
+    @DisplayName("PUT /api/auth/password -> 204, đổi cho đúng user trong token")
+    void changePassword() throws Exception {
+        mockMvc.perform(put("/api/auth/password").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\": \"staff\", \"newPassword\": \"password123\"}")
+                        .with(authentication(UsernamePasswordAuthenticationToken.authenticated(
+                                new AuthenticatedUser("user-2", "staff", "STAFF"), null,
+                                AuthorityUtils.createAuthorityList("ROLE_STAFF")))))
+                .andExpect(status().isNoContent());
+        verify(authService).changePassword(eq("staff"), any(ChangePasswordRequest.class));
+    }
+
+    @Test
+    @WithMockUser
+    @DisplayName("PUT /api/auth/password mật khẩu mới quá ngắn -> 400")
+    void changePasswordTooShort() throws Exception {
+        mockMvc.perform(put("/api/auth/password").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\": \"staff\", \"newPassword\": \"short\"}"))
+                .andExpect(errorResponse(400, "Validation failed", "/api/auth/password"));
+        verifyNoInteractions(authService);
+    }
+
+    @Test
+    @DisplayName("PUT /api/auth/password không token -> 401")
+    void changePasswordWithoutToken() throws Exception {
+        mockMvc.perform(put("/api/auth/password").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\": \"staff\", \"newPassword\": \"password123\"}"))
+                .andExpect(errorResponse(401, "Authentication is required", "/api/auth/password"));
         verifyNoInteractions(authService);
     }
 }

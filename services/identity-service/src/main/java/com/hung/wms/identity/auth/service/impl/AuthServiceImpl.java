@@ -1,10 +1,13 @@
 package com.hung.wms.identity.auth.service.impl;
 
+import com.hung.wms.identity.auth.dto.request.ChangePasswordRequest;
 import com.hung.wms.identity.auth.dto.request.LoginRequest;
 import com.hung.wms.identity.auth.dto.request.RegisterRequest;
 import com.hung.wms.identity.auth.dto.response.TokenResponse;
 import com.hung.wms.identity.auth.service.AuthService;
+import com.hung.wms.common.exception.BadRequestException;
 import com.hung.wms.common.exception.ResourceDuplicateException;
+import com.hung.wms.common.exception.ResourceNotFoundException;
 import com.hung.wms.identity.common.security.UserPrincipal;
 import com.hung.wms.identity.common.security.service.JwtIssuer;
 import com.hung.wms.identity.user.dto.response.UserResponse;
@@ -62,5 +65,16 @@ public class AuthServiceImpl implements AuthService {
         TokenResponse response = new TokenResponse();
         response.setAccessToken(jwtIssuer.generateToken(user));
         return response;
+    }
+
+    @Override
+    @Transactional
+    public void changePassword(String username, ChangePasswordRequest request) {
+        UserEntity user = userService.findByUsername(username)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + username));
+        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword()))
+            throw new BadRequestException("Current password is incorrect");
+        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        userService.save(user);
     }
 }

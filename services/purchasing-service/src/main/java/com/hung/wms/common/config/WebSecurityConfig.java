@@ -33,6 +33,7 @@ public class WebSecurityConfig {
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/internal/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/purchase-orders/*/receive/reconcile").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, MASTER_DATA).hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, MASTER_DATA).hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, MASTER_DATA).hasRole("ADMIN")

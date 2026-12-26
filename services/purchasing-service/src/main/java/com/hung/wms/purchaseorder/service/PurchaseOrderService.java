@@ -13,6 +13,8 @@ public interface PurchaseOrderService {
     PurchaseOrderResponse addPurchaseOrderItem(String id, PurchaseOrderItemRequest request);
     PurchaseOrderResponse receivePurchaseOrder(ReceivePurchaseOrderCommand command);
     PurchaseOrderResponse retryReceipt(String id, AuthenticatedUser user);
+    PurchaseOrderResponse reconcileReceipt(String id);
+    void retryDueReceipts();
     PageResponse<PurchaseOrderResponse> findAllPurchaseOrders(PurchaseOrderSearchRequest request, Pageable pageable);
     PurchaseOrderResponse findPurchaseOrderById(String id);
 }

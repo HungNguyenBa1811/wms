@@ -1,11 +1,14 @@
 package com.hung.wms.purchaseorder.service.impl;
 
+import com.hung.wms.common.config.ReceiptRetryProperties;
+import com.hung.wms.common.exception.AppException;
 import com.hung.wms.common.dto.response.PageResponse;
 import com.hung.wms.common.exception.BadRequestException;
 import com.hung.wms.common.exception.InvalidStateException;
 import com.hung.wms.common.exception.LotExpiryMismatchException;
 import com.hung.wms.common.exception.ResourceNotFoundException;
 import com.hung.wms.common.security.AuthenticatedUser;
+import com.hung.wms.common.util.LotNumbers;
 import com.hung.wms.purchaseorder.client.CatalogClient;
 import com.hung.wms.purchaseorder.client.InboundReceipt;
 import com.hung.wms.purchaseorder.client.InboundReceipt.LotReceipt;
@@ -37,12 +40,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+@Slf4j
 @Service
 public class PurchaseOrderServiceImpl implements PurchaseOrderService {
     @Autowired
@@ -63,7 +69,11 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
     @Autowired
     private TransactionTemplate transaction;
 
+    @Autowired
+    private ReceiptRetryProperties retry;
+
     private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final Limit RETRY_BATCH = Limit.of(100);
 
     @Autowired
     private PurchaseOrderMapper purchaseOrderMapper;
@@ -118,8 +128,87 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
 
     @Override
     public PurchaseOrderResponse retryReceipt(String id, AuthenticatedUser user) {
-        InboundReceipt receipt = transaction.execute(tx -> pendingReceipt(lockedOrder(id), user));
+        InboundReceipt receipt = transaction.execute(tx -> {
+            PurchaseOrderEntity order = lockedOrder(id);
+            InboundReceipt pending = pendingReceipt(order, user);
+            postponeRetry(order);
+            return pending;
+        });
         return deliver(receipt);
+    }
+
+    @Override
+    public void retryDueReceipts() {
+        purchaseOrderRepository.findIdsToRetry(PurchaseOrderStatus.RECEIVING, LocalDateTime.now(), RETRY_BATCH)
+                .forEach(this::retryDueReceipt);
+    }
+
+    private void retryDueReceipt(String id) {
+        try {
+            InboundReceipt receipt = transaction.execute(tx -> claimRetry(id));
+            if (receipt != null) deliver(receipt);
+        } catch (RuntimeException ex) {
+            log.warn("Automatic receipt of purchase order {} failed", id, ex);
+        }
+    }
+
+    // Count the attempt and plan the next one before calling Inventory: another instance then skips this order,
+    // and a crash during the call still leaves it due later
+    private InboundReceipt claimRetry(String id) {
+        PurchaseOrderEntity order = lockedOrder(id);
+        LocalDateTime now = LocalDateTime.now();
+        if (order.getStatus() != PurchaseOrderStatus.RECEIVING
+                || order.getNextRetryAt() == null || order.getNextRetryAt().isAfter(now))
+            return null;
+        if (order.getRetryCount() >= retry.maxAttempts()) {
+            order.setNextRetryAt(null);
+            log.error("Purchase order {} needs a manual check: {} automatic attempts failed", id, order.getRetryCount());
+            return null;
+        }
+        int attempt = order.getRetryCount() + 1;
+        order.setRetryCount(attempt);
+        // After the last attempt wait once more before giving up: Inventory may still be posting it
+        order.setNextRetryAt(now.plus(attempt < retry.maxAttempts()
+                ? retry.firstDelay().multipliedBy(1L << attempt)
+                : retry.firstDelay()));
+        return pendingReceipt(order);
+    }
+
+    // A user is sending the receipt now: keep the job and reconcileReceipt away until the answer is known
+    private void postponeRetry(PurchaseOrderEntity order) {
+        LocalDateTime earliest = LocalDateTime.now().plus(retry.firstDelay());
+        if (order.getNextRetryAt() == null || order.getNextRetryAt().isBefore(earliest))
+            order.setNextRetryAt(earliest);
+    }
+
+    @Override
+    public PurchaseOrderResponse reconcileReceipt(String id) {
+        InboundReceipt receipt = transaction.execute(tx -> pendingReceipt(unansweredOrder(id)));
+        if (inventory.receiptPosted(id)) return confirm(receipt);
+        return transaction.execute(tx -> {
+            // Checked again: the receiver may have sent it meanwhile
+            PurchaseOrderEntity order = unansweredOrder(id);
+            if (!receipt.equals(pendingReceipt(order)))
+                throw new InvalidStateException("Receipt changed during reconciliation", statusData(order));
+            reopen(order);
+            return purchaseOrderMapper.toResponse(order);
+        });
+    }
+
+    private PurchaseOrderEntity unansweredOrder(String id) {
+        PurchaseOrderEntity order = lockedOrder(id);
+        if (order.getStatus() != PurchaseOrderStatus.RECEIVING)
+            throw new InvalidStateException("No receipt awaiting confirmation", statusData(order));
+        if (order.getNextRetryAt() != null)
+            throw new InvalidStateException("Receipt is still being sent, reconcile after the automatic attempts stop",
+                    statusData(order));
+        return order;
+    }
+
+    private void reopen(PurchaseOrderEntity order) {
+        order.setPendingReceipt(null);
+        order.setNextRetryAt(null);
+        order.setStatus(PurchaseOrderStatus.PENDING);
     }
 
     private PurchaseOrderEntity lockedOrder(String id) {
@@ -160,34 +249,47 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         if (order.getStatus() == PurchaseOrderStatus.RECEIVING) {
             if (!receipt.equals(pendingReceipt(order, user)))
                 throw new InvalidStateException("Cannot change an unconfirmed receipt", statusData(order));
+            postponeRetry(order);
             return receipt;
         }
         order.setPendingReceipt(JSON.writeValueAsString(receipt));
         order.setStatus(PurchaseOrderStatus.RECEIVING);
+        order.setRetryCount(0);
+        order.setNextRetryAt(LocalDateTime.now().plus(retry.firstDelay()));
+        order.setLastError(null);
         return receipt;
     }
 
     private PurchaseOrderResponse deliver(InboundReceipt receipt) {
         try {
             inventory.receive(receipt);
-        } catch (LotExpiryMismatchException rejectedLot) {
+            return confirm(receipt);
+        } catch (RuntimeException ex) {
             transaction.execute(tx -> {
-                PurchaseOrderEntity order = lockedOrder(receipt.orderId());
-                if (order.getStatus() == PurchaseOrderStatus.RECEIVING
-                        && JSON.writeValueAsString(receipt).equals(order.getPendingReceipt())) {
-                    order.setPendingReceipt(null);
-                    order.setStatus(PurchaseOrderStatus.PENDING);
-                }
+                recordFailure(receipt, ex);
                 return null;
             });
-            throw rejectedLot;
+            throw ex;
         }
+    }
+
+    private void recordFailure(InboundReceipt receipt, RuntimeException failure) {
+        PurchaseOrderEntity order = lockedOrder(receipt.orderId());
+        // Someone else already settled this receipt
+        if (order.getStatus() != PurchaseOrderStatus.RECEIVING || !receipt.equals(pendingReceipt(order))) return;
+        order.setLastError(failure instanceof AppException ? failure.getMessage() : "Unexpected error, see the log");
+        if (failure instanceof LotExpiryMismatchException) reopen(order);
+    }
+
+    private PurchaseOrderResponse confirm(InboundReceipt receipt) {
         return transaction.execute(tx -> {
             PurchaseOrderEntity order = lockedOrder(receipt.orderId());
             if (order.getStatus() != PurchaseOrderStatus.RECEIVING || !receipt.equals(pendingReceipt(order)))
                 throw new InvalidStateException("Cannot receive: purchase order is not PENDING", statusData(order));
             order.setStatus(PurchaseOrderStatus.RECEIVED);
             order.setPendingReceipt(null);
+            order.setNextRetryAt(null);
+            order.setLastError(null);
             order.setReceivedAt(LocalDateTime.now());
             order.setReceivedById(receipt.userId());
             order.setReceivedByUsername(receipt.username());
@@ -243,7 +345,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
                 throw new BadRequestException("Missing lot for product " + productId);
             receipts.add(LotReceipt.builder()
                     .productId(productId)
-                    .lotNumber(line.getLotNumber())
+                    .lotNumber(LotNumbers.normalize(line.getLotNumber()))
                     .expiryDate(line.getExpiryDate())
                     .quantity(item.getQuantity())
                     .build());

@@ -1,8 +1,18 @@
-# WMS – Kiến trúc và quá trình tách dịch vụ
+# WMS - Kiến trúc và quá trình tách dịch vụ
 
-*Cập nhật ngày 22/12/2026.*
+*Cập nhật ngày 25/12/2026.*
 
 WMS chạy bốn service nghiệp vụ sau API Gateway. [Sơ đồ hiện tại](db/schema-current.dbml) thể hiện quyền sở hữu dữ liệu. [Hướng dẫn chạy dự án](../README.md) có các cổng và cấu hình local.
+
+## Bổ sung ngày 24-25/12
+
+- **Eureka và LoadBalancer.** Gateway và client nội bộ gọi service theo tên. Catalog, Inventory và Purchasing chạy được nhiều instance.
+- **Quartz.** Inventory tạo báo cáo nhập kho hằng ngày, Purchasing tự gửi lại phiếu chưa được xác nhận. Lịch nằm trong MySQL nên các instance chia việc với nhau.
+- **PO quá hạn.** Sau 5 lần gửi lại, `ADMIN` đối soát với Inventory để đưa đơn về `RECEIVED` hoặc `PENDING`.
+- **Số lô.** Được viết hoa, bỏ khoảng trắng hai đầu và so sánh chính xác từng ký tự.
+- **Tài khoản.** Chỉ `ADMIN` tạo được tài khoản, người dùng tự đổi mật khẩu.
+
+Chi tiết và cách chạy nằm trong [README](../README.md).
 
 ## Sau review ngày 22/12
 
@@ -16,7 +26,7 @@ Trước Mốc 2, WMS là một ứng dụng Spring Boot chạy ở cổng `8080
 
 Cách chuyển đổi được chọn là tách lần lượt từng nhóm nghiệp vụ theo Strangler Pattern. Sau mỗi lần tách, Gateway chuyển các đường dẫn tương ứng sang service mới. Client tiếp tục dùng các URL cũ. Bộ Postman được chạy lại sau từng bước để kiểm tra các luồng nghiệp vụ từ phía người dùng.
 
-## Mốc 2 – Tổ chức lại dự án, tách Identity và đưa API qua Gateway
+## Mốc 2 - Tổ chức lại dự án, tách Identity và đưa API qua Gateway
 
 **Hoàn thành ngày 15/12/2026.** Mục tiêu kiểm chứng của mốc này là người dùng có thể đăng nhập ở Identity rồi dùng token đó gọi API của monolith qua cùng một cổng.
 
@@ -38,9 +48,9 @@ Dùng Spring Cloud Gateway Server WebMVC với định tuyến tĩnh. Ở cuối
 
 Đã chạy đồng thời Gateway, Identity và monolith, đăng nhập qua cổng `8080` rồi chạy toàn bộ collection. Mốc này còn hai vấn đề được xử lý tiếp ở Mốc 3. Gateway trả lỗi 500 mặc định khi mất kết nối tới service phía sau và các lời gọi chưa có thời gian chờ rõ ràng.
 
-Có thể đối chiếu [sơ đồ dữ liệu sau Mốc 2](db/schema-moc2.dbml) và các commit `98103ff`, `5944d31`, `abd7d02`, `00a9f93`, `d0847f4`.
+Có thể đối chiếu các commit `98103ff`, `5944d31`, `abd7d02`, `00a9f93`, `d0847f4`.
 
-## Mốc 3 – Tách Catalog rồi tách Inventory
+## Mốc 3 - Tách Catalog rồi tách Inventory
 
 **Hoàn thành ngày 17/12/2026.** Hai lần tách được thực hiện nối tiếp để kiểm tra riêng ảnh hưởng của việc chuyển sản phẩm và việc chuyển tồn kho.
 
@@ -52,21 +62,21 @@ Sau đó, chuyển toàn bộ Category và Product sang [catalog-service](../ser
 
 Khi tạo PO, monolith gom toàn bộ ID sản phẩm và gửi một lần tới `POST /internal/products/active-ids` của Catalog. Sản phẩm thiếu hoặc đã xóa mềm khiến yêu cầu trả 404. Khi thêm dòng hàng, monolith kiểm tra trùng sản phẩm trong đơn trước khi gọi Catalog. Đọc lại đơn dùng ID đã lưu. Gateway chuyển `/api/categories/**` và `/api/products/**` sang Catalog.
 
-Ở thời điểm này, kho và PO vẫn cùng nằm trong monolith. Catalog gọi monolith để kiểm tra cả tồn kho lẫn đơn đang mở trước khi xóa sản phẩm. Đã kiểm tra [trạng thái trung gian sau khi tách Catalog](db/schema-catalog.dbml) với bốn tiến trình, bao gồm 15 lượt tạo PO đồng thời với xóa sản phẩm. Mỗi lượt chỉ một thao tác thành công.
+Ở thời điểm này, kho và PO vẫn cùng nằm trong monolith. Catalog gọi monolith để kiểm tra cả tồn kho lẫn đơn đang mở trước khi xóa sản phẩm. Đã kiểm tra trạng thái trung gian sau khi tách Catalog với bốn tiến trình, bao gồm 15 lượt tạo PO đồng thời với xóa sản phẩm. Mỗi lượt chỉ một thao tác thành công.
 
 ### 5. Chuyển kho, lô và lịch sử biến động sang Inventory Service
 
 Chuyển Warehouse, Inventory, Inventory Lot và Stock Movement sang [inventory-service](../services/inventory-service/) ở cổng `8083`. Inventory tiếp quản dữ liệu mẫu, các truy vấn tồn kho, thứ tự xuất lô hết hạn trước (FEFO), cập nhật số lượng và ghi lịch sử nhập hàng. PO trong monolith chuyển từ tham chiếu `WarehouseEntity` sang cột `warehouse_id`. Khi tạo đơn, monolith kiểm tra nhà cung cấp trong schema của mình, kiểm tra kho qua `GET /internal/warehouses/{id}/active` và kiểm tra sản phẩm qua Catalog.
 
-[Sau Mốc 3](db/schema-moc3.dbml), hệ thống chạy năm tiến trình với các cổng dưới đây. Mốc 4 thay monolith ở cổng 8090 bằng Purchasing ở cổng 8084.
+Sau Mốc 3, hệ thống chạy năm tiến trình với các cổng dưới đây. Mốc 4 thay monolith ở cổng 8090 bằng Purchasing ở cổng 8084.
 
 | Ứng dụng | Cổng | Schema và bảng sở hữu | Đường dẫn công khai |
 |---|---:|---|---|
 | API Gateway | 8080 | Không lưu dữ liệu nghiệp vụ | Cổng vào của client |
-| Identity | 8081 | `wms_identity` — `users` | `/api/auth/**` |
-| Catalog | 8082 | `wms_catalog` — `categories`, `products` | `/api/categories/**`, `/api/products/**` |
-| Inventory | 8083 | `wms_inventory` — `warehouses`, `inventory`, `stock_movements`, `inventory_receipts` | `/api/warehouses/**`, `/api/inventory/**`, `/api/inventory-lots/**`, `/api/stock-movements/**` |
-| Monolith | 8090 | `wms` — `suppliers`, `purchase_orders`, `purchase_order_items` | `/api/suppliers/**`, `/api/purchase-orders/**` |
+| Identity | 8081 | `wms_identity` - `users` | `/api/auth/**` |
+| Catalog | 8082 | `wms_catalog` - `categories`, `products` | `/api/categories/**`, `/api/products/**` |
+| Inventory | 8083 | `wms_inventory` - `warehouses`, `inventory`, `stock_movements`, `inventory_receipts` | `/api/warehouses/**`, `/api/inventory/**`, `/api/inventory-lots/**`, `/api/stock-movements/**` |
+| Monolith | 8090 | `wms` - `suppliers`, `purchase_orders`, `purchase_order_items` | `/api/suppliers/**`, `/api/purchase-orders/**` |
 
 ### 6. Giữ quy tắc xóa mềm khi dữ liệu nằm ở nhiều service
 
@@ -82,7 +92,7 @@ Các ứng dụng gọi trực tiếp nhau bằng Spring `RestClient` qua [Servi
 
 Thời gian chờ kết nối là 1 giây. Thời gian chờ đọc phản hồi là 3 giây giữa các service và 6 giây tại Gateway. Đã bổ sung xử lý lỗi kết nối để client nhận HTTP 503 theo cấu trúc `ErrorResponse`. Lỗi nghiệp vụ đã xác định, chẳng hạn lô có hạn sử dụng khác, vẫn trả 409 kèm thông tin cần sửa.
 
-## Phần Mốc 4 đã thực hiện sớm – Nhận hàng và thử lại an toàn
+## Phần Mốc 4 đã thực hiện sớm - Nhận hàng và thử lại an toàn
 
 Sau khi tách Inventory, một giao dịch JPA trong monolith chỉ có thể thay đổi dữ liệu của PO. Nếu Inventory đã cộng hàng nhưng phản hồi bị mất, client không thể dựa vào lỗi mạng để kết luận rằng kho chưa nhận hàng. Vì vậy, luồng `POST /api/purchase-orders/{id}/receive` được chia thành ba giao dịch cục bộ.
 
@@ -90,7 +100,7 @@ Sau khi tách Inventory, một giao dịch JPA trong monolith chỉ có thể th
 2. **Inventory ghi kho.** Purchasing gửi phiếu tới `POST /internal/receipts`. Vì mỗi PO hiện chỉ nhận một lần, [InboundReceiptService](../services/inventory-service/src/main/java/com/hung/wms/inventory/service/InboundReceiptService.java) dùng `order_id` làm khóa chính của `inventory_receipts`. Giao dịch đầu tiên ghi phiếu, cộng số lượng vào lô và tạo biến động `IN`. Các thao tác này cùng thành công hoặc cùng rollback. Nếu nhận lại đúng phiếu đã ghi, Inventory xác nhận lại mã đơn và giữ nguyên số lượng. Nếu cùng mã nhưng khác nội dung, Inventory từ chối.
 3. **Monolith xác nhận đơn.** Khi nhận đúng mã xác nhận, monolith khóa lại PO, đối chiếu phiếu đang chờ, ghi người nhận và thời điểm xác nhận, chuyển sang `RECEIVED` rồi xóa phiếu tạm. Gọi nhận lại một PO đã hoàn tất trả 409.
 
-Nếu Inventory xác nhận lô trùng số nhưng khác hạn sử dụng, giao dịch kho rollback và PO trở về `PENDING` để người dùng sửa. Nếu timeout hoặc bước lưu xác nhận thất bại, PO giữ `RECEIVING`. Người nhận ban đầu có thể gửi lại cùng nội dung hoặc gọi `POST /api/purchase-orders/{id}/receive/retry` không cần body để sử dụng phiếu đã lưu. Hiện chưa có tác vụ tự động thử lại.
+Nếu Inventory xác nhận lô trùng số nhưng khác hạn sử dụng, giao dịch kho rollback và PO trở về `PENDING` để người dùng sửa. Nếu timeout hoặc bước lưu xác nhận thất bại, PO giữ `RECEIVING`. Người nhận ban đầu có thể gửi lại cùng nội dung hoặc gọi `POST /api/purchase-orders/{id}/receive/retry` không cần body để sử dụng phiếu đã lưu. Từ ngày 25/12, Purchasing [tự gửi lại](../README.md#tự-gửi-lại-phiếu-nhận-hàng) phiếu này.
 
 ## Kết quả kiểm chứng
 
@@ -110,7 +120,7 @@ Bốn tình huống dưới đây đã được kiểm tra thêm với các ti�
 - Giữ khóa kho để gây timeout và thử riêng lỗi ghi trạng thái PO sau khi kho đã commit. Cả hai trường hợp đều thử lại thành công với đúng một lần cộng tồn và một biến động.
 - Tắt Inventory rồi xóa sản phẩm chưa được sử dụng. API trả 503 và đọc lại vẫn thấy sản phẩm. Gọi thẳng API nhập kho bằng JWT nhưng thiếu khóa nội bộ trả 403.
 
-## Mốc 4 – Tách Purchasing và hoàn tất chuyển đổi
+## Mốc 4 - Tách Purchasing và hoàn tất chuyển đổi
 
 [Purchasing](../services/purchasing-service/) chạy ở cổng `8084`. Schema `wms_purchasing` sở hữu `suppliers`, `purchase_orders` và `purchase_order_items`. Các quan hệ JPA chỉ nằm trong schema này. Purchasing kiểm tra kho qua Inventory và gửi danh sách ID sản phẩm sang Catalog khi tạo đơn hoặc thêm dòng hàng.
 

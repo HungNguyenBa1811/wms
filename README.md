@@ -13,7 +13,7 @@ Backend quản lý kho viết bằng Spring Boot. Project tập trung vào busin
 - Xem lịch sử biến động kho (audit trail)
 - Xử lý exception tập trung, trả về HTTP status đúng ngữ nghĩa
 - Bean Validation cho mọi request body và query param
-- Đăng ký / đăng nhập bằng JWT, phân quyền 2 role: `ADMIN` ghi dữ liệu nền, `STAFF` chỉ đọc và chạy luồng nhập hàng
+- Đăng nhập bằng JWT, phân quyền 2 role: `ADMIN` tạo tài khoản và ghi dữ liệu nền, `STAFF` chỉ đọc và chạy luồng nhập hàng
 - Swagger UI tại `/swagger-ui.html`
 
 ## Công nghệ
@@ -54,14 +54,14 @@ Gateway giữ nguyên URL của client trong suốt quá trình tách dịch v�
 |---|---|---|---|---|
 | Eureka | `discovery-server/` | 8761 | - | Danh bạ service, xem tại `http://localhost:8761` |
 | API Gateway | `api-gateway/` | 8080 | - | Cổng vào duy nhất, kiểm tra JWT (401 sớm), chuyển request theo path |
-| Identity service | `services/identity-service/` | 8081 | `wms_identity` | User, đăng ký, đăng nhập, ký JWT |
+| Identity service | `services/identity-service/` | 8081 | `wms_identity` | User, tạo tài khoản, đăng nhập, ký JWT |
 | Catalog service | `services/catalog-service/` | 8082 | `wms_catalog` | Category, Product, kiểm tra sản phẩm cho PO |
 | Inventory service | `services/inventory-service/` | 8083 | `wms_inventory` | Kho, tồn, lô, biến động và phiếu nhận |
 | Purchasing service | `services/purchasing-service/` | 8084 | `wms_purchasing` | Nhà cung cấp, đơn mua hàng và điều phối nhận hàng |
 
 Client gọi Gateway tại `http://localhost:8080`. Gateway chuyển `/api/auth/**` sang Identity, `/api/categories/**` và `/api/products/**` sang Catalog. Inventory nhận `/api/warehouses/**`, `/api/inventory/**`, `/api/inventory-lots/**`, `/api/stock-movements/**` và `/api/reports/**`. Purchasing nhận `/api/suppliers/**` và `/api/purchase-orders/**`.
 
-[Sơ đồ bốn schema](docs/db/schema-current.dbml) · [Cách xử lý khi nhận hàng bị gián đoạn](docs/receive-po.md)
+[Sơ đồ bốn schema](docs/db/schema-current.dbml) · [Cách xử lý khi nhận hàng bị gián đoạn](docs/receive-po.md) · [Kiến trúc và quá trình tách dịch vụ](docs/context.md) · [Kịch bản demo](DEMO.md)
 
 Mốc 5 · [Kiểm thử liên service](docs/moc5-test.md) · [Hiệu năng truy vấn và chi phí ghi](docs/moc5-query.md) · [Phân trang FEFO](docs/moc5-fefo.md) · [Rà soát tham số Java](docs/moc5-code.md)
 
@@ -71,7 +71,7 @@ Nếu nâng cấp từ Mốc 3, chuyển cấu hình local sang `services/purcha
 
 - Gateway và bốn service đăng ký vào Eureka theo `spring.application.name`. Cấu hình client dùng chung nằm ở [eureka-client.yaml](libs/common-web/src/main/resources/eureka-client.yaml).
 - URL trong `wms.services` có hai dạng. `lb://catalog-service` lấy một instance từ Eureka cho mỗi lần gọi. `http://localhost:8082` gọi thẳng một địa chỉ, dùng khi cần chèn proxy để thử lỗi.
-- Khi một instance dừng bình thường, nó tự rút khỏi danh bạ. Khi bị tắt đột ngột, các request rơi vào nó trả 503 cho đến khi Eureka loại nó. Đo ngày 24/12 trên máy local, lần dừng có rút đăng ký còn lỗi khoảng 2 giây, lần tắt đột ngột khoảng 26 giây. Chưa có retry tự động.
+- Khi một instance dừng bình thường, nó tự rút khỏi danh bạ. Khi bị tắt đột ngột, các request rơi vào nó trả 503 cho đến khi Eureka loại nó. Đo ngày 24/12 trên máy local, lần dừng có rút đăng ký còn lỗi khoảng 2 giây, lần tắt đột ngột khoảng 26 giây. Gateway và client nội bộ không tự gọi lại request lỗi, riêng phiếu nhận hàng có job gửi lại.
 - Catalog, Inventory và Purchasing đều chạy được hai instance dùng chung schema.
 
 Chạy Catalog thứ hai sau khi Catalog đầu đã khởi động xong. Hai tham số cuối giữ nguyên bảng và dữ liệu đang có.
@@ -90,10 +90,48 @@ Quartz trong Inventory chạy lúc 1 giờ sáng, cộng các biến động `IN
 | `POST /api/reports/daily-inbound?date=2026-12-24` | ADMIN | Tạo lại báo cáo của một ngày |
 
 - Mỗi lần chạy thay toàn bộ dòng của ngày đó nên chạy lại không bị cộng trùng.
-- Lịch nằm trong bộ nhớ. Nếu Inventory tắt lúc 1 giờ, lượt đó bị bỏ qua và cần gọi API tạo lại.
-- Khi chạy Inventory thứ hai, thêm `--spring.quartz.auto-startup=false` để chỉ một instance chạy job.
+- Nếu mọi instance Inventory đều tắt lúc 1 giờ, lượt đó bị bỏ qua và cần gọi API tạo lại.
 
 Muốn xem job chạy ngay, khởi động Inventory với `"--wms.report.daily-inbound-cron=0/30 * * * * ?"`.
+
+### Tự gửi lại phiếu nhận hàng
+
+Khi Inventory chưa xác nhận, PO giữ `RECEIVING` và Quartz trong Purchasing tự gửi lại đúng phiếu đã lưu. Job quét mỗi 30 giây.
+
+| Lần tự gửi lại | 1 | 2 | 3 | 4 | 5 |
+|---|---:|---:|---:|---:|---:|
+| Số phút sau khi bấm nhận hàng | 1 | 3 | 7 | 15 | 31 |
+
+- Sau lần 5, job chờ thêm 1 phút. Nếu vẫn chưa có xác nhận thì PO được coi là quá hạn (khoảng 32 phút), job dừng, ghi log `ERROR` và giữ nguyên phiếu. Tìm bằng `GET /api/purchase-orders?status=RECEIVING`, dòng nào có `nextRetryAt` là `null` thì cần người kiểm tra. Người nhận ban đầu vẫn gửi lại bằng tay được.
+- Với PO quá hạn, `ADMIN` gọi `POST /api/purchase-orders/{id}/receive/reconcile` để đối soát với Inventory. Phiếu đã ghi kho thì PO thành `RECEIVED`, chưa ghi thì về `PENDING` để sửa lô và nhận lại. Phiếu còn đang được gửi thì trả 409.
+- Response của PO có `retryCount`, `nextRetryAt` và `lastError`. `lastError` được ghi từ lần nhận đầu tiên.
+- Nếu lô bị từ chối vì khác hạn, PO về `PENDING` và `lastError` ghi lý do.
+- Đổi thông số trong `wms.receipt-retry` của Purchasing.
+
+DB đang giữ dữ liệu cần thêm cột trước khi chạy bản này. PO đã ở `RECEIVING` từ trước không được tự gửi lại, cần gửi bằng tay.
+
+```sql
+ALTER TABLE wms_purchasing.purchase_orders
+    ADD COLUMN retry_count INT NOT NULL DEFAULT 0,
+    ADD COLUMN next_retry_at DATETIME(6) NULL,
+    ADD COLUMN last_error TEXT NULL;
+```
+
+Số lô nay được viết hoa, bỏ khoảng trắng hai đầu và so sánh chính xác từng ký tự. DB đang giữ dữ liệu cần chạy thêm lệnh dưới khi không còn PO nào ở `RECEIVING`. Lệnh `UPDATE` báo trùng khóa nghĩa là có hai lô chỉ khác khoảng trắng, cần gộp bằng tay trước.
+
+```sql
+UPDATE wms_inventory.inventory SET lot_number = UPPER(TRIM(lot_number));
+ALTER TABLE wms_inventory.inventory
+    MODIFY lot_number VARCHAR(100) COLLATE utf8mb4_0900_bin NOT NULL;
+```
+
+### Quartz khi chạy nhiều instance
+
+Lịch của Inventory và Purchasing nằm trong các bảng `QRTZ_*` của schema từng service. Các instance dùng chung schema tự chia việc, mỗi lượt chỉ một instance chạy. Khi một instance chết, instance còn lại nhận tiếp, đo ngày 25/12 trên máy local khoảng 18 giây.
+
+- Thêm instance chỉ cần đổi cổng và dùng `validate`, `init.mode=never` như lệnh chạy Catalog thứ hai. Không cần thêm service hay cấu hình Quartz.
+- Đồng hồ các máy phải lệch nhau dưới một giây.
+- Cấu hình chung là [quartz-cluster.yaml](libs/common-jpa/src/main/resources/quartz-cluster.yaml). Script tạo bảng là bản riêng, vì script mặc định của Quartz xóa bảng mỗi lần khởi động.
 
 ### Frontend
 
@@ -179,11 +217,12 @@ Open the URL printed by Vite, normally `http://localhost:5173`. The dev server p
 
 Cấu hình hiện tại dùng `spring.jpa.hibernate.ddl-auto: create`, nghĩa là **mỗi lần khởi động, các bảng do ứng dụng quản lý bị xóa và tạo lại**. `data.sql` nạp dữ liệu mẫu với ID cố định tương ứng giữa các service. Khi cần thử lại phiếu chờ xác nhận, giữ nguyên cơ sở dữ liệu cả hai bên. Khởi động lại với `ddl-auto: create` sẽ xóa cả lịch sử chống cộng trùng. Nếu schema đã được khởi tạo và cần giữ dữ liệu khi khởi động lại, dùng `--spring.jpa.hibernate.ddl-auto=validate --spring.sql.init.mode=never` cho từng ứng dụng có DB.
 
-Hai tài khoản có sẵn để thử:
+Ba tài khoản có sẵn để thử (chỉ dùng cho môi trường dev):
 
 | Username | Password | Role |
 |---|---|---|
-| `admin` | `admin` | `ADMIN` |
+| `admin` | `12345678` | `ADMIN` |
+| `string` | `stringst` | `ADMIN` |
 | `staff` | `staff` | `STAFF` |
 
 ## Chạy test
@@ -206,21 +245,22 @@ Import file `postman/wms.postman_collection.json` vào Postman. `baseUrl` là ga
 
 - Product API: các case thành công và edge case (trùng code, category không tồn tại, ...)
 - Category API: CRUD, filter / phân trang, trùng tên 409, xóa category còn product 409
-- Auth: register, login, token sai / thiếu / sửa chữ ký -> 401, login kèm token hỏng vẫn 200, `STAFF` ghi dữ liệu nền -> 403, password quá 72 byte -> 400
+- Auth: register bằng `ADMIN` (không token -> 401, `STAFF` -> 403), login, đổi mật khẩu, token sai / thiếu / sửa chữ ký -> 401, login kèm token hỏng vẫn 200, `STAFF` ghi dữ liệu nền -> 403, password quá 72 byte -> 400
 - Folder `JWT expiry`: chạy riêng khi server dùng token ngắn hạn, ví dụ `mvnw.cmd spring-boot:run -pl services/identity-service -Dspring-boot.run.arguments=--jwt.expiration=10s`; token hết hạn -> 401. Với `jwt.expiration: 10d` mặc định thì test này được skip
 - Purchase order flow: tạo PO, thêm item, các lỗi receive (không body, thiếu lô, product ngoài PO, hạn đã qua, trùng product), receive, receive lần hai, kiểm tra inventory, lô (FEFO, `expiryBefore`, tổng lô = tồn kho), stock movement có lô, PO thứ hai cùng số lô khác hạn (409) rồi cùng hạn (cộng vào lô)
 - Collection giả định DB mới khởi động (`ddl-auto: create`): chạy lại lần hai trên cùng DB thì folder Category fail vì tên `Toys` đã tồn tại
 
 ## Xác thực và phân quyền
 
-Mọi endpoint ngoài `/api/auth/**` và Swagger đều cần header `Authorization: Bearer <accessToken>`. Thiếu hoặc sai token trả 401, đúng token nhưng không đủ quyền trả 403. Cả hai trả body `ErrorResponse` giống các lỗi khác (do `SecurityErrorHandler` ghi, vì lỗi sinh ra trong security filter chain nên `GlobalExceptionHandler` không bắt được).
+Mọi endpoint ngoài `/api/auth/login` và Swagger đều cần header `Authorization: Bearer <accessToken>`. Thiếu hoặc sai token trả 401, đúng token nhưng không đủ quyền trả 403. Cả hai trả body `ErrorResponse` giống các lỗi khác (do `SecurityErrorHandler` ghi, vì lỗi sinh ra trong security filter chain nên `GlobalExceptionHandler` không bắt được).
 
 Token được kiểm tra 2 lớp: gateway verify chữ ký và hạn, sai thì trả 401 ngay, không chuyển request đi; service nhận request (Purchasing, catalog, inventory, identity) verify lại và tự kiểm tra role. Gọi thẳng cổng 8084 / 8083 / 8082 / 8081 không có token vẫn bị 401. Gateway chỉ xác thực, không kiểm tra role.
 
 | Method | Endpoint | Mô tả |
 |---|---|---|
-| POST | `/auth/register` | Tạo tài khoản, role luôn là `STAFF` (server không nhận `role` từ client). Username 3 đến 50 ký tự, password 8 ký tự trở lên và tối đa 72 byte UTF-8 |
+| POST | `/auth/register` | Chỉ `ADMIN`: tạo tài khoản cho nhân viên, người ngoài không tự đăng ký được. Role luôn là `STAFF` (server không nhận `role` từ client). Username 3 đến 50 ký tự, password 8 ký tự trở lên và tối đa 72 byte UTF-8 |
 | POST | `/auth/login` | Trả `{ accessToken, tokenType: "Bearer" }` |
+| PUT | `/auth/password` | User đang đăng nhập đổi mật khẩu của chính mình: `{ currentPassword, newPassword }`, trả 204. Sai mật khẩu cũ trả 400. Mật khẩu mới theo quy tắc của register |
 
 Có 2 role, lưu trong cột `role` của bảng `users` (schema `wms_identity`, chỉ identity-service đọc / ghi):
 
@@ -228,13 +268,16 @@ Có 2 role, lưu trong cột `role` của bảng `users` (schema `wms_identity`,
 |---|---|---|
 | Đọc category / product / warehouse / supplier, inventory, stock movement | x | x |
 | Tạo / sửa / xóa category, product, warehouse, supplier | x | - |
+| Tạo tài khoản | x | - |
 | Tạo purchase order, thêm item, receive | x | x |
+| Đối soát PO quá hạn, tạo lại báo cáo ngày | x | - |
 
-Quy tắc nằm trong `WebSecurityConfig` của Purchasing, Catalog và Inventory. POST / PUT / DELETE lên 4 nhóm dữ liệu nền yêu cầu `hasRole("ADMIN")`, các request còn lại chỉ cần đăng nhập. Muốn nâng một user lên `ADMIN` thì sửa trực tiếp cột `role` trong DB, chưa có API, rồi user đó phải đăng nhập lại (xem dưới).
+Quy tắc nằm trong `WebSecurityConfig` của từng service. POST / PUT / DELETE lên 4 nhóm dữ liệu nền yêu cầu `hasRole("ADMIN")`, các request còn lại chỉ cần đăng nhập. Muốn nâng một user lên `ADMIN` thì sửa trực tiếp cột `role` trong DB, chưa có API, rồi user đó phải đăng nhập lại (xem dưới).
 
 User nằm trong token: khi login, identity ghi username (`sub`), role (claim `role`) và id user (claim `uid`) vào JWT. Mỗi request, `JwtAuthenticationFilter` (trong `common-web`, dùng chung cho gateway và các service) chỉ verify chữ ký + hạn của token rồi lấy user từ đó, **không query bảng `users`**. Đánh đổi:
 
 - Đổi role trong DB chỉ có hiệu lực khi user đăng nhập lại để lấy token mới. Token cũ vẫn mang role cũ cho tới khi hết hạn (`jwt.expiration`, mặc định 10 ngày)
+- Đổi mật khẩu không thu hồi token đã phát, token cũ vẫn dùng được tới khi hết hạn
 - Tương tự, user bị xóa khỏi DB vẫn dùng được token cũ tới khi hết hạn (hiện chưa có API xóa user)
 - Token phát ra trước khi có claim `role` / `uid` bị coi là không hợp lệ (401), chỉ cần đăng nhập lại
 
@@ -350,6 +393,7 @@ Response có thêm `createdAt`, `createdBy`.
 | POST | `/purchase-orders/{id}/items` | Thêm item vào đơn |
 | POST | `/purchase-orders/{id}/receive` | Nhận hàng vào lô, cập nhật tồn kho |
 | POST | `/purchase-orders/{id}/receive/retry` | Người nhận ban đầu gửi lại phiếu đang `RECEIVING`. Không cần body |
+| POST | `/purchase-orders/{id}/receive/reconcile` | `ADMIN` đối soát PO quá hạn với Inventory. Không cần body |
 
 Tạo đơn:
 
@@ -408,6 +452,7 @@ Tồn tổng là kết quả chỉ đọc từ `SUM(quantity) GROUP BY warehouse
 | GET | `/inventory-lots?warehouseId=&productId=&lotNumber=&expiryBefore=` | Tồn kho theo lô, có phân trang, mặc định FEFO |
 
 - Lô xác định bởi `(warehouse, product, lotNumber)`, unique key `uk_inventory_lot_warehouse_product_lot`. Cùng số lô ở 2 product khác nhau là 2 lô khác nhau
+- Số lô được bỏ khoảng trắng hai đầu và viết hoa khi nhận và khi tìm: ` lot001 ` và `LOT001` là một lô. Khác dấu là lô khác
 - Receive vào lô đã có: cùng hạn thì cộng số lượng vào lô đó; khác hạn (kể cả 1 bên `null`) -> 409, `data` có `productId`, `lotNumber`, `existingExpiryDate`, `receivedExpiryDate`, cả lần receive bị rollback
 - Mỗi dòng `inventory` lưu số lượng một lô. ID lô được giữ khi chuyển schema.
 - Sort mặc định `expiryDate,asc` với `NULLS LAST`: lô hết hạn sớm nhất lên đầu, lô không có hạn xếp cuối (MySQL mặc định để NULL lên đầu khi ASC)
@@ -431,7 +476,7 @@ Các cột audit được điền tự động bằng Spring Data JPA Auditing (
 
 - `createdAt` / `updatedAt`: thời điểm insert / update
 - `createdBy` / `updatedBy`: **username** của người đang đăng nhập (`SecurityAuditorAware` đọc từ `SecurityContext`, chính là `sub` của JWT). Lưu username (String) thay vì FK tới `users`: không cần JOIN, và hợp với hướng tách service sau này (service khác không có bảng `users`)
-- Không có người đăng nhập (đăng ký tài khoản, `data.sql`, test gọi thẳng service) -> `createdBy` = `null`. Không dùng giá trị giả như `"system"` để không trùng với username thật
+- Không có người đăng nhập (`data.sql`, test gọi thẳng service) -> `createdBy` = `null`. Không dùng giá trị giả như `"system"` để không trùng với username thật
 
 Response của category, product, warehouse, supplier, purchase order (và item), inventory, stock movement đều có `createdAt` và `createdBy`. `StockMovement.performedBy` (id user) vẫn giữ vì là dữ liệu nghiệp vụ của API; `PurchaseOrder.receivedBy` (`{ id, username }`) / `receivedAt` khác nghĩa với `createdBy` (người tạo PO khác người nhận hàng). Cả hai là cột thường, không có FK: bảng `users` nằm ở schema `wms_identity`, id và username được chép từ token lúc receive.
 
@@ -442,7 +487,7 @@ Response của category, product, warehouse, supplier, purchase order (và item)
 1. `PENDING` cho phép thêm item. Khi nhận, Purchasing khóa PO, kiểm tra lô, lấy số lượng từ đơn và lưu phiếu vào `pending_receipt` cùng trạng thái `RECEIVING`. Giao dịch này kết thúc trước khi gọi Inventory.
 2. Inventory dùng ID đơn làm mã phiếu vì mỗi PO chỉ nhận một lần. Khóa chính của `inventory_receipts` ngăn hai giao dịch cùng xử lý một mã. Ghi phiếu, cộng tổng, cộng lô và ghi biến động nằm trong cùng một giao dịch MySQL. Cùng mã và cùng dữ liệu trả lại xác nhận cũ, khác dữ liệu bị từ chối.
 3. Khi nhận đúng mã xác nhận, Purchasing khóa lại đơn, ghi `RECEIVED`, người nhận, thời điểm xác nhận và xóa phiếu tạm. Nếu Inventory từ chối vì lô cùng số có hạn khác, toàn bộ giao dịch kho rollback và PO về `PENDING` để sửa.
-4. Nếu mất kết nối hoặc chưa ghi được xác nhận, đơn giữ `RECEIVING` và chặn sửa item. Người nhận ban đầu có thể gửi lại cùng nội dung hoặc gọi `POST /api/purchase-orders/{id}/receive/retry` để dùng phiếu đã lưu. Kiểm tra trạng thái đơn trước khi thử lại. Chưa có tác vụ tự động thử lại.
+4. Nếu mất kết nối hoặc chưa ghi được xác nhận, đơn giữ `RECEIVING` và chặn sửa item. Người nhận ban đầu có thể gửi lại cùng nội dung hoặc gọi `POST /api/purchase-orders/{id}/receive/retry` để dùng phiếu đã lưu. Kiểm tra trạng thái đơn trước khi thử lại. Purchasing cũng [tự gửi lại](#tự-gửi-lại-phiếu-nhận-hàng) tối đa 5 lần, sau đó `ADMIN` đối soát.
 
 - PO đã `RECEIVED` không thể thêm item hay receive lại (409).
 - PO phải có ít nhất một item mới được receive (400).
@@ -521,14 +566,16 @@ libs/common-web/           JWT, xử lý lỗi, phân trang và REST client
 |       |-- validation/    OnCreate, MaxBytes
 |       `-- security/      AuthenticatedUser, JwtAuthenticationFilter, JwtService (verify), SecurityErrorHandler 401/403, auditor
 libs/common-jpa/           BaseEntity, repository cơ sở, specification, JPA auditing, ModelMapper
-api-gateway/               Spring Cloud Gateway Server Web MVC, cổng 8080, route tĩnh + kiểm tra JWT
+discovery-server/          Eureka, cổng 8761
+api-gateway/               Spring Cloud Gateway Server Web MVC, cổng 8080, route qua Eureka + kiểm tra JWT
 services/
 |-- identity-service/      Cổng 8081, schema wms_identity: auth/, user/, ký JWT (JwtIssuer)
 |-- catalog-service/       Cổng 8082, schema wms_catalog, quản lý category/ và product/
-|-- inventory-service/     Cổng 8083, schema wms_inventory, quản lý warehouse/, inventory/ và stockmovement/
+|-- inventory-service/     Cổng 8083, schema wms_inventory, quản lý warehouse/, inventory/, stockmovement/ và báo cáo ngày
 `-- purchasing-service/    Cổng 8084, schema wms_purchasing, quản lý supplier/ và purchaseorder/
 infra/docker-compose.yml   MySQL cho local
-docs/                      Kế hoạch, sơ đồ DB
+docs/                      Kiến trúc, luồng nhận hàng, sơ đồ DB, báo cáo kiểm thử và đo query
+DEMO.md                    Kịch bản demo
 postman/                   Collection chạy qua gateway
 ```
 
@@ -565,5 +612,7 @@ ModelMapper giữ cấu hình STRICT và skip null; từng feature đăng ký ma
 ## Chưa có
 
 - API quản lý user và đổi role
+- Nhận hàng từng phần, một item chia nhiều lô, hàng hỏng hoặc bị từ chối
+- Thông báo khi PO quá hạn, hiện chỉ có log và trường trong API
 - Swagger gộp qua gateway
 - Integration test chạy không cần MySQL (test concurrency hiện vẫn cần MySQL thật)
