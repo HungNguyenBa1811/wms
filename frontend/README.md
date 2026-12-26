@@ -1,6 +1,6 @@
 # WMS frontend
 
-The English warehouse UI supports sign-in, password changes, staff account creation, master data management, paginated purchase orders and inventory lots. It uses React, React Router, strict TypeScript, Vite, Tailwind CSS and shadcn/ui with Base UI.
+The English warehouse UI supports a dashboard, sign-in, password changes, staff account creation, master data management, purchase orders and inventory lots with details, and reports. It uses React, React Router, strict TypeScript, Vite, Tailwind CSS, Recharts and shadcn/ui with Base UI.
 
 ## Run locally
 
@@ -28,15 +28,18 @@ Open the URL printed by Vite, usually `http://localhost:5173`. [vite.config.ts](
 
 | Directory | Responsibility |
 | --- | --- |
-| [src/app](src/app) | Route composition, layout, sidebar and error boundaries |
+| [src/app](src/app) | Route composition, topbar, sidebar, navigation links and error boundaries |
+| [src/modules/dashboard](src/modules/dashboard) | Charts, counts and short lists that link to the other modules |
 | [src/modules/auth](src/modules/auth) | Login, session, route guards and the account screens |
 | [src/modules/catalog](src/modules/catalog) | Products, categories, warehouses and suppliers, built from one set of pages |
-| [src/modules/purchase-orders](src/modules/purchase-orders) | Order list, status display, loader and order types |
-| [src/modules/inventory](src/modules/inventory) | Inventory lots, loader and lot types |
+| [src/modules/purchase-orders](src/modules/purchase-orders) | Order list and detail, status display, loaders and order types |
+| [src/modules/inventory](src/modules/inventory) | Inventory lots, lot detail with its movements, expiry rules, loaders and types |
+| [src/modules/reports](src/modules/reports) | Report pages, the quantity chart, period rules and the CSV export |
 | [src/shared/api](src/shared/api) | Gateway client, typed errors, access token storage, paginated requests and the page envelope |
 | [src/shared/forms](src/shared/forms) | Labelled fields, the searchable record selector, form errors and the mapping from server errors to fields |
-| [src/shared/lists](src/shared/lists) | Reusable list heading and pagination |
-| [src/shared/navigation](src/shared/navigation) | Tabs for the pages inside a section |
+| [src/shared/lists](src/shared/lists) | List heading, pagination, empty rows and the label and value list of a detail page |
+| [src/shared/navigation](src/shared/navigation) | Text and back links |
+| [src/shared/format](src/shared/format) | British date, time and money formats |
 | [src/shared/ui](src/shared/ui) | Local shadcn components and their public exports |
 
 Each folder above exposes its public API through `index.tsx`. The `~` alias points to `src`. Use named imports from the owning folder across boundaries and relative imports within it.
@@ -55,7 +58,7 @@ Keep barrels small and explicit. Export routes, types and components that caller
 1. Start with the owning module. Add a folder under `src/modules` for a new business area. Keep page components, DTOs, local controls and requests together.
 2. Define the route in `routes.ts` with `satisfies RouteObject`. Follow the [inventory example](src/modules/inventory/routes.ts) to load the page lazily while its loader fetches data. Use `loadPage<T>` for paginated reads and `api<T>` for other requests. Both accept paths relative to `/api`. Pass `returnTo: request.url` to `api` so that an expired session comes back to the same page.
 3. For a form, return a `SaveResult` from the route's action and turn caught errors into one with `toFormFailure`. Follow [account.ts](src/modules/auth/account.ts). It rethrows redirects, and its second argument explains what to do when the result of a write is unknown.
-4. Explicitly export the route from the module's `index.tsx`. Register it in [app/router.tsx](src/app/router.tsx). For top-level navigation, reference the route's path in [AppLayout.tsx](src/app/AppLayout.tsx).
+4. Explicitly export the route from the module's `index.tsx`. Register it in [app/router.tsx](src/app/router.tsx). For the sidebar, reference the route's path in [navigation.ts](src/app/navigation.ts). Pages and filtered views inside a section become its `children`, not tabs on the page. They show only in the open sidebar, so the page title must name the current view.
 5. Add loading, empty and error states. Verify keyboard navigation and narrow screens. Preserve query parameters when paging. Cover requests and actions in a `*.test.ts` file next to the code. Update the [API plan](API_PLAN.md) when an operation becomes available.
 
 ## Change master data
@@ -65,12 +68,19 @@ Keep barrels small and explicit. Export routes, types and components that caller
 - To pick a record in another form, use `RecordSelect` with a route that returns an `OptionPage`. Each resource already serves one at `/catalog/<resource>/options`.
 - On update the API ignores missing fields and accepts blank ones. The form therefore checks required fields itself and sends a cleared optional field as an empty string. Mark a field `permanent` when the API rejects an empty string.
 
+- To filter another page, pass `CatalogField` entries to `RecordFilters`. It keeps the values in the URL. `defaults` fills a filter that the URL does not set. Follow [filters.ts](src/modules/reports/filters.ts).
+- To show the name behind an ID, load it with `lookupLabels` and render `RecordLink`. It falls back to the ID.
+
 ## Use shadcn/ui
 
 Check [the UI barrel](src/shared/ui/index.tsx) before adding a primitive. For a missing component, run the local CLI from `frontend/`, for example `npx shadcn add dialog`. Review the generated files and dependency changes before accepting replacements. The command may wait for an answer before it overwrites a file such as `button.tsx`. `npx shadcn view dialog` prints the source without writing anything.
 
 - [components.json](components.json) targets `src/shared/ui` with the Base Nova style. Re-export the components you use from that folder's `index.tsx`. Use relative imports for other primitives inside the same folder.
-- Keep business logic and domain labels in feature modules. Use the semantic colour variables in [index.css](src/index.css) for the charcoal theme.
+- Keep business logic and domain labels in feature modules. Use the semantic colour variables in [index.css](src/index.css), which define the light and dark themes. Check both when you add a colour.
 - Follow the repository's Font Awesome 5 convention for library icons. Replace any generated Lucide imports before linting. The sidebar uses local SVGs.
+
+## Draw a chart
+
+Use Recharts through `ChartContainer` from `~/shared/ui`. [QuantityChart.tsx](src/modules/reports/QuantityChart.tsx) draws one series over days or categories. Keep the same figures in a table on the page, so that they can be read without the chart. Load chart pages lazily, because Recharts is larger than the rest of a page.
 
 See [HANDOFF.md](HANDOFF.md) for verification steps, backend compatibility and open work.

@@ -1,12 +1,24 @@
 import { useEffect, useRef } from 'react'
-import { Form, useActionData, useNavigation } from 'react-router'
+import { Form, useActionData, useLoaderData, useNavigation } from 'react-router'
 import { Field, FormError, type SaveResult } from '~/shared/forms'
 import { Button } from '~/shared/ui'
+import { AccountColumns } from './AccountColumns'
+import type { createStaffRoute } from './routes'
+import { StaffList } from './StaffList'
 import type { User } from './types'
 
 export function CreateStaffPage() {
+  const { staff, error } = useLoaderData<typeof createStaffRoute.loader>()
+  return (
+    <AccountColumns form={<CreateStaffForm />}>
+      <StaffList staff={staff} error={error} />
+    </AccountColumns>
+  )
+}
+
+function CreateStaffForm() {
   const { saved, failure } = useActionData<SaveResult<User>>() ?? {}
-  const submitting = useNavigation().state !== 'idle'
+  const submitting = useNavigation().formMethod === 'POST'
   const form = useRef<HTMLFormElement>(null)
 
   useEffect(() => {
@@ -15,6 +27,7 @@ export function CreateStaffPage() {
 
   return (
     <Form ref={form} method="post" noValidate className="grid gap-5">
+      <h2 className="m-0 text-lg font-semibold">Create staff account</h2>
       {saved && (
         <p role="status" className="rounded-lg border bg-muted p-4 text-sm wrap-anywhere">
           <i className="fas fa-check-circle mr-2" aria-hidden />

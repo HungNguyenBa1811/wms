@@ -12,6 +12,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -26,6 +27,12 @@ public class InventoryLotController {
             @Valid InventoryLotSearchRequest inventoryLotSearchRequest,
             @PageableDefault(size = 20, sort = "expiryDate", direction = Sort.Direction.ASC) Pageable pageable) {
         PageResponse<InventoryLotResponse> result = inventoryService.findAllLots(inventoryLotSearchRequest, pageable);
+        return ResponseEntity.status(HttpStatus.OK).body(result);
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<InventoryLotResponse> getInventoryLotById(@PathVariable String id) {
+        InventoryLotResponse result = inventoryService.findLotById(id);
         return ResponseEntity.status(HttpStatus.OK).body(result);
     }
 }

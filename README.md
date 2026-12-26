@@ -94,6 +94,35 @@ Quartz trong Inventory chạy lúc 1 giờ sáng, cộng các biến động `IN
 
 Muốn xem job chạy ngay, khởi động Inventory với `"--wms.report.daily-inbound-cron=0/30 * * * * ?"`.
 
+### Báo cáo tính khi gọi
+
+Các báo cáo dưới đây đọc thẳng dữ liệu hiện tại, mọi tài khoản đã đăng nhập đều xem được. `from` và `to` tính cả hai đầu. Riêng báo cáo nhập kho và nhà cung cấp bắt buộc có cả hai, tối đa 366 ngày.
+
+| API | Service | Kết quả |
+|---|---|---|
+| `GET /api/reports/inbound?from&to&groupBy=DAY` | Inventory | Tổng nhập theo `DAY`, `WAREHOUSE` hoặc `PRODUCT`, có thể lọc `warehouseId`, `productId`. Hai cách nhóm sau trả 20 dòng lớn nhất |
+| `GET /api/reports/stock-summary?productId` | Inventory | Tồn, số sản phẩm và số lô theo kho |
+| `GET /api/reports/expiry?warehouseId` | Inventory | Tồn đã hết hạn, còn 0-30, 31-60, 61-90, trên 90 ngày và không có hạn |
+| `GET /api/stock-movements/export` | Inventory | CSV các biến động, cùng bộ lọc với danh sách, tối đa 10.000 dòng. File có mã kho và ID sản phẩm, chưa có tên sản phẩm vì tên nằm ở Catalog |
+| `GET /api/purchase-orders/reports/suppliers?from&to` | Purchasing | Số đơn, số đơn đã nhận, giá trị và thời gian trung bình từ lúc tạo đến lúc nhận, tính trên đơn tạo trong kỳ |
+
+### Tài khoản nhân viên
+
+| API (chỉ ADMIN) | Việc |
+|---|---|
+| `GET /api/auth/staff` | Danh sách tài khoản `STAFF`, có phân trang |
+| `PUT /api/auth/staff/{id}/lock` | Khóa hoặc mở khóa bằng `{"locked": true}` |
+| `PUT /api/auth/staff/{id}/password` | Đặt lại mật khẩu bằng `{"newPassword": "..."}` |
+
+- Tài khoản bị khóa nhận 403 khi đăng nhập đúng mật khẩu. Token đã cấp vẫn dùng được đến khi hết hạn, vì các service chỉ kiểm tra chữ ký.
+- Tài khoản `ADMIN` không đổi được qua các API này, kết quả là 404.
+
+DB đang giữ dữ liệu cần thêm cột trước khi chạy bản này.
+
+```sql
+ALTER TABLE wms_identity.users ADD COLUMN is_locked BIT(1) NOT NULL DEFAULT 0;
+```
+
 ### Tự gửi lại phiếu nhận hàng
 
 Khi Inventory chưa xác nhận, PO giữ `RECEIVING` và Quartz trong Purchasing tự gửi lại đúng phiếu đã lưu. Job quét mỗi 30 giây.
@@ -135,7 +164,7 @@ Lịch của Inventory và Purchasing nằm trong các bảng `QRTZ_*` của sch
 
 ### Frontend
 
-The [React frontend](frontend/README.md) supports sign-in, password changes, staff accounts, master data, purchase orders and inventory lots. Start the backend first, then run these commands with Node.js 22.12 or later.
+The [React frontend](frontend/README.md) supports a dashboard, sign-in, password changes, staff accounts, master data, purchase orders, inventory lots and reports. Start the backend first, then run these commands with Node.js 22.12 or later.
 
 ```bash
 cd frontend
@@ -335,7 +364,7 @@ Cách so khớp filter:
 | `/purchase-orders` | `status` (`PENDING`, `RECEIVING`, `RECEIVED`), `supplierId`, `warehouseId` | `createdAt,desc` |
 | `/inventory` | `warehouseId`, `productId` | `updatedAt,desc` |
 | `/inventory-lots` | `warehouseId`, `productId`, `lotNumber` (tiền tố), `expiryBefore` | `expiryDate,asc` rồi `id,asc` (lô không có hạn xếp cuối) |
-| `/stock-movements` | `warehouseId`, `productId`, `movementType` (`IN`, `OUT`) | `createdAt,desc` |
+| `/stock-movements` | `warehouseId`, `productId`, `lotId`, `movementType` (`IN`, `OUT`) | `createdAt,desc` |
 
 Giá trị enum sai (vd `status=FOO`) trả về 400 với `detail` chỉ ra field.
 
@@ -464,6 +493,7 @@ Tồn tổng là kết quả chỉ đọc từ `SUM(quantity) GROUP BY warehouse
 | Method | Endpoint | Mô tả |
 |---|---|---|
 | GET | `/inventory-lots?warehouseId=&productId=&lotNumber=&expiryBefore=` | Tồn kho theo lô, có phân trang, mặc định FEFO |
+| GET | `/inventory-lots/{id}` | Chi tiết một lô |
 
 - Lô xác định bởi `(warehouse, product, lotNumber)`, unique key `uk_inventory_lot_warehouse_product_lot`. Cùng số lô ở 2 product khác nhau là 2 lô khác nhau
 - Số lô được bỏ khoảng trắng hai đầu và viết hoa khi nhận và khi tìm: ` lot001 ` và `LOT001` là một lô. Khác dấu là lô khác
@@ -475,7 +505,7 @@ Tồn tổng là kết quả chỉ đọc từ `SUM(quantity) GROUP BY warehouse
 
 | Method | Endpoint | Mô tả |
 |---|---|---|
-| GET | `/stock-movements?warehouseId=&productId=&movementType=` | Lịch sử biến động, có phân trang, mới nhất trước |
+| GET | `/stock-movements?warehouseId=&productId=&lotId=&movementType=` | Lịch sử biến động, có phân trang, mới nhất trước |
 | GET | `/stock-movements/{id}` | Chi tiết một biến động |
 
 `stock_movements.inventory_id` tham chiếu `inventory.id`. Khi ghi, service lấy cả `product_id` và `warehouse_id` từ lô để lọc lịch sử trực tiếp. Mỗi stock movement gắn với lô đã nhận (`lotId`, `lotNumber`, `expiryDate` trong response).

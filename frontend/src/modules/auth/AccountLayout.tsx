@@ -1,6 +1,5 @@
 import { Outlet, useLoaderData } from 'react-router'
-import { SectionTabs } from '~/shared/navigation'
-import { changePasswordRoute, createStaffRoute, type accountRoute } from './routes'
+import type { accountRoute } from './routes'
 
 export function AccountLayout() {
   const { username, role } = useLoaderData<typeof accountRoute.loader>()
@@ -11,16 +10,7 @@ export function AccountLayout() {
       <p className="mt-1 text-sm wrap-anywhere text-muted-foreground">
         Signed in as {username} ({role === 'ADMIN' ? 'Admin' : 'Staff'})
       </p>
-      <div className="my-6 md:my-8">
-        <SectionTabs
-          label="Account"
-          links={[
-            { to: changePasswordRoute.path, label: 'Change password' },
-            ...(role === 'ADMIN' ? [{ to: createStaffRoute.path, label: 'Create staff account' }] : []),
-          ]}
-        />
-      </div>
-      <div className="max-w-md">
+      <div className="mt-6 md:mt-8">
         <Outlet />
       </div>
     </>

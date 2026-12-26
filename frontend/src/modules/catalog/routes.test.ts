@@ -1,36 +1,10 @@
-import { createMemoryRouter, type RouteObject } from 'react-router'
+import { createMemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { setToken } from '~/shared/api'
-import { makeToken, stubStorage } from '~/test/browser'
+import { fresh, makeToken, pageOf, stubApi, stubStorage, type Reply } from '~/test/browser'
 import { catalogRoute } from './routes'
 
-type Reply = [status: number, body?: unknown]
-
 const mouse = { id: 'p1', productCode: 'SEED-001', name: 'Mouse', description: null, price: 15.5, categoryId: 'c1' }
-const pageOf = (content: unknown[], page = 0, totalPages = 1) => ({
-  content,
-  page,
-  size: 20,
-  totalPages,
-  totalElements: content.length,
-})
-
-function stubApi(replies: Record<string, Reply>) {
-  const calls: { key: string; query: URLSearchParams; body?: unknown }[] = []
-  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
-    const url = new URL(path, 'http://app')
-    const key = `${init.method ?? 'GET'} ${url.pathname.replace('/api', '')}`
-    calls.push({ key, query: url.searchParams, body: init.body ? JSON.parse(init.body as string) : undefined })
-    const [status, body] = replies[key] ?? [404, { message: `No stub for ${key}` }]
-    return new Response(body === undefined ? undefined : JSON.stringify(body), { status })
-  })
-  return calls
-}
-
-// React Router edits `lazy` in place once it resolves, so routers cannot share it
-function fresh(route: RouteObject): RouteObject {
-  return { ...route, lazy: route.lazy && { ...route.lazy }, children: route.children?.map(fresh) } as RouteObject
-}
 
 async function open(path: string) {
   const router = createMemoryRouter([fresh(catalogRoute), { path: '*', Component: () => null }], { initialEntries: [path] })

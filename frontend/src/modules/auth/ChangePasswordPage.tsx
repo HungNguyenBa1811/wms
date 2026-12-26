@@ -1,8 +1,20 @@
-import { Form, useActionData, useNavigation } from 'react-router'
+import { Form, useActionData, useLoaderData, useNavigation } from 'react-router'
 import { Field, FormError, type SaveResult } from '~/shared/forms'
 import { Button } from '~/shared/ui'
+import { AccountColumns } from './AccountColumns'
+import type { changePasswordRoute } from './routes'
+import { SessionCard } from './SessionCard'
 
 export function ChangePasswordPage() {
+  const session = useLoaderData<typeof changePasswordRoute.loader>()
+  return (
+    <AccountColumns form={<ChangePasswordForm />}>
+      <SessionCard session={session} />
+    </AccountColumns>
+  )
+}
+
+function ChangePasswordForm() {
   const { saved, failure } = useActionData<SaveResult<true>>() ?? {}
   const submitting = useNavigation().state !== 'idle'
 
@@ -18,6 +30,7 @@ export function ChangePasswordPage() {
 
   return (
     <Form method="post" noValidate className="grid gap-5">
+      <h2 className="m-0 text-lg font-semibold">Change password</h2>
       <Field
         label="Current password"
         name="currentPassword"

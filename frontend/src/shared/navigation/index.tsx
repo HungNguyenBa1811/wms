@@ -1,1 +1,2 @@
-export { SectionTabs } from './SectionTabs'
+export { BackLink } from './BackLink'
+export { TextLink } from './TextLink'

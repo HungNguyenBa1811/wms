@@ -1,0 +1,81 @@
+import { redirect, type RouteObject } from 'react-router'
+import { requireAdmin } from '~/modules/auth'
+import {
+  generateDailyInbound,
+  loadDailyInbound,
+  loadExpiry,
+  loadInbound,
+  loadMovements,
+  loadMovementsCsv,
+  loadStock,
+  loadSuppliers,
+} from './requests'
+
+export const dailyInboundRoute = {
+  path: '/reports/daily-inbound',
+  lazy: { Component: async () => (await import('./DailyInboundPage')).DailyInboundPage },
+  loader: ({ request }) => loadDailyInbound(request),
+  action(args) {
+    requireAdmin(args)
+    return generateDailyInbound('/reports/daily-inbound', args.request)
+  },
+} satisfies RouteObject
+
+export const inboundRoute = {
+  path: '/reports/inbound',
+  lazy: { Component: async () => (await import('./InboundPage')).InboundPage },
+  loader: ({ request }) => loadInbound(request),
+} satisfies RouteObject
+
+export const expiryRoute = {
+  path: '/reports/expiry',
+  lazy: { Component: async () => (await import('./ExpiryPage')).ExpiryPage },
+  loader: ({ request }) => loadExpiry(request),
+} satisfies RouteObject
+
+export const stockRoute = {
+  path: '/reports/stock',
+  lazy: { Component: async () => (await import('./StockPage')).StockPage },
+  loader: ({ request }) => loadStock(request),
+} satisfies RouteObject
+
+export const suppliersRoute = {
+  path: '/reports/suppliers',
+  lazy: { Component: async () => (await import('./SuppliersPage')).SuppliersPage },
+  loader: ({ request }) => loadSuppliers(request),
+} satisfies RouteObject
+
+export const movementsRoute = {
+  path: '/reports/movements',
+  lazy: { Component: async () => (await import('./MovementsPage')).MovementsPage },
+  loader: ({ request }) => loadMovements(request),
+} satisfies RouteObject
+
+export const movementsCsvRoute = {
+  path: '/reports/movements/export',
+  loader: ({ request }) => loadMovementsCsv(request),
+  shouldRevalidate: () => false,
+} satisfies RouteObject
+
+export const reportsRoute = {
+  path: '/reports',
+  children: [
+    { index: true, loader: () => redirect(dailyInboundRoute.path) },
+    dailyInboundRoute,
+    inboundRoute,
+    expiryRoute,
+    stockRoute,
+    suppliersRoute,
+    movementsRoute,
+    movementsCsvRoute,
+  ],
+} satisfies RouteObject
+
+export const reportLinks = [
+  { to: dailyInboundRoute.path, label: 'Daily inbound' },
+  { to: inboundRoute.path, label: 'Inbound trend' },
+  { to: expiryRoute.path, label: 'Expiry' },
+  { to: stockRoute.path, label: 'Stock by warehouse' },
+  { to: suppliersRoute.path, label: 'Suppliers' },
+  { to: movementsRoute.path, label: 'Stock movements' },
+]

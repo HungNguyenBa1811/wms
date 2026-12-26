@@ -20,7 +20,8 @@ export function getSession(): Session | null {
     const payload = getToken()!.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
     const bytes = Uint8Array.from(atob(payload), (char) => char.charCodeAt(0))
     const { sub, role, exp } = JSON.parse(new TextDecoder().decode(bytes))
-    return sub && role && exp * 1000 > Date.now() ? { username: sub, role } : null
+    if (!sub || !role || !(exp * 1000 > Date.now())) return null
+    return { username: sub, role, expiresAt: new Date(exp * 1000).toISOString() }
   } catch {
     return null
   }

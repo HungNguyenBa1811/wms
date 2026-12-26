@@ -6,9 +6,10 @@ import type { RecordFormData, Resource } from './types'
 
 export const catalogRoute = {
   path: '/catalog',
-  lazy: { Component: async () => (await import('./CatalogLayout')).CatalogLayout },
   children: [{ index: true, loader: () => redirect(catalogPath(products)) }, ...resources.flatMap(resourceRoutes)],
 } satisfies RouteObject
+
+export const catalogLinks = resources.map((resource) => ({ to: catalogPath(resource), label: resource.title }))
 
 function resourceRoutes(resource: Resource): RouteObject[] {
   const path = catalogPath(resource)

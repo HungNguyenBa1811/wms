@@ -2,10 +2,12 @@ package com.hung.wms.inventory.service.impl;
 
 import com.hung.wms.common.dto.response.PageResponse;
 import com.hung.wms.common.exception.LotExpiryMismatchException;
+import com.hung.wms.common.exception.ResourceNotFoundException;
 import com.hung.wms.inventory.dto.request.InventoryLotSearchRequest;
 import com.hung.wms.inventory.dto.request.InventorySearchRequest;
 import com.hung.wms.inventory.dto.response.InventoryLotResponse;
 import com.hung.wms.inventory.dto.response.InventoryResponse;
+import com.hung.wms.inventory.dto.response.StockSummaryResponse;
 import com.hung.wms.inventory.entity.InventoryEntity;
 import com.hung.wms.inventory.entity.InventoryLotEntity;
 import com.hung.wms.inventory.mapper.InventoryMapper;
@@ -13,6 +15,7 @@ import com.hung.wms.inventory.repository.InventoryLotRepository;
 import com.hung.wms.inventory.repository.InventoryRepository;
 import com.hung.wms.inventory.repository.specification.InventoryLotSpecification;
 import com.hung.wms.inventory.repository.specification.InventorySpecification;
+import com.hung.wms.inventory.service.ExpiryTotal;
 import com.hung.wms.inventory.service.InventoryService;
 import com.hung.wms.inventory.service.LotReceipt;
 import java.util.HashMap;
@@ -30,6 +33,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 @Service
 public class InventoryServiceImpl implements InventoryService {
@@ -60,6 +64,27 @@ public class InventoryServiceImpl implements InventoryService {
         Page<InventoryLotEntity> lotPage = inventoryLotRepository
                 .findAll(InventoryLotSpecification.search(request), stableExpiryOrder(pageable));
         return new PageResponse<>(lotPage.map(inventoryMapper::toLotResponse));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public InventoryLotResponse findLotById(String id) {
+        InventoryLotEntity lot = inventoryLotRepository
+                .findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Inventory lot not found with id: " + id));
+        return inventoryMapper.toLotResponse(lot);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<StockSummaryResponse> summarizeByWarehouse(String productId) {
+        return inventoryLotRepository.sumByWarehouse(StringUtils.hasText(productId) ? productId : null);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ExpiryTotal> sumByExpiryDate(String warehouseId) {
+        return inventoryLotRepository.sumByExpiryDate(StringUtils.hasText(warehouseId) ? warehouseId : null);
     }
 
     @Override

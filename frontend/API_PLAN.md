@@ -1,6 +1,6 @@
 # WMS frontend API integration plan
 
-Target the **36 public operations** exposed through the gateway on local `master` at `f80e690`. The frontend at `feat/frontend-scaffold` calls 25 of them. The other 11 need UI integration. Keep all UI copy in English and retain the charcoal theme and left sidebar with icons above labels.
+Target the **45 public operations** exposed through the gateway. The frontend at `feat/frontend-scaffold` calls 38 of them. The other 7 need UI integration. Keep all UI copy in English and retain the charcoal theme and the two-mode sidebar.
 
 ## Backend baseline
 
@@ -21,15 +21,15 @@ Each row is a reviewable milestone. Counts track distinct HTTP method and path p
 
 | Phase | Deliverable | Depends on | Operations | Wired today |
 | --- | --- | --- | ---: | ---: |
-| 1 | Shared API client, sign-in, password and staff accounts | Target backend | 3 | 3 |
+| 1 | Shared API client, sign-in, password and staff accounts | Target backend | 6 | 6 |
 | 2 | Categories, products, warehouses and suppliers | 1 | 20 | 20 |
-| 3 | Purchase order search, detail, creation and line items | 2 | 4 | 1 |
-| 4 | Stock balances, lots and movement history | 1 and lookup controls from 2 | 4 | 1 |
+| 3 | Purchase order search, detail, creation and line items | 2 | 4 | 2 |
+| 4 | Stock balances, lots and movement history | 1 and lookup controls from 2 | 5 | 3 |
 | 5 | Receive, retry and reconcile orders | 3 and 4 | 3 | 0 |
-| 6 | Daily inbound reports | 4 and a received order for verification | 2 | 0 |
-| **Total** | | | **36** | **25** |
+| 6 | Reports and the movement export | 4 and a received order for verification | 7 | 7 |
+| **Total** | | | **45** | **38** |
 
-Keep the sidebar short. Use **Orders**, **Stock**, **Catalog**, **Reports** and **Account**, with related pages grouped inside each section. Keep the existing URLs for purchase orders and lots. Place **Sign out** at the bottom. Preserve list filters and page numbers when opening a detail page and returning.
+Keep the sidebar short. Use **Dashboard**, **Orders**, **Lots**, **Catalog**, **Reports** and **Account**, with related pages on the second level of each section. Keep the existing URLs for purchase orders and lots. Place **Sign out** at the bottom. Preserve list filters and page numbers when opening a detail page and returning.
 
 ## 1. Session and shared request handling
 
@@ -37,7 +37,10 @@ Keep the sidebar short. Use **Orders**, **Stock**, **Catalog**, **Reports** and 
 | --- | --- | --- |
 | `POST /api/auth/login` | Public | Wired. Submit username and password, store the returned access token and return to the requested page. |
 | `PUT /api/auth/password` | Signed in | Wired. Account → Change password. Send currentPassword and newPassword. Handle 204 and an incorrect current password. |
-| `POST /api/auth/register` | Admin | Wired. Account → Create staff account. Send username, email and password. Show the created user on 201 and preserve the admin session. |
+| `POST /api/auth/register` | Admin | Wired. Account → Staff accounts. Send username, email and password. Show the created user on 201 and preserve the admin session. |
+| `GET /api/auth/staff` | Admin | Wired. Paginated staff accounts with their locked state. |
+| `PUT /api/auth/staff/{id}/lock` | Admin | Wired. Send locked. An existing token stays valid until it expires. |
+| `PUT /api/auth/staff/{id}/password` | Admin | Wired. Send newPassword. Handle 204. |
 
 - Extend the [shared API client](src/shared/api/client.ts) with typed errors containing HTTP status, message, detail, code and data. Handle empty 204 responses, malformed gateway responses and offline failures. Keep forwarding the router's abort signal to reads. Never automatically replay writes after an uncertain response.
 - Define loaders and actions in [feature modules](src/modules) and compose their routes in the [app router](src/app/router.tsx). Use the Vite proxy and the existing page envelope with content, page, size, totalElements and totalPages. Keep zero-based page, size, repeated sort keys and filters in the URL. Reset page to zero when filters change. The backend defaults to 20 rows.
@@ -72,8 +75,8 @@ Use searchable, paginated selectors that display names and codes while sending I
 
 | Gateway operation | UI and result for staff and admins |
 | --- | --- |
-| `GET /api/purchase-orders` | Wired. Add status, supplierId and warehouseId filters, sorting and links to order details. |
-| `GET /api/purchase-orders/{id}` | Show supplier, warehouse, items, quantities, costs, creator, receipt state and receiver when available. |
+| `GET /api/purchase-orders` | Wired, with a status filter and links to details. Add supplierId and warehouseId filters and sorting. |
+| `GET /api/purchase-orders/{id}` | Wired. Shows supplier, warehouse, items, quantities, costs, creator, receipt state and receiver when available. |
 | `POST /api/purchase-orders` | Create an order from supplierId, warehouseId and a non-empty items array. Open the returned order. |
 | `POST /api/purchase-orders/{id}/items` | Add a single product to a pending order and render the returned order. |
 
@@ -86,8 +89,9 @@ Each item carries productId, a positive integer quantity and a non-negative unit
 | Gateway operation | Filters | UI and result for staff and admins |
 | --- | --- | --- |
 | `GET /api/inventory` | warehouseId, productId | Show quantity by warehouse and product. Link to the matching lots and movements. |
-| `GET /api/inventory-lots` | warehouseId, productId, lotNumber, expiryBefore | Wired. Add filters and warehouse context. Preserve server ordering by earliest expiry, with undated lots last. |
-| `GET /api/stock-movements` | warehouseId, productId, movementType | Show IN and OUT movements, lot, quantity, performer and time. |
+| `GET /api/inventory-lots` | warehouseId, productId, lotNumber, expiryBefore | Wired, with an expiry filter. Add the other filters. Preserve server ordering by earliest expiry, with undated lots last. |
+| `GET /api/inventory-lots/{id}` | Path ID | Wired. Shows the lot, its product and warehouse, and its movements. |
+| `GET /api/stock-movements` | warehouseId, productId, lotId, movementType, from, to | Wired in Reports → Stock movements, the lot detail and the dashboard. |
 | `GET /api/stock-movements/{id}` | Path ID | Show movement details, reason and available audit fields. |
 
 Keep calendar dates as YYYY-MM-DD in requests. The expiry cutoff is exclusive. Use the server's page order across identical expiry dates. Display a readable fallback ID for unavailable historical references.
@@ -113,12 +117,17 @@ Use the order detail response as the source of truth. Include retryCount, nextRe
 
 **Acceptance.** Test normal receiving, double clicks, a lost response after inventory has posted, a lot expiry conflict, another user's retry, automatic recovery and both reconciliation outcomes. Verify one stock increase per order. If a late delivery is suspected after reopening, check movements before submitting different lots.
 
-## 6. Daily inbound reporting
+## 6. Reports
 
 | Gateway operation | Access | UI and result |
 | --- | --- | --- |
-| `GET /api/reports/daily-inbound` | Signed in | Filter by date, warehouseId and productId. Show paginated reportDate, warehouse, product, totalQuantity and movementCount. |
-| `POST /api/reports/daily-inbound` | Admin | Send date as a required query parameter for today or earlier. The result is an array. Refresh the paginated report after generation. |
+| `GET /api/reports/daily-inbound` | Signed in | Wired. Filter by date, warehouseId and productId. Show paginated reportDate, warehouse, product, totalQuantity and movementCount. |
+| `POST /api/reports/daily-inbound` | Admin | Wired. Send date as a required query parameter for today or earlier. The result is an array. Open the report of that day after generation. |
+| `GET /api/reports/inbound` | Signed in | Wired. from and to are required and cover at most 366 days. groupBy is DAY, WAREHOUSE or PRODUCT. |
+| `GET /api/reports/stock-summary` | Signed in | Wired. Optional productId. |
+| `GET /api/reports/expiry` | Signed in | Wired. Optional warehouseId. Always returns six groups. |
+| `GET /api/purchase-orders/reports/suppliers` | Signed in | Wired. from and to are required and cover at most 366 days. |
+| `GET /api/stock-movements/export` | Signed in | Wired. Same filters as the movement list. Returns CSV, or 400 above 10,000 rows. |
 
 **Acceptance.** Generate a report for a date with a known receipt and verify totals against inbound movements. Repeat generation to check that totals do not double. Test empty dates, future dates and staff access.
 

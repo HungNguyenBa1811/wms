@@ -8,5 +8,6 @@ import lombok.Setter;
 @Setter
 public class UserResponse {
     private String id, username, email, role;
+    private boolean locked;
     private LocalDateTime createdAt;
 }
