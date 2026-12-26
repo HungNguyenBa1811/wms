@@ -24,15 +24,22 @@ public class InboundReceiptService {
         var claim = new InventoryReceiptEntity(receipt.orderId(), json.writeValueAsString(receipt));
         receipts.claim(claim);
         var saved = receipts.findByIdForUpdate(receipt.orderId()).orElseThrow();
-        if (!saved.getPayload().equals(claim.getPayload()))
-            throw new InvalidStateException("Receipt already applied with different data");
+        requireSameReceipt(saved, claim.getPayload());
         if (!saved.getClaimId().equals(claim.getClaimId())) return;
 
         posting.post(receipt);
     }
 
     @Transactional
-    public boolean isPosted(String orderId) {
-        return receipts.findByIdForUpdate(orderId).isPresent();
+    public boolean isPosted(InboundReceipt expected) {
+        var saved = receipts.findByIdForUpdate(expected.orderId());
+        if (saved.isEmpty()) return false;
+        requireSameReceipt(saved.get(), json.writeValueAsString(expected));
+        return true;
+    }
+
+    private void requireSameReceipt(InventoryReceiptEntity saved, String expectedPayload) {
+        if (!saved.getPayload().equals(expectedPayload))
+            throw new InvalidStateException("Receipt already applied with different data");
     }
 }

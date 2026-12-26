@@ -184,7 +184,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
     @Override
     public PurchaseOrderResponse reconcileReceipt(String id) {
         InboundReceipt receipt = transaction.execute(tx -> pendingReceipt(unansweredOrder(id)));
-        if (inventory.receiptPosted(id)) return confirm(receipt);
+        if (inventory.receiptPosted(receipt)) return confirm(receipt);
         return transaction.execute(tx -> {
             // Checked again: the receiver may have sent it meanwhile
             PurchaseOrderEntity order = unansweredOrder(id);

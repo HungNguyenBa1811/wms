@@ -1,6 +1,7 @@
 package com.hung.wms.inventory.controller;
 
 import com.hung.wms.common.config.ReceiptProperties;
+import com.hung.wms.common.exception.InvalidStateException;
 import com.hung.wms.common.exception.LotExpiryMismatchException;
 import com.hung.wms.common.security.SecurityAuditorAware;
 import com.hung.wms.common.web.ControllerSliceTestSupport;
@@ -61,6 +62,13 @@ class InventoryInternalControllerTest extends ControllerSliceTestSupport {
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
+    void postedCheckRejectsDifferentReceipt() throws Exception {
+        doThrow(new InvalidStateException("Different receipt")).when(receipts).isPosted(any());
+        mockMvc.perform(receipt("/internal/receipts/posted")).andExpect(status().isConflict());
+    }
+
+    @Test
     void lotMismatchHasAStableCode() throws Exception {
         doThrow(new LotExpiryMismatchException("Different expiry", Map.of())).when(receipts).receive(any());
         mockMvc.perform(receipt().header("X-WMS-Receipt-Key", KEY))
@@ -68,7 +76,11 @@ class InventoryInternalControllerTest extends ControllerSliceTestSupport {
     }
 
     private static MockHttpServletRequestBuilder receipt() {
-        return post("/internal/receipts").contentType(MediaType.APPLICATION_JSON).content("""
+        return receipt("/internal/receipts");
+    }
+
+    private static MockHttpServletRequestBuilder receipt(String path) {
+        return post(path).contentType(MediaType.APPLICATION_JSON).content("""
                 {"orderId": "po-1", "warehouseId": "w-1", "userId": "user-1", "username": "staff",
                  "items": [{"productId": "p-1", "lotNumber": "LOT-1", "quantity": 3}]}
                 """);

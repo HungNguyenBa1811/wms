@@ -180,13 +180,31 @@ class ReceiptRetryTest {
     void reconcileConfirmsAPostedReceipt() {
         String id = unconfirmedOrder();
         stopRetrying(id);
-        when(inventory.receiptPosted(id)).thenReturn(true);
+        when(inventory.receiptPosted(any())).thenReturn(true);
 
         PurchaseOrderResponse order = orders.reconcileReceipt(id);
 
         assertThat(order.getStatus()).isEqualTo("RECEIVED");
         assertThat(order.getReceivedBy().getUsername()).isEqualTo("staff");
         verify(inventory, times(1)).receive(any());
+    }
+
+    @Test
+    void reconciliationCannotConfirmALateReceiptForAnotherLot() {
+        String id = unconfirmedOrder();
+        stopRetrying(id);
+        orders.reconcileReceipt(id);
+        assertThatThrownBy(() -> receive(id, "LOT-2")).isSameAs(UNAVAILABLE);
+        stopRetrying(id);
+        var replacement = new InboundReceipt(id, "warehouse-1", "user-1", "staff",
+                List.of(new InboundReceipt.LotReceipt("product-1", "LOT-2", null, 5)));
+        when(inventory.receiptPosted(replacement)).thenThrow(new InvalidStateException("Different receipt"));
+
+        assertThatThrownBy(() -> orders.reconcileReceipt(id)).isInstanceOf(InvalidStateException.class)
+                .hasMessage("Different receipt");
+        assertThat(orders.findPurchaseOrderById(id).getStatus()).isEqualTo("RECEIVING");
+        assertThat(orders.findPurchaseOrderById(id).getNextRetryAt()).isNull();
+        assertThatThrownBy(() -> receive(id, "LOT-1")).isInstanceOf(InvalidStateException.class);
     }
 
     @Test
@@ -215,7 +233,7 @@ class ReceiptRetryTest {
 
         // The receiver sends it again while Inventory is being asked
         stopRetrying(id);
-        when(inventory.receiptPosted(id)).thenAnswer(call -> {
+        when(inventory.receiptPosted(any())).thenAnswer(call -> {
             assertThatThrownBy(() -> orders.retryReceipt(id, RECEIVER)).isSameAs(UNAVAILABLE);
             return false;
         });
@@ -227,7 +245,7 @@ class ReceiptRetryTest {
     void staleReconciliationCannotReopenAReplacementReceipt() {
         String id = unconfirmedOrder();
         stopRetrying(id);
-        when(inventory.receiptPosted(id)).thenAnswer(call -> {
+        when(inventory.receiptPosted(any())).thenAnswer(call -> {
             // Another request finishes reconciliation while the first response is delayed.
             assertThat(orders.reconcileReceipt(id).getStatus()).isEqualTo("PENDING");
             assertThatThrownBy(() -> receive(id, "LOT-2")).isSameAs(UNAVAILABLE);

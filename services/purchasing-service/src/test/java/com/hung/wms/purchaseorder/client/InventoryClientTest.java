@@ -3,6 +3,7 @@ package com.hung.wms.purchaseorder.client;
 import com.hung.wms.common.config.PurchasingClientProperties;
 import com.hung.wms.common.config.ReceiptProperties;
 import com.hung.wms.common.exception.AppException;
+import com.hung.wms.common.exception.InvalidStateException;
 import com.hung.wms.common.exception.LotExpiryMismatchException;
 import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpServer;
@@ -35,6 +36,13 @@ class InventoryClientTest {
     @AfterEach
     void stop() {
         server.stop(0);
+    }
+
+    @Test
+    void reconciliationSurfacesMismatchedReceiptsAsConflict() {
+        respond(409, "application/json", "{}");
+        assertThatThrownBy(() -> client.receiptPosted(RECEIPT))
+                .isInstanceOf(InvalidStateException.class).hasMessageContaining("different receipt");
     }
 
     @Test

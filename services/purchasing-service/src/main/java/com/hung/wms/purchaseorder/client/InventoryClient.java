@@ -5,6 +5,7 @@ import com.hung.wms.common.config.PurchasingClientProperties;
 import com.hung.wms.common.config.ReceiptProperties;
 import com.hung.wms.common.dto.response.ErrorResponse;
 import com.hung.wms.common.exception.AppException;
+import com.hung.wms.common.exception.InvalidStateException;
 import com.hung.wms.common.exception.LotExpiryMismatchException;
 import org.springframework.cloud.client.loadbalancer.LoadBalancerClient;
 import org.springframework.http.HttpStatus;
@@ -27,9 +28,15 @@ public class InventoryClient {
                 .retrieve().body(Boolean.class));
     }
 
-    public boolean receiptPosted(String orderId) {
-        return inventory.call(client -> client.get().uri("/internal/receipts/{id}/posted", orderId)
-                .retrieve().body(Boolean.class));
+    public boolean receiptPosted(InboundReceipt receipt) {
+        return inventory.call(client -> {
+            try {
+                return client.post().uri("/internal/receipts/posted")
+                        .body(receipt).retrieve().body(Boolean.class);
+            } catch (HttpClientErrorException.Conflict conflict) {
+                throw new InvalidStateException("Inventory posted a different receipt for this order. Check stock movements before reconciling.");
+            }
+        });
     }
 
     public void receive(InboundReceipt receipt) {

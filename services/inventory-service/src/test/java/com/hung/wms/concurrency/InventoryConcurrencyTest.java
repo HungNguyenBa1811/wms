@@ -244,11 +244,12 @@ class InventoryConcurrencyTest extends ConcurrencyTestSupport {
     @DisplayName("Hỏi phiếu đã ghi kho chưa: chờ phiếu đang ghi dở rồi mới trả lời")
     void postedCheckWaitsForAReceiptInProgress() {
         String order = newReceipt(product, 5);
-        assertThat(inbound.isPosted(order)).isFalse();
+        var receipt = receipt(order, "LOT-" + order, null);
+        assertThat(inbound.isPosted(receipt)).isFalse();
 
         HeldTransaction posting = holdTransaction(() -> receive(order));
         AtomicBoolean posted = new AtomicBoolean();
-        Future<Void> check = async(() -> posted.set(inbound.isPosted(order)));
+        Future<Void> check = async(() -> posted.set(inbound.isPosted(receipt)));
 
         assertBlocked(check);
         assertThat(posting.commit()).isNull();
@@ -271,8 +272,12 @@ class InventoryConcurrencyTest extends ConcurrencyTestSupport {
     }
 
     private void receive(String id, String lot, LocalDate expiry) {
+        inbound.receive(receipt(id, lot, expiry));
+    }
+
+    private InboundReceipt receipt(String id, String lot, LocalDate expiry) {
         List<LotReceipt> lines = orders.get(id).stream()
                 .map(line -> new LotReceipt(line.productId(), lot, expiry, line.quantity())).toList();
-        inbound.receive(new InboundReceipt(id, warehouse.getId(), SEED_USER_ID, SEED_USERNAME, lines));
+        return new InboundReceipt(id, warehouse.getId(), SEED_USER_ID, SEED_USERNAME, lines);
     }
 }

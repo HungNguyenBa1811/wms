@@ -103,7 +103,7 @@ Khi Inventory chưa xác nhận, PO giữ `RECEIVING` và Quartz trong Purchasin
 | Số phút sau khi bấm nhận hàng | 1 | 3 | 7 | 15 | 31 |
 
 - Sau lần 5, job chờ thêm 1 phút. Nếu vẫn chưa có xác nhận thì PO được coi là quá hạn (khoảng 32 phút), job dừng, ghi log `ERROR` và giữ nguyên phiếu. Tìm bằng `GET /api/purchase-orders?status=RECEIVING`, dòng nào có `nextRetryAt` là `null` thì cần người kiểm tra. Người nhận ban đầu vẫn gửi lại bằng tay được.
-- Với PO quá hạn, `ADMIN` gọi `POST /api/purchase-orders/{id}/receive/reconcile` để đối soát với Inventory. Phiếu đã ghi kho thì PO thành `RECEIVED`, chưa ghi thì về `PENDING` để sửa lô và nhận lại. Phiếu còn đang được gửi thì trả 409.
+- Với PO quá hạn, `ADMIN` gọi `POST /api/purchase-orders/{id}/receive/reconcile` để đối soát với Inventory. Phiếu đã ghi kho và khớp toàn bộ nội dung thì PO thành `RECEIVED`, chưa ghi thì về `PENDING` để sửa lô và nhận lại. Nếu đang gửi hoặc phiếu trong kho khác nội dung, API trả 409 và giữ PO ở `RECEIVING`. Khi lệch phiếu, kiểm tra biến động kho theo đơn.
 - Response của PO có `retryCount`, `nextRetryAt` và `lastError`. `lastError` được ghi từ lần nhận đầu tiên.
 - Nếu lô bị từ chối vì khác hạn, PO về `PENDING` và `lastError` ghi lý do.
 - Đổi thông số trong `wms.receipt-retry` của Purchasing.

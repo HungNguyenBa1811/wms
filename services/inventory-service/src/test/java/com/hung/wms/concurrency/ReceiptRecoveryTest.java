@@ -33,7 +33,7 @@ class ReceiptRecoveryTest extends ConcurrencyTestSupport {
 
     private void assertPostedOnce(InboundReceipt r) {
         String product = r.items().get(0).productId();
-        assertThat(inbound.isPosted(r.orderId())).isTrue();
+        assertThat(inbound.isPosted(r)).isTrue();
         assertThat(inventoryQuantity(r.warehouseId(), product)).isEqualTo(7);
         assertThat(stockMovementCount(r.warehouseId(), product)).isOne();
     }
@@ -51,7 +51,7 @@ class ReceiptRecoveryTest extends ConcurrencyTestSupport {
         int victim = results.get(0) == null ? 1 : 0;
         assertDeadlock(results.get(victim));
         var rolledBack = victim == 0 ? a : b;
-        assertThat(inbound.isPosted(rolledBack.orderId())).isFalse();
+        assertThat(inbound.isPosted(rolledBack)).isFalse();
         assertThat(inventoryQuantity(warehouse, rolledBack.orderId())).isZero();
         assertThat(stockMovementCount(warehouse, rolledBack.orderId())).isZero();
         inbound.receive(a);
@@ -75,7 +75,7 @@ class ReceiptRecoveryTest extends ConcurrencyTestSupport {
             } catch (Exception e) {
                 throw new IllegalStateException(e);
             }
-            inbound.isPosted(other.orderId());
+            inbound.isPosted(other);
         });
     }
 
