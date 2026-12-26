@@ -5,6 +5,7 @@ import com.hung.wms.identity.auth.dto.request.LoginRequest;
 import com.hung.wms.identity.auth.dto.request.RegisterRequest;
 import com.hung.wms.identity.auth.dto.response.TokenResponse;
 import com.hung.wms.identity.auth.service.AuthService;
+import com.hung.wms.common.exception.AppException;
 import com.hung.wms.common.exception.BadRequestException;
 import com.hung.wms.common.exception.ResourceDuplicateException;
 import com.hung.wms.common.exception.ResourceNotFoundException;
@@ -16,6 +17,7 @@ import com.hung.wms.identity.user.enums.Role;
 import com.hung.wms.identity.user.mapper.UserMapper;
 import com.hung.wms.identity.user.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -62,6 +64,9 @@ public class AuthServiceImpl implements AuthService {
                 UsernamePasswordAuthenticationToken.unauthenticated(request.getUsername(), request.getPassword()));
 
         UserPrincipal user = (UserPrincipal) authentication.getPrincipal();
+        // Checked after the password so that a stranger cannot learn which accounts are locked
+        if (user.isLocked())
+            throw new AppException(HttpStatus.FORBIDDEN, "This account is locked. Ask an admin to unlock it");
         TokenResponse response = new TokenResponse();
         response.setAccessToken(jwtIssuer.generateToken(user));
         return response;

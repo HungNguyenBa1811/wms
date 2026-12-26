@@ -3,6 +3,8 @@ package com.hung.wms.purchaseorder.repository;
 import com.hung.wms.common.repository.BaseRepository;
 import com.hung.wms.purchaseorder.entity.PurchaseOrderEntity;
 import com.hung.wms.purchaseorder.enums.PurchaseOrderStatus;
+import com.hung.wms.purchaseorder.service.SupplierOrderTotal;
+import com.hung.wms.purchaseorder.service.SupplierOrderValue;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -12,6 +14,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -28,4 +31,22 @@ public interface PurchaseOrderRepository extends BaseRepository<PurchaseOrderEnt
     boolean existsBySupplier_IdAndStatusNot(String supplierId, PurchaseOrderStatus status);
     boolean existsByWarehouseIdAndStatusNot(String warehouseId, PurchaseOrderStatus status);
     boolean existsByPurchaseOrderItems_ProductIdAndStatusNot(String productId, PurchaseOrderStatus status);
+
+    @Query("""
+            SELECT new com.hung.wms.purchaseorder.service.SupplierOrderTotal(
+                s.id, s.name, COUNT(po), COUNT(po.receivedAt), AVG(TIMESTAMPDIFF(SECOND, po.createdAt, po.receivedAt)))
+            FROM PurchaseOrderEntity po JOIN po.supplier s
+            WHERE po.createdAt >= :from AND po.createdAt < :to
+            GROUP BY s.id, s.name
+            """)
+    List<SupplierOrderTotal> countBySupplier(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    // Separate query: joining the items would count each order once per item
+    @Query("""
+            SELECT new com.hung.wms.purchaseorder.service.SupplierOrderValue(po.supplier.id, SUM(item.unitCost * item.quantity))
+            FROM PurchaseOrderEntity po JOIN po.purchaseOrderItems item
+            WHERE po.createdAt >= :from AND po.createdAt < :to
+            GROUP BY po.supplier.id
+            """)
+    List<SupplierOrderValue> sumValueBySupplier(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 }

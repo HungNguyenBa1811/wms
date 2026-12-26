@@ -3,7 +3,9 @@ package com.hung.wms.stockmovement.service;
 import com.hung.wms.common.dto.response.PageResponse;
 import com.hung.wms.inventory.entity.InventoryLotEntity;
 import com.hung.wms.inventory.service.InboundReceipt;
+import com.hung.wms.stockmovement.dto.request.InboundSummaryRequest;
 import com.hung.wms.stockmovement.dto.request.StockMovementSearchRequest;
+import com.hung.wms.stockmovement.dto.response.InboundSummaryResponse;
 import com.hung.wms.stockmovement.dto.response.StockMovementResponse;
 import java.time.LocalDate;
 import java.util.List;
@@ -17,4 +19,8 @@ public interface StockMovementService {
     void recordInboundMovements(InboundReceipt receipt, Map<String, InventoryLotEntity> lotsByProduct);
 
     List<InboundTotal> sumInboundByDate(LocalDate date);
+
+    List<InboundSummaryResponse> summarizeInbound(InboundSummaryRequest request);
+
+    String exportStockMovements(StockMovementSearchRequest request);
 }
