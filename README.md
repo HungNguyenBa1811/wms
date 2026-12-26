@@ -74,10 +74,10 @@ Nếu nâng cấp từ Mốc 3, chuyển cấu hình local sang `services/purcha
 - Khi một instance dừng bình thường, nó tự rút khỏi danh bạ. Khi bị tắt đột ngột, các request rơi vào nó trả 503 cho đến khi Eureka loại nó. Đo ngày 24/12 trên máy local, lần dừng có rút đăng ký còn lỗi khoảng 2 giây, lần tắt đột ngột khoảng 26 giây. Gateway và client nội bộ không tự gọi lại request lỗi, riêng phiếu nhận hàng có job gửi lại.
 - Catalog, Inventory và Purchasing đều chạy được hai instance dùng chung schema.
 
-Chạy Catalog thứ hai sau khi Catalog đầu đã khởi động xong. Hai tham số cuối giữ nguyên bảng và dữ liệu đang có.
+Chạy Catalog thứ hai sau khi Catalog đầu đã khởi động xong. Không kèm profile `seed` để giữ dữ liệu đang có.
 
 ```bash
-java -jar services/catalog-service/target/catalog-service-0.0.1-SNAPSHOT.jar --server.port=8092 --spring.jpa.hibernate.ddl-auto=validate --spring.sql.init.mode=never
+java -jar services/catalog-service/target/catalog-service-0.0.1-SNAPSHOT.jar --server.port=8092
 ```
 
 ### Báo cáo nhập kho hằng ngày
@@ -129,7 +129,7 @@ ALTER TABLE wms_inventory.inventory
 
 Lịch của Inventory và Purchasing nằm trong các bảng `QRTZ_*` của schema từng service. Các instance dùng chung schema tự chia việc, mỗi lượt chỉ một instance chạy. Khi một instance chết, instance còn lại nhận tiếp, đo ngày 25/12 trên máy local khoảng 18 giây.
 
-- Thêm instance chỉ cần đổi cổng và dùng `validate`, `init.mode=never` như lệnh chạy Catalog thứ hai. Không cần thêm service hay cấu hình Quartz.
+- Thêm instance chỉ cần đổi cổng, không bật profile `seed`. Không cần thêm service hay cấu hình Quartz.
 - Đồng hồ các máy phải lệch nhau dưới một giây.
 - Cấu hình chung là [quartz-cluster.yaml](libs/common-jpa/src/main/resources/quartz-cluster.yaml). Script tạo bảng là bản riêng, vì script mặc định của Quartz xóa bảng mỗi lần khởi động.
 
@@ -153,7 +153,7 @@ Lịch của Inventory và Purchasing nằm trong các bảng `QRTZ_*` của sch
 
    Bốn service dùng chung một MySQL và tự tạo schema riêng nếu tài khoản có quyền (`createDatabaseIfNotExist=true`). Có thể tạo sẵn các schema trong bảng trên và cấp quyền cho từng tài khoản tương ứng.
 
-   Với Docker, dùng tài khoản local `wms` / `wms`. [Script khởi tạo](infra/init.sql) cấp quyền trên bốn schema và ba schema test khi volume còn trống. Với volume đã tồn tại, chạy script bằng tài khoản quản trị trên MySQL local.
+   Với Docker, dùng tài khoản local `wms` / `wms`. [Script khởi tạo](infra/init.sql) cấp quyền trên bốn schema và bốn schema test khi volume còn trống. Với volume đã tồn tại, chạy script bằng tài khoản quản trị trên MySQL local.
 
    ```bash
    docker compose -f infra/docker-compose.yml up -d
@@ -190,6 +190,7 @@ Lịch của Inventory và Purchasing nằm trong các bảng `QRTZ_*` của sch
 
    # Mỗi lệnh 1 terminal (Windows: mvnw.cmd)
    ./mvnw spring-boot:run -pl discovery-server
+   # Lần đầu, bốn service có DB cần thêm "-Dspring-boot.run.profiles=uat,seed" để tạo bảng và nạp dữ liệu mẫu
    ./mvnw spring-boot:run -pl services/identity-service
    ./mvnw spring-boot:run -pl services/catalog-service
    ./mvnw spring-boot:run -pl services/inventory-service
@@ -201,9 +202,20 @@ Lịch của Inventory và Purchasing nằm trong các bảng `QRTZ_*` của sch
 
 ### Lưu ý về dữ liệu
 
-**Chỉ dùng cấu hình UAT với dữ liệu thử nghiệm.** Dữ liệu cũ trong `wms` không được tự động chuyển sang các schema mới, kể cả `wms_purchasing`. Sao lưu dữ liệu cần giữ trước khi chạy.
+Dữ liệu cũ trong `wms` không được tự động chuyển sang các schema mới, kể cả `wms_purchasing`. Sao lưu dữ liệu cần giữ trước khi chạy.
 
-Cấu hình hiện tại dùng `spring.jpa.hibernate.ddl-auto: create`, nghĩa là **mỗi lần khởi động, các bảng do ứng dụng quản lý bị xóa và tạo lại**. `data.sql` nạp dữ liệu mẫu với ID cố định tương ứng giữa các service. Khi cần thử lại phiếu chờ xác nhận, giữ nguyên cơ sở dữ liệu cả hai bên. Khởi động lại với `ddl-auto: create` sẽ xóa cả lịch sử chống cộng trùng. Nếu schema đã được khởi tạo và cần giữ dữ liệu khi khởi động lại, dùng `--spring.jpa.hibernate.ddl-auto=validate --spring.sql.init.mode=never` cho từng ứng dụng có DB.
+Mặc định, khởi động lại **giữ nguyên dữ liệu**: Hibernate chỉ đối chiếu bảng với entity (`ddl-auto: validate`) và không chạy `data.sql`. Thiếu bảng hoặc cột thì service dừng ngay khi khởi động. Cấu hình chung nằm ở [database.yaml](libs/common-web/src/main/resources/database.yaml).
+
+| Profile | Khi khởi động | Dùng khi |
+|---|---|---|
+| `uat` (mặc định) | Giữ dữ liệu, chỉ đối chiếu bảng | Chạy lại, thêm instance, thử khôi phục |
+| `uat,seed` | **Xóa và tạo lại mọi bảng**, nạp dữ liệu mẫu có ID cố định | Lần đầu, hoặc muốn làm mới dữ liệu thử |
+
+Với file JAR, thêm `"--spring.profiles.active=uat,seed"`. Bật `seed` cho cả bốn service cùng lúc, vì dữ liệu mẫu tham chiếu ID của nhau. Làm mới riêng Inventory sẽ xóa cả lịch sử chống cộng trùng.
+
+**File `application-uat.yaml` tạo từ trước vẫn đè lên mặc định này.** Xóa `spring.sql.init.mode`, `spring.jpa.defer-datasource-initialization` và `spring.jpa.hibernate.ddl-auto` trong cả bốn file, nếu không bảng vẫn bị tạo lại mỗi lần chạy.
+
+Dự án chưa có công cụ migration. Trên DB cần giữ dữ liệu, thay đổi entity phải đi kèm lệnh SQL chạy tay trước khi khởi động bản mới. DB thật mới tạo có thể dựng bảng bằng một lần chạy với `--spring.jpa.hibernate.ddl-auto=update`, rồi thêm tài khoản `ADMIN` đầu tiên bằng SQL. Không dùng `seed` ở đó vì mật khẩu mẫu là công khai.
 
 Ba tài khoản có sẵn để thử (chỉ dùng cho môi trường dev):
 
@@ -221,11 +233,13 @@ Ba tài khoản có sẵn để thử (chỉ dùng cho môi trường dev):
 
 - Chạy test của mọi module: `common-web` (verify JWT), `purchasing-service`, `catalog-service`, `inventory-service`, `identity-service` (auth, ký token), `api-gateway` (route + chặn 401, dùng 4 service giả bằng JDK `HttpServer`)
 - Mặc định dùng profile `test` (H2 in-memory, MySQL mode), không cần MySQL và không cần `application-uat.yaml`
-- Test concurrency gắn `@Tag("mysql")` chạy riêng trên MySQL. Cần cấu hình UAT của Purchasing, Catalog và Inventory. Bảng trong schema test được tạo lại mỗi lần chạy. Mặc định dùng `wms_purchasing_test`, `wms_catalog_test` và `wms_inventory_test`. Các bộ test mô phỏng lời gọi REST sang service khác.
+- Test concurrency gắn `@Tag("mysql")` chạy riêng trên MySQL. Cần cấu hình UAT của Purchasing, Catalog và Inventory. Test tự bật `seed`, bảng trong schema test được tạo lại mỗi lần chạy. Mặc định dùng `wms_purchasing_test`, `wms_catalog_test` và `wms_inventory_test`. Các bộ test mô phỏng lời gọi REST sang service khác.
 
 ```bash
 ./mvnw test -pl services/purchasing-service,services/catalog-service,services/inventory-service -am -Pmysql-tests
 ```
+
+- [Kịch bản khôi phục](docs/receive-po.md#kiểm-tra-hai-service-thật-trên-mysql) chạy bốn service thật trên MySQL: mất phản hồi, tắt Purchasing giữa chừng, hết lượt gửi lại rồi đối soát, xung đột phiếu
 
 ## Kiểm thử API bằng Postman
 
@@ -236,7 +250,7 @@ Import file `postman/wms.postman_collection.json` vào Postman. `baseUrl` là ga
 - Auth: register bằng `ADMIN` (không token -> 401, `STAFF` -> 403), login, đổi mật khẩu, token sai / thiếu / sửa chữ ký -> 401, login kèm token hỏng vẫn 200, `STAFF` ghi dữ liệu nền -> 403, password quá 72 byte -> 400
 - Folder `JWT expiry`: chạy riêng khi server dùng token ngắn hạn, ví dụ `mvnw.cmd spring-boot:run -pl services/identity-service -Dspring-boot.run.arguments=--jwt.expiration=10s`; token hết hạn -> 401. Với `jwt.expiration: 10d` mặc định thì test này được skip
 - Purchase order flow: tạo PO, thêm item, các lỗi receive (không body, thiếu lô, product ngoài PO, hạn đã qua, trùng product), receive, receive lần hai, kiểm tra inventory, lô (FEFO, `expiryBefore`, tổng lô = tồn kho), stock movement có lô, PO thứ hai cùng số lô khác hạn (409) rồi cùng hạn (cộng vào lô)
-- Collection giả định DB mới khởi động (`ddl-auto: create`): chạy lại lần hai trên cùng DB thì folder Category fail vì tên `Toys` đã tồn tại
+- Collection giả định DB vừa được làm mới bằng profile `seed`: chạy lại lần hai trên cùng DB thì folder Category fail vì tên `Toys` đã tồn tại
 
 ## Xác thực và phân quyền
 
@@ -504,7 +518,7 @@ Hai PO cùng kho và sản phẩm có thể ghi hai lô độc lập. Khi cùng 
 
 ### Chuyển dữ liệu từ hai bảng tồn
 
-Với DB mới dùng cấu hình tạo bảng và seed ở trên. Với DB cần giữ dữ liệu, dừng các tiến trình ghi, sao lưu và chạy [merge-inventory.sql](docs/db/merge-inventory.sql) trong schema Inventory bằng MySQL client. Tài khoản cần quyền tạo routine và sửa bảng. Dùng `spring.jpa.hibernate.ddl-auto=validate` và `spring.sql.init.mode=never` khi khởi động lại vì UAT mặc định tạo lại bảng.
+Với DB mới dùng cấu hình tạo bảng và seed ở trên. Với DB cần giữ dữ liệu, dừng các tiến trình ghi, sao lưu và chạy [merge-inventory.sql](docs/db/merge-inventory.sql) trong schema Inventory bằng MySQL client. Tài khoản cần quyền tạo routine và sửa bảng. Khởi động lại không kèm profile `seed`.
 
 Script đối chiếu tổng, lô và lịch sử trước khi đổi tên. Nếu có sai lệch, xử lý dữ liệu rồi chạy lại. Bảng tổng cũ được giữ dưới tên `inventory_totals_backup` để đối chiếu. Trước khi mở ghi, kiểm tra số lô, tổng theo kho và sản phẩm, cùng số biến động nối được với lô. MySQL tự commit DDL. Có thể chạy lại script khi bị gián đoạn hoặc khôi phục bản sao lưu cùng bản ứng dụng cũ trước khi mở ghi.
 

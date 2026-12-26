@@ -5,16 +5,8 @@ spring:
     username: <username>
     password: <password>
 
-  # Dev only: recreates the schema and reloads data.sql (users admin / staff) on every startup
-  sql:
-    init:
-      mode: always
-
   jpa:
-    defer-datasource-initialization: true
     show-sql: true
-    hibernate:
-      ddl-auto: create
 
 jwt:
   # Same JWT verification key across gateway, identity, catalog, inventory and purchasing.

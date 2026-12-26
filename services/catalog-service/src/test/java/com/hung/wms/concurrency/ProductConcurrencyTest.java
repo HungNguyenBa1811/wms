@@ -25,6 +25,7 @@ import static org.mockito.Mockito.when;
 @Tag("mysql")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE, properties = {
         "spring.datasource.url=jdbc:mysql://localhost:3306/${wms.test.schema:wms}_catalog_test?createDatabaseIfNotExist=true",
+        "spring.profiles.active=uat,seed",
         "spring.jpa.show-sql=false",
         "eureka.client.enabled=false"
 })

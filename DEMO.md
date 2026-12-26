@@ -4,7 +4,7 @@
 
 ## Chuẩn bị
 
-Cấu hình UAT tạo lại bảng và nạp dữ liệu mẫu mỗi lần khởi động, nên mỗi buổi demo bắt đầu từ dữ liệu sạch.
+Đầu buổi demo, khởi động bốn service có DB với `"--spring.profiles.active=uat,seed"` để tạo lại bảng và nạp dữ liệu mẫu.
 
 ```bash
 ./mvnw package -DskipTests
@@ -14,10 +14,10 @@ Mỗi lệnh một terminal, theo thứ tự:
 
 ```bash
 java -jar discovery-server/target/discovery-server-0.0.1-SNAPSHOT.jar
-java -jar services/identity-service/target/identity-service-0.0.1-SNAPSHOT.jar
-java -jar services/catalog-service/target/catalog-service-0.0.1-SNAPSHOT.jar
-java -jar services/inventory-service/target/inventory-service-0.0.1-SNAPSHOT.jar
-java -jar services/purchasing-service/target/purchasing-service-0.0.1-SNAPSHOT.jar "--wms.receipt-retry.first-delay=15s" "--wms.receipt-retry.max-attempts=3" "--wms.receipt-retry.scan-cron=0/5 * * * * ?"
+java -jar services/identity-service/target/identity-service-0.0.1-SNAPSHOT.jar "--spring.profiles.active=uat,seed"
+java -jar services/catalog-service/target/catalog-service-0.0.1-SNAPSHOT.jar "--spring.profiles.active=uat,seed"
+java -jar services/inventory-service/target/inventory-service-0.0.1-SNAPSHOT.jar "--spring.profiles.active=uat,seed"
+java -jar services/purchasing-service/target/purchasing-service-0.0.1-SNAPSHOT.jar "--spring.profiles.active=uat,seed" "--wms.receipt-retry.first-delay=15s" "--wms.receipt-retry.max-attempts=3" "--wms.receipt-retry.scan-cron=0/5 * * * * ?"
 java -jar api-gateway/target/api-gateway-0.0.1-SNAPSHOT.jar
 ```
 
@@ -53,10 +53,10 @@ Mở `http://localhost:8761` và chờ đủ năm ứng dụng đăng ký. Mọi
 
 1. Tạo PO 4 với 7 đơn vị. Dừng Inventory, rồi nhận hàng vào `LOT-C`: 503.
 2. `GET /purchase-orders/{id}`: `RECEIVING`, có `lastError` và `nextRetryAt`.
-3. Bật lại Inventory và **giữ dữ liệu**. Thiếu hai tham số này thì bảng bị tạo lại.
+3. Bật lại Inventory, không kèm profile `seed` để giữ dữ liệu.
 
    ```bash
-   java -jar services/inventory-service/target/inventory-service-0.0.1-SNAPSHOT.jar --spring.jpa.hibernate.ddl-auto=validate --spring.sql.init.mode=never
+   java -jar services/inventory-service/target/inventory-service-0.0.1-SNAPSHOT.jar
    ```
 
 4. Không bấm gì thêm. PO tự chuyển sang `RECEIVED`, tổng 112, chỉ thêm một biến động.

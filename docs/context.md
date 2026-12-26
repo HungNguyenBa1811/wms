@@ -145,4 +145,4 @@ Sau khi bỏ monolith, `clean verify` chạy trên 8 module. Bộ MySQL có 2 te
 | Chặn ghi `RECEIVED` bằng ràng buộc MySQL tạm thời | Inventory đã commit, Purchasing trả 500, PO ở `RECEIVING` | 16 | 16 | 8 |
 | Gỡ ràng buộc rồi gọi `/receive/retry` | PO chuyển sang `RECEIVED`, gọi retry lần nữa trả 409 | 16 | 16 | 8 |
 
-**Lưu ý khi chạy lại dự án.** Cấu hình UAT hiện dùng `ddl-auto: create`. Khởi động lại theo cấu hình này sẽ tạo lại các bảng do ứng dụng quản lý và xóa cả phiếu chờ lẫn lịch sử chống cộng trùng. Dữ liệu cũ chưa được tự động chuyển sang các schema mới. Xem [hướng dẫn cấu hình và chạy thử](../README.md) trước khi dùng cơ sở dữ liệu cần giữ lại.
+**Lưu ý khi chạy lại dự án.** Mặc định, khởi động lại giữ nguyên dữ liệu. Chỉ profile `seed` tạo lại bảng, xóa cả phiếu chờ lẫn lịch sử chống cộng trùng. Dữ liệu cũ chưa được tự động chuyển sang các schema mới. Xem [hướng dẫn cấu hình và chạy thử](../README.md) trước khi dùng cơ sở dữ liệu cần giữ lại.

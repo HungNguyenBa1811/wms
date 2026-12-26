@@ -1,0 +1,21 @@
+# Keep existing data unless the "seed" profile is active
+spring:
+  sql:
+    init:
+      mode: never
+  jpa:
+    hibernate:
+      ddl-auto: validate
+---
+# Recreates every table and loads data.sql on each start: disposable databases only
+spring:
+  config:
+    activate:
+      on-profile: seed
+  sql:
+    init:
+      mode: always
+  jpa:
+    defer-datasource-initialization: true
+    hibernate:
+      ddl-auto: create

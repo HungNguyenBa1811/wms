@@ -7,6 +7,7 @@ spring:
   config:
     import:
       - classpath:eureka-client.yaml
+      - classpath:database.yaml
       - classpath:quartz-cluster.yaml
 
   profiles:

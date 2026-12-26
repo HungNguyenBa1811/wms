@@ -31,7 +31,7 @@ WMS dùng REST với phiếu đã lưu. Trong khoảng thời gian từ lúc kho
 | `RECEIVING` | Khi còn `nextRetryAt`, hệ thống sẽ [tự gửi lại](../README.md#tự-gửi-lại-phiếu-nhận-hàng). Người nhận ban đầu cũng có thể gọi `POST /api/purchase-orders/{id}/receive/retry` với JWT, không cần body. Không được đổi lô hay thêm dòng hàng. Khi `nextRetryAt` là `null`, `ADMIN` gọi `POST /api/purchase-orders/{id}/receive/reconcile` để đưa đơn về `RECEIVED` hoặc `PENDING` theo đúng những gì Inventory đã ghi. |
 | `RECEIVED` | Đơn đã hoàn tất. Gọi nhận tiếp hoặc retry trả 409. |
 
-Khi kiểm tra khôi phục sau khi khởi động lại, dùng `ddl-auto=validate` và `spring.sql.init.mode=never` trên các schema đã khởi tạo. Cấu hình UAT mặc định tạo lại bảng, xóa cả phiếu đang chờ và lịch sử chống cộng trùng.
+Khi kiểm tra khôi phục, khởi động lại không kèm profile `seed`. Profile này tạo lại bảng, xóa cả phiếu đang chờ và lịch sử chống cộng trùng.
 
 ## Kiểm tra khóa và khôi phục trên MySQL
 
@@ -49,3 +49,25 @@ Chạy từ thư mục gốc bằng PowerShell. Chọn tiền tố schema riêng
 Khi đối soát, Purchasing gửi toàn bộ phiếu đang chờ đến `POST /internal/receipts/posted`. Inventory đối chiếu theo cùng quy tắc với lúc nhận hàng. Nếu cùng mã đơn nhưng khác nội dung, API trả 409 và giữ nguyên `RECEIVING` cùng phiếu đang chờ. Admin cần kiểm tra phiếu và biến động kho theo đơn.
 
 Kết quả đối soát chỉ phản ánh dữ liệu đã tới Inventory. Nếu một request cũ còn trên đường truyền khi Inventory trả về chưa có phiếu, khóa dòng không ngăn được nó tới sau đó. Khi nghi ngờ tình huống này, kiểm tra lại phiếu và biến động theo đơn trước khi nhập với lô khác.
+
+## Kiểm tra hai service thật trên MySQL
+
+[receipt-recovery.mjs](../postman/receipt-recovery.mjs) tự chạy Identity, Catalog, Inventory và Purchasing từ file JAR, đặt một proxy giữa Purchasing và Inventory để tạo lỗi. Lịch gửi lại giữ nguyên quy luật nhưng tính bằng phần giây. Cần MySQL ở cổng 3306, không cần Eureka và Gateway. Bảng trong bốn schema `<tiền tố>_*_test` được tạo lại, nên không chạy cùng lúc với test MySQL khi dùng chung tiền tố.
+
+```bash
+./mvnw package -DskipTests
+node postman/receipt-recovery.mjs
+```
+
+Mặc định dùng tài khoản `wms` / `wms` và tiền tố `wms`. Đổi bằng biến môi trường `WMS_DB_USERNAME`, `WMS_DB_PASSWORD`, `WMS_DB_HOST` và `WMS_TEST_SCHEMA`.
+
+| Tình huống | Kết quả ngày 26/12/2026 |
+|---|---|
+| Inventory đã commit, kết nối đóng trước khi trả lời | Đơn ở `RECEIVING`, tự chuyển sang `RECEIVED`, kho cộng một lần |
+| Tắt cưỡng bức Purchasing khi một phiếu chưa tới Inventory và một phiếu đã ghi kho | Sau khi khởi động lại, cả hai đơn tự hoàn tất, mỗi phiếu cộng một lần |
+| Khởi động lại cả bốn service với cấu hình mặc định | Số sản phẩm, lô, biến động, đơn và tài khoản đăng nhập còn nguyên |
+| Hết 5 lượt gửi lại | `nextRetryAt` là `null`. Trước đó đối soát trả 409, `STAFF` đối soát bị 403 |
+| `ADMIN` đối soát | Phiếu đã ghi kho về `RECEIVED`. Phiếu chưa tới về `PENDING` và nhận lại được với lô khác |
+| Phiếu cũ tới sau khi đối soát, đơn đã được nhận lại với lô khác | Kho chỉ ghi phiếu cũ. Đối soát trả 409, đơn giữ `RECEIVING` để kiểm tra bằng tay |
+
+Ở tình huống cuối, `lastError` của đơn vẫn ghi `Inventory service is unavailable` dù Inventory đã trả 409. Chỉ lần đối soát mới nêu đúng nguyên nhân.

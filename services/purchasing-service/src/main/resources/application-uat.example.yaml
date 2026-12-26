@@ -9,21 +9,13 @@ spring:
         # Without it the driver still sends every statement of the batch one by one
         rewriteBatchedStatements: true
 
-  # Dev only: recreates the schema and reloads data.sql on every startup
-  sql:
-    init:
-      mode: always
-
   jpa:
-    defer-datasource-initialization: true
     show-sql: true
     properties:
       hibernate:
         format_sql: true
         # Dev only: logs "N JDBC statements executed" once per session (open-in-view is off: once per transaction)
         generate_statistics: true
-    hibernate:
-      ddl-auto: create
 
 logging:
   level:

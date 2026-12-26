@@ -5,7 +5,9 @@ spring:
   application:
     name: identity-service
   config:
-    import: classpath:eureka-client.yaml
+    import:
+      - classpath:eureka-client.yaml
+      - classpath:database.yaml
 
   profiles:
     active: uat
