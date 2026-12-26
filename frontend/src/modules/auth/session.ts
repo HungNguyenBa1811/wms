@@ -25,3 +25,5 @@ export function getSession(): Session | null {
     return null
   }
 }
+
+export const isAdmin = () => getSession()?.role === 'ADMIN'

@@ -1,6 +1,6 @@
 # WMS frontend API integration plan
 
-Target the **36 public operations** exposed through the gateway on local `master` at `f80e690`. The frontend at `feat/frontend-scaffold` calls five of them. The other 31 need UI integration. Keep all UI copy in English and retain the charcoal theme and left sidebar with icons above labels.
+Target the **36 public operations** exposed through the gateway on local `master` at `f80e690`. The frontend at `feat/frontend-scaffold` calls 25 of them. The other 11 need UI integration. Keep all UI copy in English and retain the charcoal theme and left sidebar with icons above labels.
 
 ## Backend baseline
 
@@ -22,12 +22,12 @@ Each row is a reviewable milestone. Counts track distinct HTTP method and path p
 | Phase | Deliverable | Depends on | Operations | Wired today |
 | --- | --- | --- | ---: | ---: |
 | 1 | Shared API client, sign-in, password and staff accounts | Target backend | 3 | 3 |
-| 2 | Categories, products, warehouses and suppliers | 1 | 20 | 0 |
+| 2 | Categories, products, warehouses and suppliers | 1 | 20 | 20 |
 | 3 | Purchase order search, detail, creation and line items | 2 | 4 | 1 |
 | 4 | Stock balances, lots and movement history | 1 and lookup controls from 2 | 4 | 1 |
 | 5 | Receive, retry and reconcile orders | 3 and 4 | 3 | 0 |
 | 6 | Daily inbound reports | 4 and a received order for verification | 2 | 0 |
-| **Total** | | | **36** | **5** |
+| **Total** | | | **36** | **25** |
 
 Keep the sidebar short. Use **Orders**, **Stock**, **Catalog**, **Reports** and **Account**, with related pages grouped inside each section. Keep the existing URLs for purchase orders and lots. Place **Sign out** at the bottom. Preserve list filters and page numbers when opening a detail page and returning.
 
@@ -48,7 +48,7 @@ Keep the sidebar short. Use **Orders**, **Stock**, **Catalog**, **Reports** and 
 
 ## 2. Master data
 
-Both roles can list and view records. Only admins can create, edit or soft-delete them. Build categories first because products reference them. Use the same list, detail, edit and delete conventions for all four resources.
+All 20 operations are wired. Both roles can list and view records. Only admins can create, edit or soft-delete them. Build categories first because products reference them. Use the same list, detail, edit and delete conventions for all four resources.
 
 | Resource | Browse and inspect | Create, edit and delete |
 | --- | --- | --- |

@@ -48,7 +48,7 @@ export function requireAuth({ request }: { request: Request }) {
   throw redirect(loginPath(request.url))
 }
 
-function requireAdmin(args: { request: Request }) {
+export function requireAdmin(args: { request: Request }) {
   const session = requireAuth(args)
   if (session.role !== 'ADMIN') throw data(null, { status: 403 })
   return session

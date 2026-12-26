@@ -1,6 +1,6 @@
 # WMS frontend
 
-The English warehouse UI supports sign-in, password changes, staff account creation, paginated purchase orders and inventory lots. It uses React, React Router, strict TypeScript, Vite, Tailwind CSS and shadcn/ui with Base UI.
+The English warehouse UI supports sign-in, password changes, staff account creation, master data management, paginated purchase orders and inventory lots. It uses React, React Router, strict TypeScript, Vite, Tailwind CSS and shadcn/ui with Base UI.
 
 ## Run locally
 
@@ -30,11 +30,13 @@ Open the URL printed by Vite, usually `http://localhost:5173`. [vite.config.ts](
 | --- | --- |
 | [src/app](src/app) | Route composition, layout, sidebar and error boundaries |
 | [src/modules/auth](src/modules/auth) | Login, session, route guards and the account screens |
+| [src/modules/catalog](src/modules/catalog) | Products, categories, warehouses and suppliers, built from one set of pages |
 | [src/modules/purchase-orders](src/modules/purchase-orders) | Order list, status display, loader and order types |
 | [src/modules/inventory](src/modules/inventory) | Inventory lots, loader and lot types |
 | [src/shared/api](src/shared/api) | Gateway client, typed errors, access token storage, paginated requests and the page envelope |
-| [src/shared/forms](src/shared/forms) | Labelled fields, form errors and the mapping from server errors to fields |
+| [src/shared/forms](src/shared/forms) | Labelled fields, the searchable record selector, form errors and the mapping from server errors to fields |
 | [src/shared/lists](src/shared/lists) | Reusable list heading and pagination |
+| [src/shared/navigation](src/shared/navigation) | Tabs for the pages inside a section |
 | [src/shared/ui](src/shared/ui) | Local shadcn components and their public exports |
 
 Each folder above exposes its public API through `index.tsx`. The `~` alias points to `src`. Use named imports from the owning folder across boundaries and relative imports within it.
@@ -56,9 +58,16 @@ Keep barrels small and explicit. Export routes, types and components that caller
 4. Explicitly export the route from the module's `index.tsx`. Register it in [app/router.tsx](src/app/router.tsx). For top-level navigation, reference the route's path in [AppLayout.tsx](src/app/AppLayout.tsx).
 5. Add loading, empty and error states. Verify keyboard navigation and narrow screens. Preserve query parameters when paging. Cover requests and actions in a `*.test.ts` file next to the code. Update the [API plan](API_PLAN.md) when an operation becomes available.
 
+## Change master data
+
+[resources.ts](src/modules/catalog/resources.ts) describes the fields, filters and rules of each resource. The list, detail and form pages read that description, so a new field usually needs a change in that file only.
+
+- To pick a record in another form, use `RecordSelect` with a route that returns an `OptionPage`. Each resource already serves one at `/catalog/<resource>/options`.
+- On update the API ignores missing fields and accepts blank ones. The form therefore checks required fields itself and sends a cleared optional field as an empty string. Mark a field `permanent` when the API rejects an empty string.
+
 ## Use shadcn/ui
 
-Check [the UI barrel](src/shared/ui/index.tsx) before adding a primitive. For a missing component, run the local CLI from `frontend/`, for example `npx shadcn add dialog`. Review the generated files and dependency changes before accepting replacements.
+Check [the UI barrel](src/shared/ui/index.tsx) before adding a primitive. For a missing component, run the local CLI from `frontend/`, for example `npx shadcn add dialog`. Review the generated files and dependency changes before accepting replacements. The command may wait for an answer before it overwrites a file such as `button.tsx`. `npx shadcn view dialog` prints the source without writing anything.
 
 - [components.json](components.json) targets `src/shared/ui` with the Base Nova style. Re-export the components you use from that folder's `index.tsx`. Use relative imports for other primitives inside the same folder.
 - Keep business logic and domain labels in feature modules. Use the semantic colour variables in [index.css](src/index.css) for the charcoal theme.

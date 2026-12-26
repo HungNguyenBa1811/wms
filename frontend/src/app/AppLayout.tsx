@@ -1,5 +1,6 @@
 import { NavLink, Outlet, useNavigate } from 'react-router'
 import { accountRoute, loginRoute, signOut } from '~/modules/auth'
+import { catalogRoute } from '~/modules/catalog'
 import { inventoryLotsRoute } from '~/modules/inventory'
 import { purchaseOrdersRoute } from '~/modules/purchase-orders'
 import { Button } from '~/shared/ui'
@@ -14,6 +15,11 @@ const links = [
     to: inventoryLotsRoute.path,
     label: 'Lots',
     icon: 'm12 2 9 5v10l-9 5-9-5V7l9-5Zm0 20V12M3 7l9 5 9-5M7.5 4.5l9 5V13',
+  },
+  {
+    to: catalogRoute.path,
+    label: 'Catalog',
+    icon: 'M4 4h7v7H4V4Zm9 0h7v7h-7V4ZM4 13h7v7H4v-7Zm9 0h7v7h-7v-7Z',
   },
   {
     to: accountRoute.path,
