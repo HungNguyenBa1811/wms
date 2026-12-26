@@ -133,6 +133,18 @@ Lịch của Inventory và Purchasing nằm trong các bảng `QRTZ_*` của sch
 - Đồng hồ các máy phải lệch nhau dưới một giây.
 - Cấu hình chung là [quartz-cluster.yaml](libs/common-jpa/src/main/resources/quartz-cluster.yaml). Script tạo bảng là bản riêng, vì script mặc định của Quartz xóa bảng mỗi lần khởi động.
 
+### Frontend
+
+The [React frontend](frontend/README.md) supports sign-in, password changes, staff accounts, master data, purchase orders and inventory lots. Start the backend first, then run these commands with Node.js 22.12 or later.
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Open the URL printed by Vite, normally `http://localhost:5173`. The dev server proxies `/api` to the gateway on port 8080. See the [frontend handoff](frontend/HANDOFF.md) and [API plan](frontend/API_PLAN.md) for current coverage and next steps.
+
 ### Kiểm tra dữ liệu giữa các ứng dụng
 
 - Khi tạo PO, Purchasing kiểm tra kho qua Inventory và gửi danh sách sản phẩm tới Catalog. Chỉ ID được lưu bên ngoài schema sở hữu dữ liệu. ID thiếu hoặc đã xóa trả 404.
@@ -560,6 +572,7 @@ Build toàn bộ 8 module từ thư mục gốc bằng `./mvnw clean verify`.
 
 ```text
 pom.xml                    Parent + aggregator: version Spring Boot / Spring Cloud / thư viện, danh sách module
+frontend/                  Giao diện web, cổng 5173 khi chạy dev
 libs/common-web/           JWT, xử lý lỗi, phân trang và REST client
 |   `-- com/hung/wms/common/
 |       |-- dto/response/  ErrorResponse, PageResponse

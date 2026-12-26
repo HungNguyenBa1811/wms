@@ -1,0 +1,1 @@
+export { inventoryLotsRoute } from './routes'
