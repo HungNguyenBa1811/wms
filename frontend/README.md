@@ -1,6 +1,6 @@
 # WMS frontend
 
-The English warehouse UI supports sign-in, paginated purchase orders and inventory lots. It uses React, React Router, strict TypeScript, Vite, Tailwind CSS and shadcn/ui with Base UI.
+The English warehouse UI supports sign-in, password changes, staff account creation, paginated purchase orders and inventory lots. It uses React, React Router, strict TypeScript, Vite, Tailwind CSS and shadcn/ui with Base UI.
 
 ## Run locally
 
@@ -20,6 +20,7 @@ Open the URL printed by Vite, usually `http://localhost:5173`. [vite.config.ts](
 | --- | --- |
 | `npm run dev` | Start Vite with hot reload |
 | `npm run lint` | Check React rules, imports and code quality with Oxlint |
+| `npm test` | Run the request and route tests with Vitest |
 | `npm run build` | Type-check and build the production files in `dist/` |
 | `npm run preview` | Serve the latest local build |
 
@@ -28,10 +29,11 @@ Open the URL printed by Vite, usually `http://localhost:5173`. [vite.config.ts](
 | Directory | Responsibility |
 | --- | --- |
 | [src/app](src/app) | Route composition, layout, sidebar and error boundaries |
-| [src/modules/auth](src/modules/auth) | Login action, session operations and route guard |
+| [src/modules/auth](src/modules/auth) | Login, session, route guards and the account screens |
 | [src/modules/purchase-orders](src/modules/purchase-orders) | Order list, status display, loader and order types |
 | [src/modules/inventory](src/modules/inventory) | Inventory lots, loader and lot types |
-| [src/shared/api](src/shared/api) | Gateway client, access token storage, paginated requests and the page envelope |
+| [src/shared/api](src/shared/api) | Gateway client, typed errors, access token storage, paginated requests and the page envelope |
+| [src/shared/forms](src/shared/forms) | Labelled fields, form errors and the mapping from server errors to fields |
 | [src/shared/lists](src/shared/lists) | Reusable list heading and pagination |
 | [src/shared/ui](src/shared/ui) | Local shadcn components and their public exports |
 
@@ -49,9 +51,10 @@ Keep barrels small and explicit. Export routes, types and components that caller
 ## Add a feature
 
 1. Start with the owning module. Add a folder under `src/modules` for a new business area. Keep page components, DTOs, local controls and requests together.
-2. Define the route in `routes.ts` with `satisfies RouteObject`. Follow the [inventory example](src/modules/inventory/routes.ts) to load the page lazily while its loader fetches data. Use `loadPage<T>` for paginated reads and `api<T>` for other requests. Both accept paths relative to `/api`.
-3. Explicitly export the route from the module's `index.tsx`. Register it in [app/router.tsx](src/app/router.tsx). For top-level navigation, reference the route's path in [AppLayout.tsx](src/app/AppLayout.tsx).
-4. Add loading, empty and error states. Verify keyboard navigation and narrow screens. Preserve query parameters when paging. Update the [API plan](API_PLAN.md) when an operation becomes available.
+2. Define the route in `routes.ts` with `satisfies RouteObject`. Follow the [inventory example](src/modules/inventory/routes.ts) to load the page lazily while its loader fetches data. Use `loadPage<T>` for paginated reads and `api<T>` for other requests. Both accept paths relative to `/api`. Pass `returnTo: request.url` to `api` so that an expired session comes back to the same page.
+3. For a form, return a `SaveResult` from the route's action and turn caught errors into one with `toFormFailure`. Follow [account.ts](src/modules/auth/account.ts). It rethrows redirects, and its second argument explains what to do when the result of a write is unknown.
+4. Explicitly export the route from the module's `index.tsx`. Register it in [app/router.tsx](src/app/router.tsx). For top-level navigation, reference the route's path in [AppLayout.tsx](src/app/AppLayout.tsx).
+5. Add loading, empty and error states. Verify keyboard navigation and narrow screens. Preserve query parameters when paging. Cover requests and actions in a `*.test.ts` file next to the code. Update the [API plan](API_PLAN.md) when an operation becomes available.
 
 ## Use shadcn/ui
 

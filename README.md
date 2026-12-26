@@ -135,7 +135,7 @@ Lịch của Inventory và Purchasing nằm trong các bảng `QRTZ_*` của sch
 
 ### Frontend
 
-The [React frontend](frontend/README.md) supports sign-in, purchase orders and inventory lots. Start the backend first, then run these commands with Node.js 22.12 or later.
+The [React frontend](frontend/README.md) supports sign-in, password changes, staff accounts, purchase orders and inventory lots. Start the backend first, then run these commands with Node.js 22.12 or later.
 
 ```bash
 cd frontend

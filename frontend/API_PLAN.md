@@ -1,12 +1,12 @@
 # WMS frontend API integration plan
 
-Target the **36 public operations** exposed through the gateway on local `master` at `f80e690`. The frontend at `feat/frontend-scaffold` (`3f7c219`) calls three of them. The other 33 need UI integration. Keep all UI copy in English and retain the charcoal theme and left sidebar with icons above labels.
+Target the **36 public operations** exposed through the gateway on local `master` at `f80e690`. The frontend at `feat/frontend-scaffold` calls five of them. The other 31 need UI integration. Keep all UI copy in English and retain the charcoal theme and left sidebar with icons above labels.
 
 ## Backend baseline
 
-The backend on the frontend branch exposes **34** operations. Run integration tests against the target backend or bring the backend changes into the integration environment first. The differences affect both availability and permissions.
+The frontend branch now includes the target backend. A backend older than `f80e690` exposes 34 operations and differs in availability and permissions.
 
-| Area | Frontend branch backend | Target on master |
+| Area | Older backend | Target on master |
 | --- | --- | --- |
 | Account creation | Public registration | Only admins can create staff accounts |
 | Password | No change endpoint | Authenticated users can change their own password |
@@ -21,13 +21,13 @@ Each row is a reviewable milestone. Counts track distinct HTTP method and path p
 
 | Phase | Deliverable | Depends on | Operations | Wired today |
 | --- | --- | --- | ---: | ---: |
-| 1 | Shared API client, sign-in, password and staff accounts | Target backend | 3 | 1 |
+| 1 | Shared API client, sign-in, password and staff accounts | Target backend | 3 | 3 |
 | 2 | Categories, products, warehouses and suppliers | 1 | 20 | 0 |
 | 3 | Purchase order search, detail, creation and line items | 2 | 4 | 1 |
 | 4 | Stock balances, lots and movement history | 1 and lookup controls from 2 | 4 | 1 |
 | 5 | Receive, retry and reconcile orders | 3 and 4 | 3 | 0 |
 | 6 | Daily inbound reports | 4 and a received order for verification | 2 | 0 |
-| **Total** | | | **36** | **3** |
+| **Total** | | | **36** | **5** |
 
 Keep the sidebar short. Use **Orders**, **Stock**, **Catalog**, **Reports** and **Account**, with related pages grouped inside each section. Keep the existing URLs for purchase orders and lots. Place **Sign out** at the bottom. Preserve list filters and page numbers when opening a detail page and returning.
 
@@ -36,8 +36,8 @@ Keep the sidebar short. Use **Orders**, **Stock**, **Catalog**, **Reports** and 
 | Gateway operation | Access | UI and result |
 | --- | --- | --- |
 | `POST /api/auth/login` | Public | Wired. Submit username and password, store the returned access token and return to the requested page. |
-| `PUT /api/auth/password` | Signed in | Account → Change password. Send currentPassword and newPassword. Handle 204 and an incorrect current password. |
-| `POST /api/auth/register` | Admin | Account → Create staff account. Send username, email and password. Show the created user on 201 and preserve the admin session. |
+| `PUT /api/auth/password` | Signed in | Wired. Account → Change password. Send currentPassword and newPassword. Handle 204 and an incorrect current password. |
+| `POST /api/auth/register` | Admin | Wired. Account → Create staff account. Send username, email and password. Show the created user on 201 and preserve the admin session. |
 
 - Extend the [shared API client](src/shared/api/client.ts) with typed errors containing HTTP status, message, detail, code and data. Handle empty 204 responses, malformed gateway responses and offline failures. Keep forwarding the router's abort signal to reads. Never automatically replay writes after an uncertain response.
 - Define loaders and actions in [feature modules](src/modules) and compose their routes in the [app router](src/app/router.tsx). Use the Vite proxy and the existing page envelope with content, page, size, totalElements and totalPages. Keep zero-based page, size, repeated sort keys and filters in the URL. Reset page to zero when filters change. The backend defaults to 20 rows.
