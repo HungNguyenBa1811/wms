@@ -1,11 +1,14 @@
 import { isRouteErrorResponse, useRouteError } from 'react-router'
 
+const messages: Record<number, string> = {
+  403: 'You do not have permission to open this page',
+  404: 'Page not found',
+}
+
 export function ErrorPage() {
   const error = useRouteError()
   const message = isRouteErrorResponse(error)
-    ? error.status === 404
-      ? 'Page not found'
-      : `Request failed (HTTP ${error.status})`
+    ? (messages[error.status] ?? `Request failed (HTTP ${error.status})`)
     : (error as Error).message
 
   return (

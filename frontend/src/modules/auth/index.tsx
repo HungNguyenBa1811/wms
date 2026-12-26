@@ -1,2 +1,2 @@
-export { loginRoute, requireAuth } from './routes'
+export { accountRoute, loginRoute, requireAuth } from './routes'
 export { signOut } from './session'

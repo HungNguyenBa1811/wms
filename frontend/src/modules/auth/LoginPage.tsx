@@ -1,8 +1,9 @@
 import { Form, useActionData, useNavigation } from 'react-router'
-import { Button, Card, CardContent, CardHeader, CardTitle, Input, Label } from '~/shared/ui'
+import { Field, FormError, type FormFailure } from '~/shared/forms'
+import { Button, Card, CardContent, CardHeader, CardTitle } from '~/shared/ui'
 
 export function LoginPage() {
-  const error = useActionData<string>()
+  const failure = useActionData<FormFailure>()
   const submitting = useNavigation().state !== 'idle'
 
   return (
@@ -13,19 +14,16 @@ export function LoginPage() {
         </CardHeader>
         <CardContent>
           <Form method="post" className="grid gap-4">
-            <div className="grid gap-2">
-              <Label htmlFor="username">Username</Label>
-              <Input className="h-11" id="username" name="username" autoComplete="username" required />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="password">Password</Label>
-              <Input className="h-11" id="password" name="password" type="password" autoComplete="current-password" required />
-            </div>
-            {error && (
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
-            )}
+            <Field label="Username" name="username" autoComplete="username" required error={failure?.fields.username} />
+            <Field
+              label="Password"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              required
+              error={failure?.fields.password}
+            />
+            <FormError failure={failure} />
             <Button className="mt-2 h-11" type="submit" disabled={submitting}>
               <i className="fas fa-sign-in-alt" aria-hidden />
               {submitting ? 'Signing in…' : 'Sign in'}

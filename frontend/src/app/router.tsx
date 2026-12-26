@@ -1,5 +1,5 @@
 import { createBrowserRouter, redirect } from 'react-router'
-import { loginRoute, requireAuth } from '~/modules/auth'
+import { accountRoute, loginRoute, requireAuth } from '~/modules/auth'
 import { inventoryLotsRoute } from '~/modules/inventory'
 import { purchaseOrdersRoute } from '~/modules/purchase-orders'
 import { AppLayout } from './AppLayout'
@@ -13,11 +13,12 @@ export const router = createBrowserRouter([
     ErrorBoundary: ErrorPage,
     HydrateFallback: () => null,
     loader: requireAuth,
+    shouldRevalidate: () => true,
     children: [
       { index: true, loader: () => redirect(purchaseOrdersRoute.path) },
       {
         ErrorBoundary: ErrorPage,
-        children: [purchaseOrdersRoute, inventoryLotsRoute],
+        children: [purchaseOrdersRoute, inventoryLotsRoute, accountRoute],
       },
     ],
   },

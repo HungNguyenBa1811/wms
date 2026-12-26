@@ -18,5 +18,11 @@
       }
     ],
     "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
+  },
+  "overrides": [
+    {
+      "files": ["src/**/index.tsx"],
+      "rules": { "react/only-export-components": "off" }
+    }
+  ]
 }
