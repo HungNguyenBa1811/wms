@@ -1,7 +1,7 @@
 import { createMemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { getToken, setToken } from '~/shared/api'
-import { makeToken, stubFetch, stubStorage } from '~/test/browser'
+import { fresh, makeToken, pageOf, stubApi, stubFetch, stubStorage, type Reply } from '~/test/browser'
 import { accountRoute, changePasswordRoute, createStaffRoute, loginRoute } from './routes'
 
 async function open(path: string) {
@@ -98,9 +98,11 @@ test('creates a staff account and keeps the admin signed in', async () => {
   const token = makeToken({ role: 'ADMIN' })
   setToken(token)
   const user = { id: 'u2', username: 'binh', email: 'binh@wms.test', role: 'STAFF' }
-  const fetch = stubFetch(201, user)
-  expect(result(await submit(createStaffRoute.path, staff))).toEqual({ saved: user })
-  expect(sentBody(fetch)).toEqual({ username: 'binh', email: 'binh@wms.test', password: 'password' })
+  const calls = stubApi({ 'POST /auth/register': [201, user], 'GET /auth/staff': [200, pageOf([user])] })
+  const router = await submit(createStaffRoute.path, staff)
+  expect(result(router)).toEqual({ saved: user })
+  expect(Object.values(router.state.loaderData).at(-1)).toMatchObject({ staff: { content: [user] } })
+  expect(calls.find(({ key }) => key === 'POST /auth/register')?.body).toEqual({ username: 'binh', email: 'binh@wms.test', password: 'password' })
   expect(getToken()).toBe(token)
 })
 
@@ -116,4 +118,35 @@ test('warns when the result of a write is unknown', async () => {
   setToken(makeToken({ role: 'ADMIN' }))
   stubFetch(503, { message: 'Downstream service is unavailable', detail: [] })
   expect(result(await submit(createStaffRoute.path, staff)).failure.message).toContain('may have been created')
+})
+
+async function update(fields: Record<string, string>, reply: Reply) {
+  setToken(makeToken({ role: 'ADMIN' }))
+  vi.stubGlobal('location', { href: 'http://app/account/staff/new' })
+  const calls = stubApi({ 'PUT /auth/staff/u2/lock': reply, 'PUT /auth/staff/u2/password': reply })
+  const router = createMemoryRouter([fresh(accountRoute)], { initialEntries: ['/account/password'] })
+  await vi.waitFor(() => expect(router.state.initialized).toBe(true))
+  let state: unknown
+  router.subscribe(({ fetchers }) => (state = fetchers.get('row')?.data ?? state))
+  const formData = new FormData()
+  for (const [name, value] of Object.entries(fields)) formData.set(name, value)
+  await router.fetch('row', '0', '/account/staff/u2', { formMethod: 'put', formData })
+  await vi.waitFor(() => expect(state).toBeDefined())
+  return { state, calls }
+}
+
+test('locks an account and resets a password', async () => {
+  const lock = await update({ locked: 'true' }, [200, {}])
+  expect(lock.state).toEqual({ saved: 'Account locked' })
+  expect(lock.calls[0]).toMatchObject({ key: 'PUT /auth/staff/u2/lock', body: { locked: true } })
+
+  const reset = await update({ newPassword: 'new-password', confirmNewPassword: 'new-password' }, [204])
+  expect(reset.state).toEqual({ saved: 'Password reset' })
+  expect(reset.calls[0]).toMatchObject({ key: 'PUT /auth/staff/u2/password', body: { newPassword: 'new-password' } })
+})
+
+test('a reset with a different confirmation is not sent', async () => {
+  const { state, calls } = await update({ newPassword: 'new-password', confirmNewPassword: 'other' }, [204])
+  expect(state).toMatchObject({ failure: { fields: { confirmNewPassword: 'Passwords do not match' } } })
+  expect(calls).toEqual([])
 })

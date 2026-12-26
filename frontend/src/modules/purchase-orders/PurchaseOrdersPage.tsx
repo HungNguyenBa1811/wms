@@ -1,36 +1,22 @@
-import { useLoaderData } from 'react-router'
-import { ListHeading, Pager } from '~/shared/lists'
-import { Badge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/shared/ui'
+import { useLoaderData, useLocation, useSearchParams } from 'react-router'
+import { EmptyRow, ListHeading, Pager } from '~/shared/lists'
+import { TextLink } from '~/shared/navigation'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/shared/ui'
+import { OrderStatus } from './OrderStatus'
 import type { purchaseOrdersRoute } from './routes'
+import { statuses } from './statuses'
 import type { PurchaseOrderStatus } from './types'
-
-const statuses = {
-  PENDING: { label: 'Pending', icon: 'far fa-clock', style: 'bg-primary text-primary-foreground' },
-  RECEIVING: { label: 'Receiving', icon: 'fas fa-adjust', style: 'border-input' },
-  RECEIVED: { label: 'Received', icon: 'fas fa-check', style: 'text-muted-foreground' },
-} satisfies Record<PurchaseOrderStatus, { label: string; icon: string; style: string }>
-
-function OrderStatus({ status }: { status: PurchaseOrderStatus }) {
-  const { label, icon, style } = statuses[status]
-  return (
-    <Badge
-      variant="ghost"
-      title={status === 'RECEIVING' ? 'Awaiting inventory confirmation' : undefined}
-      className={`h-7 gap-1.5 rounded-md px-2.5 text-[0.8125rem] max-sm:px-1.5 max-sm:text-xs ${style}`}
-    >
-      <i className={icon} aria-hidden />
-      {label}
-    </Badge>
-  )
-}
 
 export function PurchaseOrdersPage() {
   const data = useLoaderData<typeof purchaseOrdersRoute.loader>()
+  const { pathname, search } = useLocation()
+  const status = useSearchParams()[0].get('status') as PurchaseOrderStatus | null
+  const title = status ? `${statuses[status].label} orders` : 'Purchase orders'
 
   return (
     <>
-      <ListHeading title="Purchase orders" count={data.totalElements} unit="order" />
-      <Table aria-label="Purchase orders">
+      <ListHeading title={title} count={data.totalElements} unit="order" />
+      <Table aria-label={title}>
         <TableHeader>
           <TableRow>
             <TableHead>Order ID</TableHead>
@@ -42,15 +28,11 @@ export function PurchaseOrdersPage() {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {data.content.length === 0 && (
-            <TableRow>
-              <TableCell colSpan={6} className="text-center text-muted-foreground">No purchase orders found</TableCell>
-            </TableRow>
-          )}
+          {data.content.length === 0 && <EmptyRow columns={6}>No purchase orders found</EmptyRow>}
           {data.content.map((order) => (
             <TableRow key={order.id}>
               <TableCell className="max-w-52 min-w-28 wrap-anywhere whitespace-normal max-sm:min-w-24 max-sm:px-2">
-                {order.id}
+                <TextLink to={`${pathname}/${order.id}${search}`}>{order.id}</TextLink>
               </TableCell>
               <TableCell className="max-sm:px-2">
                 <OrderStatus status={order.status} />

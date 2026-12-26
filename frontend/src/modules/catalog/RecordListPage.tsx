@@ -1,5 +1,6 @@
-import { Link, useLoaderData, useLocation } from 'react-router'
-import { ListHeading, Pager } from '~/shared/lists'
+import { useLoaderData, useLocation } from 'react-router'
+import { EmptyRow, ListHeading, Pager } from '~/shared/lists'
+import { TextLink } from '~/shared/navigation'
 import { LinkButton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/shared/ui'
 import { RecordFilters } from './RecordFilters'
 import { catalogPath, displayValue } from './resources'
@@ -20,7 +21,7 @@ export function RecordListPage() {
           </LinkButton>
         )}
       </ListHeading>
-      <RecordFilters resource={resource} names={names} />
+      <RecordFilters filters={resource.filters} check={resource.checkFilters} names={names} />
       <Table aria-label={resource.title}>
         <TableHeader>
           <TableRow>
@@ -30,13 +31,7 @@ export function RecordListPage() {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {page.content.length === 0 && (
-            <TableRow>
-              <TableCell colSpan={columns.length} className="text-center text-muted-foreground">
-                No {resource.plural} found
-              </TableCell>
-            </TableRow>
-          )}
+          {page.content.length === 0 && <EmptyRow columns={columns.length}>{`No ${resource.plural} found`}</EmptyRow>}
           {page.content.map((record) => (
             <TableRow key={record.id}>
               {columns.map((field, index) => (
@@ -45,12 +40,7 @@ export function RecordListPage() {
                   className={field.numeric ? 'text-right' : 'max-w-72 min-w-28 wrap-anywhere whitespace-normal'}
                 >
                   {index === 0 ? (
-                    <Link
-                      className="underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
-                      to={catalogPath(resource, record.id) + search}
-                    >
-                      {displayValue(field, record, names)}
-                    </Link>
+                    <TextLink to={catalogPath(resource, record.id) + search}>{displayValue(field, record, names)}</TextLink>
                   ) : (
                     displayValue(field, record, names)
                   )}

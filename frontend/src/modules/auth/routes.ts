@@ -2,7 +2,8 @@ import { data, redirect, type RouteObject } from 'react-router'
 import { clearToken, loginPath } from '~/shared/api'
 import { toFormFailure } from '~/shared/forms'
 import { changePassword, createStaff } from './account'
-import { getSession, signIn } from './session'
+import { getSession, isAdmin, signIn } from './session'
+import { loadStaff, updateStaff } from './staff'
 
 export const loginRoute = {
   path: '/login',
@@ -20,14 +21,23 @@ export const loginRoute = {
 export const changePasswordRoute = {
   path: '/account/password',
   lazy: { Component: async () => (await import('./ChangePasswordPage')).ChangePasswordPage },
+  loader: requireAuth,
   action: ({ request }) => changePassword(request),
 } satisfies RouteObject
 
 export const createStaffRoute = {
   path: '/account/staff/new',
   lazy: { Component: async () => (await import('./CreateStaffPage')).CreateStaffPage },
-  loader: requireAdmin,
+  loader(args) {
+    requireAdmin(args)
+    return loadStaff(args.request)
+  },
   action: ({ request }) => createStaff(request),
+} satisfies RouteObject
+
+export const staffRoute = {
+  path: '/account/staff/:id',
+  action: ({ request, params }) => updateStaff(params.id!, request),
 } satisfies RouteObject
 
 export const accountRoute = {
@@ -38,8 +48,14 @@ export const accountRoute = {
     { index: true, loader: () => redirect(changePasswordRoute.path) },
     changePasswordRoute,
     createStaffRoute,
+    staffRoute,
   ],
 } satisfies RouteObject
+
+export const accountLinks = () => [
+  { to: changePasswordRoute.path, label: 'Change password' },
+  ...(isAdmin() ? [{ to: createStaffRoute.path, label: 'Staff accounts' }] : []),
+]
 
 export function requireAuth({ request }: { request: Request }) {
   const session = getSession()

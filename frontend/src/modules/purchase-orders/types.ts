@@ -7,6 +7,9 @@ export interface PurchaseOrder {
   status: PurchaseOrderStatus
   createdAt: string
   createdBy: string | null
+  retryCount: number
+  nextRetryAt: string | null
+  lastError: string | null
   receivedAt: string | null
   receivedBy: { id: string; username: string } | null
   items: { id: string; productId: string; quantity: number; unitCost: number }[]

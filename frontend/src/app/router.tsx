@@ -1,8 +1,10 @@
 import { createBrowserRouter, redirect } from 'react-router'
 import { accountRoute, loginRoute, requireAuth } from '~/modules/auth'
 import { catalogRoute } from '~/modules/catalog'
-import { inventoryLotsRoute } from '~/modules/inventory'
-import { purchaseOrdersRoute } from '~/modules/purchase-orders'
+import { dashboardRoute } from '~/modules/dashboard'
+import { inventoryLotRoute, inventoryLotsRoute } from '~/modules/inventory'
+import { purchaseOrderRoute, purchaseOrdersRoute } from '~/modules/purchase-orders'
+import { reportsRoute } from '~/modules/reports'
 import { AppLayout } from './AppLayout'
 import { ErrorPage } from './ErrorPage'
 
@@ -16,10 +18,19 @@ export const router = createBrowserRouter([
     loader: requireAuth,
     shouldRevalidate: () => true,
     children: [
-      { index: true, loader: () => redirect(purchaseOrdersRoute.path) },
+      { index: true, loader: () => redirect(dashboardRoute.path) },
       {
         ErrorBoundary: ErrorPage,
-        children: [purchaseOrdersRoute, inventoryLotsRoute, catalogRoute, accountRoute],
+        children: [
+          dashboardRoute,
+          purchaseOrdersRoute,
+          purchaseOrderRoute,
+          inventoryLotsRoute,
+          inventoryLotRoute,
+          catalogRoute,
+          reportsRoute,
+          accountRoute,
+        ],
       },
     ],
   },

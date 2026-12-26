@@ -15,7 +15,7 @@ export async function loadList(resource: Resource, request: Request): Promise<Li
     url.searchParams.set('page', String(lastPage))
     throw redirect(url.pathname + url.search)
   }
-  const filters = Object.fromEntries(url.searchParams) as CatalogRecord
+  const filters = Object.fromEntries(url.searchParams)
   const names = {
     ...(await loadNames(resource.fields, page.content, request)),
     ...(await loadNames(resource.filters, [filters], request)),
@@ -107,18 +107,22 @@ function getRecord(resource: Resource, id: string, request: Request) {
 }
 
 // One request per distinct ID, because the API has no lookup for several IDs
-async function loadNames(fields: CatalogField[], records: CatalogRecord[], request: Request): Promise<Names> {
-  const lookups = fields.flatMap(({ name, reference }) => {
-    if (!reference) return []
-    const ids = new Set(records.map((record) => record[name]).filter(Boolean).map(String))
-    return [...ids].map(async (id) => {
-      try {
-        return [id, reference.labelOf(await getRecord(reference, id, request))]
-      } catch (error) {
-        if (!(error instanceof ApiError)) throw error
-        return [id, id]
-      }
-    })
+export async function lookupLabels(resource: Resource, ids: string[], request: Request): Promise<Names> {
+  const lookups = [...new Set(ids)].map(async (id) => {
+    try {
+      return [id, resource.labelOf(await getRecord(resource, id, request))]
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error
+      return [id, id]
+    }
   })
   return Object.fromEntries(await Promise.all(lookups))
+}
+
+export async function loadNames(fields: CatalogField[], records: object[], request: Request): Promise<Names> {
+  const lookups = fields.map(({ name, reference }) => {
+    const ids = records.map((record) => (record as CatalogRecord)[name]).filter(Boolean).map(String)
+    return reference ? lookupLabels(reference, ids, request) : {}
+  })
+  return Object.assign({}, ...(await Promise.all(lookups)))
 }

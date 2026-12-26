@@ -17,7 +17,22 @@ export function loginPath(returnTo?: string) {
 }
 
 export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
-  const { authenticated = true, returnTo, ...init } = options
+  const { status, text } = await request(path, options)
+  if (status === 204) return undefined as T
+  const body = parse(text)
+  if (body === undefined) throw new ApiError(status, 'The server sent an unreadable response.')
+  return body as T
+}
+
+export async function apiText(path: string, options: ApiOptions = {}) {
+  return (await request(path, options)).text
+}
+
+export function loadPage<T>(path: string, request: Request) {
+  return api<Page<T>>(path + new URL(request.url).search, { signal: request.signal, returnTo: request.url })
+}
+
+async function request(path: string, { authenticated = true, returnTo, ...init }: ApiOptions) {
   const headers = new Headers(init.headers)
   const token = authenticated ? getToken() : null
   if (token) headers.set('Authorization', `Bearer ${token}`)
@@ -28,15 +43,10 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
     clearToken()
     throw redirect(loginPath(returnTo))
   }
-  const body = parse(text)
-  if (!response.ok) throw new ApiError(response.status, `Request failed (HTTP ${response.status})`, body as ErrorBody)
-  if (response.status === 204) return undefined as T
-  if (body === undefined) throw new ApiError(response.status, 'The server sent an unreadable response.')
-  return body as T
-}
-
-export function loadPage<T>(path: string, request: Request) {
-  return api<Page<T>>(path + new URL(request.url).search, { signal: request.signal, returnTo: request.url })
+  if (!response.ok) {
+    throw new ApiError(response.status, `Request failed (HTTP ${response.status})`, parse(text) as ErrorBody)
+  }
+  return { status: response.status, text }
 }
 
 async function send(url: string, init: RequestInit) {
