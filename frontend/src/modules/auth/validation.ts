@@ -1,24 +1,26 @@
+import { t } from '~/shared/i18n'
+
 const MAX_PASSWORD_BYTES = 72
 
 export function checkUsername(value: string) {
-  if (!value.trim()) return 'Username is required'
-  if (value.length < 3 || value.length > 50) return 'Username must be 3-50 characters'
-  if (!/^[a-zA-Z0-9._-]+$/.test(value)) return "Username may only contain letters, digits, '.', '_' and '-'"
+  if (!value.trim()) return t('form.required', { field: t('fields.username') })
+  if (value.length < 3 || value.length > 50) return t('validation.usernameLength')
+  if (!/^[a-zA-Z0-9._-]+$/.test(value)) return t('validation.usernameCharacters')
 }
 
 export function checkEmail(value: string) {
-  if (!value.trim()) return 'Email is required'
-  if (value.length > 255) return 'Email must be at most 255 characters'
-  if (!/^[^\s@]+@[^\s@]+$/.test(value)) return 'Email is invalid'
+  if (!value.trim()) return t('form.required', { field: t('fields.email') })
+  if (value.length > 255) return t('form.tooLong', { field: t('fields.email'), max: 255 })
+  if (!/^[^\s@]+@[^\s@]+$/.test(value)) return t('form.invalidEmail')
 }
 
 export function checkNewPassword(value: string) {
-  if (!value.trim()) return 'Password is required'
-  if (value.length < 8) return 'Password must be at least 8 characters'
+  if (!value.trim()) return t('form.required', { field: t('auth.password') })
+  if (value.length < 8) return t('validation.passwordTooShort')
   if (new TextEncoder().encode(value).length > MAX_PASSWORD_BYTES)
-    return 'Password is too long, so use at most 72 characters or fewer if some are accented'
+    return t('validation.passwordTooLong')
 }
 
 export function checkConfirmation(password: string, confirmation: string) {
-  if (password !== confirmation) return 'Passwords do not match'
+  if (password !== confirmation) return t('validation.passwordsDiffer')
 }

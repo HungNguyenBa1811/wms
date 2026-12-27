@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { makeToken, pageOf, stubFetch, stubStorage } from '~/test/browser'
+import { setLanguage } from '~/shared/i18n'
 import { getToken, setToken } from '~/shared/token'
 import { api, loadPage } from './client'
 import { ApiError } from './errors'
@@ -20,6 +21,15 @@ test('sends the token and JSON body', async () => {
   expect(url).toBe('/api/things')
   expect(headers.get('Authorization')).toBe('Bearer token')
   expect(headers.get('Content-Type')).toBe('application/json')
+})
+
+test('asks for messages in the chosen language', async () => {
+  const fetch = stubFetch(200, {})
+  await api('/things')
+  setLanguage('vi')
+  await api('/things')
+  setLanguage('en')
+  expect(fetch.mock.calls.map(([, init]) => (init.headers as Headers).get('Accept-Language'))).toEqual(['en', 'vi'])
 })
 
 test('returns nothing for 204', async () => {

@@ -1,3 +1,4 @@
+import { useTranslation } from '~/shared/i18n'
 import { saveSettings } from '~/shared/settings'
 import { TopbarButton } from './TopbarButton'
 
@@ -6,8 +7,9 @@ function toggleTheme() {
 }
 
 export function ThemeToggle() {
+  const { t } = useTranslation()
   return (
-    <TopbarButton label="Switch theme" onClick={toggleTheme}>
+    <TopbarButton label={t('app.switchTheme')} onClick={toggleTheme}>
       <span className="dark:hidden"><i className="fas fa-moon" aria-hidden /></span>
       <span className="hidden dark:inline"><i className="fas fa-sun" aria-hidden /></span>
     </TopbarButton>

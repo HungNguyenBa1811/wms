@@ -1,14 +1,14 @@
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
+import { formatNumber } from '~/shared/format'
+import { useTranslation } from '~/shared/i18n'
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '~/shared/ui'
-
-const config = { quantity: { label: 'Quantity', color: 'var(--chart-1)' } } satisfies ChartConfig
 
 const axis = { tick: { fill: 'var(--muted-foreground)' }, tickLine: false, axisLine: false }
 const quantityAxis = {
   ...axis,
   type: 'number',
   allowDecimals: false,
-  tickFormatter: (value: number) => value.toLocaleString('en-GB'),
+  tickFormatter: (value: number) => formatNumber(value),
 } as const
 
 interface QuantityChartProps {
@@ -19,6 +19,9 @@ interface QuantityChartProps {
 }
 
 export function QuantityChart({ title, points, rows = false }: QuantityChartProps) {
+  const { t } = useTranslation()
+  const config = { quantity: { label: t('fields.quantity'), color: 'var(--chart-1)' } } satisfies ChartConfig
+
   return (
     <ChartContainer config={config} role="group" aria-label={title} className="aspect-auto h-64 w-full md:h-72">
       <BarChart data={points} layout={rows ? 'vertical' : 'horizontal'} margin={{ top: 8, right: rows ? 16 : 5 }}>

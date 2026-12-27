@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type UIEvent } from 'react'
 import { useFetcher } from 'react-router'
+import { useTranslation } from '~/shared/i18n'
 import { Combobox, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxList, ComboboxStatus } from '~/shared/ui'
 import { FieldFrame } from './FieldFrame'
 
@@ -36,12 +37,13 @@ export function RecordSelect({
   label,
   source,
   initial,
-  placeholder = 'Search',
+  placeholder,
   compact,
   onSelect,
   hint,
   error,
 }: RecordSelectProps) {
+  const { t } = useTranslation()
   const fetcher = useFetcher<OptionPage>()
   const [selected, setSelected] = useState<Option | null>(initial ?? null)
   const [given, setGiven] = useState(initial)
@@ -76,8 +78,8 @@ export function RecordSelect({
   }
 
   function status() {
-    if (loading || !result) return 'Loading…'
-    return result.error ?? (options.length === 0 ? 'No matches' : null)
+    if (loading || !result) return t('common.loading')
+    return result.error ?? (options.length === 0 ? t('common.noMatches') : null)
   }
 
   return (
@@ -107,7 +109,7 @@ export function RecordSelect({
               timer.current = setTimeout(() => load(0), SEARCH_DELAY)
             }}
           >
-            <ComboboxInput className={compact ? 'h-10' : 'h-11'} placeholder={placeholder} {...input} />
+            <ComboboxInput className={compact ? 'h-10' : 'h-11'} placeholder={placeholder ?? t('common.search')} {...input} />
             <ComboboxContent aria-busy={loading || undefined}>
               <ComboboxList onScroll={loadMore}>
                 {(option: Option) => (

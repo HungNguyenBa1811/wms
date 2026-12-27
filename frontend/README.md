@@ -1,6 +1,6 @@
 # WMS frontend
 
-The English warehouse UI supports a dashboard, sign-in, password changes, staff account creation, master data management, purchase orders and inventory lots with details, and reports. It uses React, React Router, strict TypeScript, Vite, Tailwind CSS, Recharts, React DayPicker and shadcn/ui with Base UI.
+The warehouse UI, in English and Vietnamese, supports a dashboard, sign-in, password changes, staff account creation, master data management, purchase orders and inventory lots with details, and reports. It uses React, React Router, strict TypeScript, Vite, Tailwind CSS, Recharts, React DayPicker, i18next and shadcn/ui with Base UI.
 
 ## Run locally
 
@@ -40,10 +40,11 @@ Open the URL printed by Vite, usually `http://localhost:5173`. [vite.config.ts](
 | [src/shared/filters](src/shared/filters) | Search box, choice list and period picker of a filter bar, and the period presets |
 | [src/shared/forms](src/shared/forms) | Labelled fields, the two-column form layout, the searchable record selector, form errors and the mapping from server errors to fields |
 | [src/shared/lists](src/shared/lists) | List heading, the item table, pagination, empty rows and the label and value list of a detail page |
+| [src/shared/i18n](src/shared/i18n) | English and Vietnamese texts, and the current language |
 | [src/shared/navigation](src/shared/navigation) | Text links, and back links that return to the page a record was opened from |
-| [src/shared/settings](src/shared/settings) | Theme, rows per page and row height, stored in the browser per account |
+| [src/shared/settings](src/shared/settings) | Language, theme, rows per page and row height, stored in the browser per account |
 | [src/shared/token](src/shared/token) | Access token storage and the claims in it |
-| [src/shared/format](src/shared/format) | British date, time and money formats |
+| [src/shared/format](src/shared/format) | Date, time, number and money formats of the current language |
 | [src/shared/ui](src/shared/ui) | Local shadcn components and their public exports |
 
 Each folder above exposes its public API through `index.tsx`. The `~` alias points to `src`. Use named imports from the owning folder across boundaries and relative imports within it.
@@ -65,9 +66,19 @@ Keep barrels small and explicit. Export routes, types and components that caller
 4. Explicitly export the route from the module's `index.tsx`. Register it in [app/router.tsx](src/app/router.tsx). For the sidebar, reference the route's path in [navigation.ts](src/app/navigation.ts). Pages and filtered views inside a section become its `children`, not tabs on the page. They show only in the open sidebar, so the page title must name the current view.
 5. Add loading, empty and error states. Verify keyboard navigation and narrow screens. Preserve query parameters when paging. Cover requests and actions in a `*.test.ts` file next to the code. Update the [API plan](API_PLAN.md) when an operation becomes available.
 
+## Add or change a text
+
+Every text lives in [en.ts](src/shared/i18n/en.ts) and [vi.ts](src/shared/i18n/vi.ts) under the same key. English is the default. `npm run build` fails when Vietnamese misses a key, and a test fails when its variables differ.
+
+- In a component, take `t` from `useTranslation()`, so that it renders again when the language changes. Elsewhere, import `t` from `~/shared/i18n`.
+- Call `t` while rendering or handling a request, never in a constant at the top of a file, because that text would keep the first language. Store the key there instead, typed as `TextKey`.
+- Give a count both a `_one` and an `_other` key in English and only `_other` in Vietnamese, and pass `count`.
+- Format dates and numbers with `~/shared/format`, which follows the language.
+- The API client sends the language as `Accept-Language`, so show messages from the server as they are. Names and reasons stored in the database are not translated.
+
 ## Change master data
 
-[resources.ts](src/modules/catalog/resources.ts) describes the fields, filters, rules and form notes of each resource. The list, detail and form pages read that description, so a new field usually needs a change in that file only.
+[resources.ts](src/modules/catalog/resources.ts) describes the fields, filters and rules of each resource. The list, detail and form pages read that description, so a new field usually needs a change in that file and a label under `fields` in the texts. The form notes are the `can` and `cannot` texts of the resource.
 
 - To pick a record in another form, use `RecordSelect` with a route that returns an `OptionPage`. Each resource already serves one at `/catalog/<resource>/options`.
 - On update the API ignores missing fields and accepts blank ones. The form therefore checks required fields itself and sends a cleared optional field as an empty string. Mark a field `permanent` when the API rejects an empty string.
@@ -75,10 +86,10 @@ Keep barrels small and explicit. Export routes, types and components that caller
 - To filter another page, pass `Filter` entries to `RecordFilters`. A filter is a search box, a record, a choice or a period. Each change applies at once, goes back to the first page and stays in the URL. A period without `empty` is required and shows `defaultPeriod` until the user picks one. Follow [PurchaseOrdersPage.tsx](src/modules/purchase-orders/PurchaseOrdersPage.tsx).
 - Draw a list with `ItemTable`. Lead with the name people recognise and put the code or ID in `note`. A click anywhere on the row opens `to`, so do not add other links to the cells. In a narrow container the same rows become a list. Wrap a paginated one in `ListPage`, which fills the screen, scrolls the rows inside it and keeps the heading, filters and pager in view.
 - Show a column for each record that a list can be filtered by, so that the result can be checked.
-- When a page outside the list opens a record, wrap the path in `useLinkFromHere`. `RecordLink` already does. `BackLink` on the record then leads back to that page, and otherwise to the list with its filters. A new kind of page needs a name in [back.ts](src/shared/navigation/back.ts).
+- When a page outside the list opens a record, wrap the path in `useLinkFromHere`. `RecordLink` already does. `BackLink` on the record then leads back to that page, and otherwise to the list with its filters. A new kind of page needs an entry in [back.ts](src/shared/navigation/back.ts) and a name under `places` in the texts.
 - Write a hint or note as one complete sentence without a colon.
 - `loadPage` adds the chosen number of rows and moves to the last page when the requested one no longer exists.
-- An error thrown by a loader opens [ErrorPage](src/app/ErrorPage.tsx) next to the sidebar. Its texts per status are in [errors.ts](src/app/errors.ts).
+- An error thrown by a loader opens [ErrorPage](src/app/ErrorPage.tsx) next to the sidebar. [errors.ts](src/app/errors.ts) chooses the text for each status.
 - To show the name behind an ID, load it with `lookupLabels` and render `RecordLink`. It falls back to the ID.
 
 ## Use shadcn/ui

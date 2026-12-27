@@ -1,5 +1,6 @@
 import { Form, useActionData, useLoaderData, useNavigation } from 'react-router'
 import { Field, FormColumns, FormError, type SaveResult } from '~/shared/forms'
+import { useTranslation } from '~/shared/i18n'
 import { Button } from '~/shared/ui'
 import type { changePasswordRoute } from './routes'
 import { SessionCard } from './SessionCard'
@@ -14,6 +15,7 @@ export function ChangePasswordPage() {
 }
 
 function ChangePasswordForm() {
+  const { t } = useTranslation()
   const { saved, failure } = useActionData<SaveResult<true>>() ?? {}
   const submitting = useNavigation().state !== 'idle'
 
@@ -21,32 +23,31 @@ function ChangePasswordForm() {
     return (
       <p role="status">
         <i className="fas fa-check-circle mr-2" aria-hidden />
-        Password changed. Use it the next time you sign in. Devices that are already signed in stay signed in until their
-        session expires.
+        {t('auth.passwordChanged')}
       </p>
     )
   }
 
   return (
     <Form method="post" noValidate className="grid gap-5">
-      <h2 className="m-0 text-lg font-semibold">Change password</h2>
+      <h2 className="m-0 text-lg font-semibold">{t('auth.changePassword')}</h2>
       <Field
-        label="Current password"
+        label={t('auth.currentPassword')}
         name="currentPassword"
         type="password"
         autoComplete="current-password"
         error={failure?.fields.currentPassword}
       />
       <Field
-        label="New password"
+        label={t('auth.newPassword')}
         name="newPassword"
         type="password"
         autoComplete="new-password"
-        hint="Use at least 8 characters"
+        hint={t('auth.passwordHint')}
         error={failure?.fields.newPassword}
       />
       <Field
-        label="Confirm new password"
+        label={t('auth.confirmNewPassword')}
         name="confirmPassword"
         type="password"
         autoComplete="new-password"
@@ -54,7 +55,7 @@ function ChangePasswordForm() {
       />
       <FormError failure={failure} />
       <Button className="h-11 justify-self-start px-5" type="submit" disabled={submitting}>
-        {submitting ? 'Saving…' : 'Change password'}
+        {submitting ? t('common.saving') : t('auth.changePassword')}
       </Button>
     </Form>
   )

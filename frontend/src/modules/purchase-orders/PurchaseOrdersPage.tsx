@@ -1,53 +1,55 @@
 import { useLoaderData, useLocation, useSearchParams } from 'react-router'
 import { RecordFilters, supplierFilter, warehouseFilter, type Filter } from '~/modules/catalog'
 import { formatDateTime } from '~/shared/format'
+import { t, useTranslation } from '~/shared/i18n'
 import { ItemTable, ListHeading, ListPage } from '~/shared/lists'
 import { OrderStatus } from './OrderStatus'
 import type { purchaseOrdersRoute } from './routes'
-import { statuses } from './statuses'
+import { statusNames } from './statuses'
 import type { PurchaseOrderStatus } from './types'
 
-const filters: Filter[] = [
+const filters = (): Filter[] => [
   {
     type: 'choice',
     name: 'status',
-    label: 'Status',
-    empty: 'All statuses',
-    choices: Object.entries(statuses).map(([value, { label }]) => ({ value, label })),
+    label: 'fields.status',
+    empty: 'orders.allStatuses',
+    choices: statusNames.map((value) => ({ value, label: t(`orders.status.${value}`) })),
   },
   supplierFilter,
   warehouseFilter,
-  { type: 'period', name: 'period', label: 'Created', empty: 'Created any time' },
+  { type: 'period', name: 'period', label: 'fields.created', empty: 'orders.createdAnyTime' },
 ]
-const columns = [
-  { label: 'Status' },
-  { label: 'Warehouse' },
-  { label: 'Line items', numeric: true },
-  { label: 'Created' },
-  { label: 'Created by' },
-  { label: 'Received by' },
+const columns = () => [
+  { label: t('fields.status') },
+  { label: t('fields.warehouseId') },
+  { label: t('fields.lineItems'), numeric: true },
+  { label: t('fields.created') },
+  { label: t('fields.createdBy') },
+  { label: t('fields.receivedBy') },
 ]
 
 export function PurchaseOrdersPage() {
+  const { t } = useTranslation()
   const { data, names } = useLoaderData<typeof purchaseOrdersRoute.loader>()
   const { pathname, search } = useLocation()
   const status = useSearchParams()[0].get('status') as PurchaseOrderStatus | null
-  const title = status ? `${statuses[status].label} orders` : 'Purchase orders'
+  const title = status ? t(`orders.titles.${status}`) : t('orders.title')
 
   return (
     <ListPage
       data={data}
       header={
         <>
-          <ListHeading title={title} count={data.totalElements} unit="order" />
-          <RecordFilters filters={filters} names={names} />
+          <ListHeading title={title} count={t('orders.count', { count: data.totalElements })} />
+          <RecordFilters filters={filters()} names={names} />
         </>
       }
     >
       <ItemTable
         label={title}
-        name="Supplier and order"
-        columns={columns}
+        name={t('fields.supplierAndOrder')}
+        columns={columns()}
         items={data.content.map((order) => ({
           id: order.id,
           title: names[order.supplierId],
@@ -62,7 +64,7 @@ export function PurchaseOrdersPage() {
             order.receivedBy?.username ?? '—',
           ],
         }))}
-        empty="No purchase orders found"
+        empty={t('orders.empty')}
       />
     </ListPage>
   )

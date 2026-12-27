@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Form, useActionData, useLoaderData, useNavigation } from 'react-router'
 import { Field, FormColumns, FormError, type SaveResult } from '~/shared/forms'
+import { useTranslation } from '~/shared/i18n'
 import { Button } from '~/shared/ui'
 import type { createStaffRoute } from './routes'
 import { StaffList } from './StaffList'
@@ -16,6 +17,7 @@ export function CreateStaffPage() {
 }
 
 function CreateStaffForm() {
+  const { t } = useTranslation()
   const { saved, failure } = useActionData<SaveResult<User>>() ?? {}
   const submitting = useNavigation().formMethod === 'POST'
   const form = useRef<HTMLFormElement>(null)
@@ -26,31 +28,37 @@ function CreateStaffForm() {
 
   return (
     <Form ref={form} method="post" noValidate className="grid gap-5">
-      <h2 className="m-0 text-lg font-semibold">Create staff account</h2>
+      <h2 className="m-0 text-lg font-semibold">{t('staff.create')}</h2>
       {saved && (
         <p role="status" className="rounded-lg border bg-muted p-4 text-sm wrap-anywhere">
           <i className="fas fa-check-circle mr-2" aria-hidden />
-          Created staff account {saved.username} ({saved.email}).
+          {t('staff.created', { username: saved.username, email: saved.email })}
         </p>
       )}
       <Field
-        label="Username"
+        label={t('fields.username')}
         name="username"
         autoComplete="off"
-        hint="Use 3-50 letters, digits, dots, underscores or hyphens"
+        hint={t('staff.usernameHint')}
         error={failure?.fields.username}
       />
-      <Field label="Email" name="email" type="email" autoComplete="off" error={failure?.fields.email} />
       <Field
-        label="Initial password"
+        label={t('fields.email')}
+        name="email"
+        type="email"
+        autoComplete="off"
+        error={failure?.fields.email}
+      />
+      <Field
+        label={t('staff.initialPassword')}
         name="password"
         type="password"
         autoComplete="new-password"
-        hint="Use at least 8 characters, which staff can change after signing in"
+        hint={t('staff.initialPasswordHint')}
         error={failure?.fields.password}
       />
       <Field
-        label="Confirm initial password"
+        label={t('staff.confirmInitialPassword')}
         name="confirmPassword"
         type="password"
         autoComplete="new-password"
@@ -58,7 +66,7 @@ function CreateStaffForm() {
       />
       <FormError failure={failure} />
       <Button className="h-11 justify-self-start px-5" type="submit" disabled={submitting}>
-        {submitting ? 'Creating…' : 'Create account'}
+        {submitting ? t('staff.creating') : t('staff.createAction')}
       </Button>
     </Form>
   )

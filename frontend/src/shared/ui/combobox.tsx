@@ -1,5 +1,6 @@
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox"
 import { cn } from "cn"
+import { useTranslation } from "~/shared/i18n"
 import { Input } from "./input"
 
 const iconButton =
@@ -8,14 +9,15 @@ const iconButton =
 const Combobox = ComboboxPrimitive.Root
 
 function ComboboxInput({ className, ...props }: ComboboxPrimitive.Input.Props) {
+  const { t } = useTranslation()
   return (
     <ComboboxPrimitive.InputGroup data-slot="combobox-input-group" className="relative">
       <ComboboxPrimitive.Input render={<Input />} className={cn("pr-19", className)} {...props} />
       <div className="absolute inset-y-0 right-1 flex items-center">
-        <ComboboxPrimitive.Clear aria-label="Clear selection" className={iconButton}>
+        <ComboboxPrimitive.Clear aria-label={t("common.clearSelection")} className={iconButton}>
           <i className="fas fa-times" aria-hidden />
         </ComboboxPrimitive.Clear>
-        <ComboboxPrimitive.Trigger aria-label="Show options" className={iconButton}>
+        <ComboboxPrimitive.Trigger aria-label={t("common.showOptions")} className={iconButton}>
           <i className="fas fa-chevron-down text-xs" aria-hidden />
         </ComboboxPrimitive.Trigger>
       </div>

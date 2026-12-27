@@ -1,17 +1,19 @@
-const never = ['Hack into NASA system', 'Pat Mari']
+import { useTranslation } from '~/shared/i18n'
 
-export function CanDoLists({ can, cannot }: { can: string[]; cannot: string[] }) {
+export function CanDoLists({ can, cannot }: { can: readonly string[]; cannot: readonly string[] }) {
+  const { t } = useTranslation()
+  const never = t('common.never', { returnObjects: true })
   return (
     <div className="@container">
       <div className="grid gap-6 @md:grid-cols-2">
-        <IconList title="What you can do here" icon="fas fa-check" items={can} />
-        <IconList title="What you can't do here" icon="fas fa-times" items={[...cannot, ...never]} />
+        <IconList title={t('common.canDo')} icon="fas fa-check" items={can} />
+        <IconList title={t('common.cannotDo')} icon="fas fa-times" items={[...cannot, ...never]} />
       </div>
     </div>
   )
 }
 
-function IconList({ title, icon, items }: { title: string; icon: string; items: string[] }) {
+function IconList({ title, icon, items }: { title: string; icon: string; items: readonly string[] }) {
   return (
     <section>
       <h3 className="mt-0 mb-3 text-sm font-semibold">{title}</h3>

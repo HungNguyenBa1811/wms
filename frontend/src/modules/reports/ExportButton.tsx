@@ -1,10 +1,12 @@
 import { useEffect } from 'react'
 import { useFetcher, useLocation } from 'react-router'
 import { localDay } from '~/shared/format'
+import { useTranslation } from '~/shared/i18n'
 import { Button } from '~/shared/ui'
 import { movementsCsvRoute } from './routes'
 
 export function ExportButton() {
+  const { t } = useTranslation()
   const fetcher = useFetcher<typeof movementsCsvRoute.loader>()
   const { search } = useLocation()
   const exporting = fetcher.state !== 'idle'
@@ -16,7 +18,7 @@ export function ExportButton() {
 
   return (
     <div className="flex flex-wrap items-center justify-end gap-3">
-      <span role="status" className="text-sm text-muted-foreground">{!exporting && (error ?? (csv && 'Exported'))}</span>
+      <span role="status" className="text-sm text-muted-foreground">{!exporting && (error ?? (csv && t('reports.exported')))}</span>
       <Button
         type="button"
         variant="outline"
@@ -25,7 +27,7 @@ export function ExportButton() {
         onClick={() => fetcher.load(movementsCsvRoute.path + search)}
       >
         <i className="fas fa-file-csv" aria-hidden />
-        {exporting ? 'Exporting…' : 'Export CSV'}
+        {exporting ? t('reports.exporting') : t('reports.exportCsv')}
       </Button>
     </div>
   )

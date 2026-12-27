@@ -1,49 +1,61 @@
 import { cn } from 'cn'
 import { useId, type ReactNode } from 'react'
+import { useTranslation } from '~/shared/i18n'
 import { isDefault, resetSettings, saveSettings, useSettings } from '~/shared/settings'
 import { Button, Card, CardContent, CardHeader, CardTitle, SegmentedControl } from '~/shared/ui'
 
 export function SettingsPage() {
+  const { t } = useTranslation()
   const settings = useSettings()
 
   return (
     <div className="@container">
-      <h1 className="m-0 mb-6 text-2xl font-bold tracking-tight md:mb-8 md:text-[2rem] md:leading-10">Settings</h1>
+      <h1 className="m-0 mb-6 text-2xl font-bold tracking-tight md:mb-8 md:text-[2rem] md:leading-10">{t('settings.title')}</h1>
       <div className="grid max-w-5xl items-start gap-6 @3xl:grid-cols-2">
-        <SettingsCard title="Appearance">
+        <SettingsCard title={t('settings.languageAndTheme')}>
           <Setting
-            label="Theme"
-            help="System follows the theme of your device."
+            label={t('settings.language')}
+            help={t('settings.languageHelp')}
+            value={settings.language}
+            options={[
+              { value: 'en', label: 'English' },
+              { value: 'vi', label: 'Tiếng Việt' },
+            ]}
+            onChange={(language) => saveSettings({ language })}
+          />
+          <Setting
+            label={t('settings.theme')}
+            help={t('settings.themeHelp')}
             value={settings.theme}
             options={[
-              { value: 'light', label: 'Light' },
-              { value: 'dark', label: 'Dark' },
-              { value: 'system', label: 'System' },
+              { value: 'light', label: t('settings.light') },
+              { value: 'dark', label: t('settings.dark') },
+              { value: 'system', label: t('settings.system') },
             ]}
             onChange={(theme) => saveSettings({ theme })}
           />
         </SettingsCard>
-        <SettingsCard title="Lists" className="@3xl:col-start-2 @3xl:row-span-2 @3xl:row-start-1">
+        <SettingsCard title={t('settings.lists')} className="@3xl:col-start-2 @3xl:row-span-2 @3xl:row-start-1">
           <Setting
-            label="Rows per page"
-            help="This applies to every list that has pages."
+            label={t('settings.pageSize')}
+            help={t('settings.pageSizeHelp')}
             value={settings.pageSize}
             options={([10, 20, 50] as const).map((value) => ({ value, label: String(value) }))}
             onChange={(pageSize) => saveSettings({ pageSize })}
           />
           <Setting
-            label="Row height"
-            help="Compact rows fit more of the list on the screen."
+            label={t('settings.density')}
+            help={t('settings.densityHelp')}
             value={settings.density}
             options={[
-              { value: 'comfortable', label: 'Comfortable' },
-              { value: 'compact', label: 'Compact' },
+              { value: 'comfortable', label: t('settings.comfortable') },
+              { value: 'compact', label: t('settings.compact') },
             ]}
             onChange={(density) => saveSettings({ density })}
           />
         </SettingsCard>
-        <SettingsCard title="Defaults">
-          <p className="m-0 text-muted-foreground">These settings are saved in this browser for your account only.</p>
+        <SettingsCard title={t('settings.defaults')}>
+          <p className="m-0 text-muted-foreground">{t('settings.defaultsHelp')}</p>
           <Button
             variant="outline"
             className="h-10 justify-self-start px-4"
@@ -51,7 +63,7 @@ export function SettingsPage() {
             onClick={resetSettings}
           >
             <i className="fas fa-undo" aria-hidden />
-            Reset to defaults
+            {t('settings.reset')}
           </Button>
         </SettingsCard>
       </div>

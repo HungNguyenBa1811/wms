@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react'
 import type { Page } from '~/shared/api'
 import type { Choice } from '~/shared/filters'
+import type { FieldName, TextKey } from '~/shared/i18n'
 
 export type CatalogRecord = { id: string; createdAt: string; createdBy: string | null } & Record<
   string,
@@ -8,9 +9,9 @@ export type CatalogRecord = { id: string; createdAt: string; createdBy: string |
 >
 
 export interface CatalogField {
-  name: string
-  label: string
-  hint?: string
+  /** Name in the API, which also names the label */
+  name: FieldName
+  hint?: TextKey
   required?: boolean
   numeric?: boolean
   detailOnly?: boolean
@@ -23,23 +24,23 @@ export interface CatalogField {
 }
 
 export type Filter =
-  | { type: 'search'; name: string; label: string }
-  | { type: 'record'; name: string; label: string; reference: Resource }
-  | { type: 'choice'; name: string; label: string; empty: string; choices: Choice[] }
+  | { type: 'search'; name: string; label: TextKey }
+  | { type: 'record'; name: FieldName; reference: Resource }
+  | { type: 'choice'; name: string; label: TextKey; empty: TextKey; choices: Choice[] }
   /** Sets from and to. Without `empty` the period is required. */
-  | { type: 'period'; name: 'period'; label: string; empty?: string }
+  | { type: 'period'; name: 'period'; label: TextKey; empty?: TextKey }
+
+export type ResourceKind = 'category' | 'product' | 'warehouse' | 'supplier'
 
 export interface Resource {
+  /** Names its texts */
+  kind: ResourceKind
   /** Path in the gateway API, and in the UI below /catalog */
   path: string
-  title: string
-  singular: string
-  plural: string
   fields: CatalogField[]
   /** Field shown below the name in a list */
   code?: string
   filters: Filter[]
-  notes: { can: string[]; cannot: string[] }
   labelOf: (record: CatalogRecord) => string
 }
 

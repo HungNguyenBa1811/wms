@@ -1,6 +1,7 @@
 import { data, redirect, type RouteObject } from 'react-router'
 import { loginPath } from '~/shared/api'
 import { toFormFailure } from '~/shared/forms'
+import { t } from '~/shared/i18n'
 import { clearToken } from '~/shared/token'
 import { changePassword, createStaff } from './account'
 import { getSession, isAdmin, signIn } from './session'
@@ -54,8 +55,8 @@ export const accountRoute = {
 } satisfies RouteObject
 
 export const accountLinks = () => [
-  { to: changePasswordRoute.path, label: 'Change password' },
-  ...(isAdmin() ? [{ to: createStaffRoute.path, label: 'Staff accounts' }] : []),
+  { to: changePasswordRoute.path, label: t('auth.changePassword') },
+  ...(isAdmin() ? [{ to: createStaffRoute.path, label: t('staff.title') }] : []),
 ]
 
 export function requireAuth({ request }: { request: Request }) {

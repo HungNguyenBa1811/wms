@@ -1,4 +1,5 @@
 import { redirect } from 'react-router'
+import { getLanguage, t } from '~/shared/i18n'
 import { readSettings } from '~/shared/settings'
 import { clearToken, getToken } from '~/shared/token'
 import { ApiError, type ErrorBody } from './errors'
@@ -16,7 +17,7 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
   const { status, text } = await request(path, options)
   if (status === 204) return undefined as T
   const body = parse(text)
-  if (body === undefined) throw new ApiError(status, 'The server sent an unreadable response.')
+  if (body === undefined) throw new ApiError(status, t('api.unreadable'))
   return body as T
 }
 
@@ -41,6 +42,7 @@ async function request(path: string, { authenticated = true, returnTo, ...init }
   const headers = new Headers(init.headers)
   const token = authenticated ? getToken() : null
   if (token) headers.set('Authorization', `Bearer ${token}`)
+  headers.set('Accept-Language', getLanguage())
   if (init.body) headers.set('Content-Type', 'application/json')
 
   const { response, text } = await send(`/api${path}`, { ...init, headers })
@@ -49,7 +51,7 @@ async function request(path: string, { authenticated = true, returnTo, ...init }
     throw redirect(loginPath(returnTo))
   }
   if (!response.ok) {
-    throw new ApiError(response.status, `Request failed (HTTP ${response.status})`, parse(text) as ErrorBody)
+    throw new ApiError(response.status, t('api.failed', { status: response.status }), parse(text) as ErrorBody)
   }
   return { status: response.status, text }
 }
@@ -60,7 +62,7 @@ async function send(url: string, init: RequestInit) {
     return { response, text: await response.text() }
   } catch (error) {
     if (init.signal?.aborted) throw error
-    throw new ApiError(0, 'Cannot reach the server. Check your connection.')
+    throw new ApiError(0, t('api.offline'))
   }
 }
 

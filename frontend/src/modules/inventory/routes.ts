@@ -1,6 +1,7 @@
 import type { RouteObject } from 'react-router'
 import { loadNames, lookupLabels, productFilter, products, warehouseFilter, warehouses } from '~/modules/catalog'
 import { api, loadPage, type Page } from '~/shared/api'
+import { t } from '~/shared/i18n'
 import { dueSoon, expired } from './expiry'
 import type { InventoryLot, StockMovement } from './types'
 
@@ -16,9 +17,9 @@ export const lotsPath = (expiryBefore: string) => `${inventoryLotsRoute.path}?ex
 
 // A function, because the dates move on while the app stays open
 export const lotLinks = () => [
-  { to: inventoryLotsRoute.path, label: 'All' },
-  { to: lotsPath(expired()), label: 'Expired' },
-  { to: lotsPath(dueSoon()), label: 'Due in 30 days' },
+  { to: inventoryLotsRoute.path, label: t('nav.all') },
+  { to: lotsPath(expired()), label: t('nav.expired') },
+  { to: lotsPath(dueSoon()), label: t('nav.dueSoon') },
 ]
 
 export const inventoryLotRoute = {

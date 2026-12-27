@@ -1,12 +1,13 @@
 import { api } from '~/shared/api'
 import { fieldFailure, toFormFailure, type SaveResult } from '~/shared/forms'
+import { t } from '~/shared/i18n'
 import type { User } from './types'
 import { checkConfirmation, checkEmail, checkNewPassword, checkUsername } from './validation'
 
 export async function changePassword(request: Request): Promise<SaveResult<true>> {
   const { currentPassword, newPassword, confirmPassword } = await readForm(request)
   const failure = fieldFailure({
-    currentPassword: currentPassword ? undefined : 'Current password is required',
+    currentPassword: currentPassword ? undefined : t('form.required', { field: t('auth.currentPassword') }),
     newPassword: checkNewPassword(newPassword),
     confirmPassword: checkConfirmation(newPassword, confirmPassword),
   })
@@ -21,7 +22,7 @@ export async function changePassword(request: Request): Promise<SaveResult<true>
     return { saved: true }
   } catch (error) {
     return {
-      failure: toFormFailure(error, 'Your password may have changed. If the current one is rejected, use the new one.'),
+      failure: toFormFailure(error, t('auth.passwordUnknown')),
     }
   }
 }
@@ -45,7 +46,7 @@ export async function createStaff(request: Request): Promise<SaveResult<User>> {
     return { saved }
   } catch (error) {
     return {
-      failure: toFormFailure(error, 'The account may have been created. If you try again, a duplicate username is rejected.'),
+      failure: toFormFailure(error, t('staff.createUnknown')),
     }
   }
 }

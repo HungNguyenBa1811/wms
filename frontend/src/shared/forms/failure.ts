@@ -1,4 +1,5 @@
 import { ApiError } from '~/shared/api'
+import { t } from '~/shared/i18n'
 
 export interface FormFailure {
   message: string
@@ -13,7 +14,7 @@ export interface SaveResult<T> {
 export function fieldFailure(fields: Record<string, string | undefined>): FormFailure | undefined {
   const invalid = Object.entries(fields).filter((entry): entry is [string, string] => !!entry[1])
   if (invalid.length === 0) return undefined
-  return { message: 'Check the highlighted fields.', fields: Object.fromEntries(invalid) }
+  return { message: t('form.check'), fields: Object.fromEntries(invalid) }
 }
 
 export function toFormFailure(error: unknown, unknownOutcomeHint = ''): FormFailure {
