@@ -1,7 +1,8 @@
 import type { RouteObject } from 'react-router'
 import { loadNames, lookupLabels, products, supplierFilter, suppliers, warehouseFilter, warehouses } from '~/modules/catalog'
 import { api, loadPage } from '~/shared/api'
-import { statuses } from './statuses'
+import { t } from '~/shared/i18n'
+import { statusNames } from './statuses'
 import type { PurchaseOrder, PurchaseOrderStatus } from './types'
 
 export const purchaseOrdersRoute = {
@@ -12,12 +13,9 @@ export const purchaseOrdersRoute = {
 
 export const ordersPath = (status: PurchaseOrderStatus) => `${purchaseOrdersRoute.path}?status=${status}`
 
-export const orderLinks = [
-  { to: purchaseOrdersRoute.path, label: 'All' },
-  ...(Object.keys(statuses) as PurchaseOrderStatus[]).map((status) => ({
-    to: ordersPath(status),
-    label: statuses[status].label,
-  })),
+export const orderLinks = () => [
+  { to: purchaseOrdersRoute.path, label: t('nav.all') },
+  ...statusNames.map((status) => ({ to: ordersPath(status), label: t(`orders.status.${status}`) })),
 ]
 
 export const purchaseOrderRoute = {

@@ -5,7 +5,9 @@ spring:
   application:
     name: api-gateway
   config:
-    import: classpath:eureka-client.yaml
+    import:
+      - classpath:eureka-client.yaml
+      - classpath:i18n.yaml
 
   profiles:
     active: uat

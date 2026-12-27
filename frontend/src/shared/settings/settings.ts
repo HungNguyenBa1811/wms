@@ -1,7 +1,9 @@
 import { useSyncExternalStore } from 'react'
+import { setLanguage } from '~/shared/i18n'
 import { readClaims } from '~/shared/token'
 
 const choices = {
+  language: ['en', 'vi'],
   theme: ['dark', 'light', 'system'],
   pageSize: [20, 10, 50],
   density: ['comfortable', 'compact'],
@@ -32,13 +34,16 @@ export function resetSettings() {
 }
 
 export function applySettings() {
-  const { theme, density } = readSettings()
+  const { language, theme, density } = readSettings()
   const root = document.documentElement
   const dark = theme === 'system' ? matchMedia('(prefers-color-scheme: dark)').matches : theme === 'dark'
   root.classList.toggle('dark', dark)
   root.dataset.density = density
-  // index.html reads this before the first paint, when no account is known yet
+  root.lang = language
+  setLanguage(language)
+  // index.html reads these before the first paint, when no account is known yet
   localStorage.setItem('wms.theme', theme)
+  localStorage.setItem('wms.language', language)
 }
 
 export const useSettings = () => useSyncExternalStore(subscribe, readSettings)

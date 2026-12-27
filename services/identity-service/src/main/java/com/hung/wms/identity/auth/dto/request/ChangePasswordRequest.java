@@ -9,11 +9,11 @@ import lombok.Setter;
 @Getter
 @Setter
 public class ChangePasswordRequest {
-    @NotBlank(message = "Current password is required")
+    @NotBlank(message = "{currentPassword.required}")
     private String currentPassword;
 
-    @NotBlank(message = "New password is required")
-    @Size(min = 8, message = "Password must be at least 8 characters")
-    @MaxBytes(value = 72, message = "Password must be at most 72 bytes in UTF-8 (72 ASCII characters, fewer if accented)")
+    @NotBlank(message = "{newPassword.required}")
+    @Size(min = 8, message = "{password.tooShort}")
+    @MaxBytes(value = 72, message = "{password.tooLong}")
     private String newPassword;
 }

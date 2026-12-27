@@ -12,15 +12,15 @@ import org.springframework.format.annotation.DateTimeFormat;
 public class DateRangeRequest {
     private static final int MAX_DAYS = 366;
 
-    @NotNull(message = "Start date is required")
+    @NotNull(message = "{dateFrom.required}")
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private LocalDate from;
 
-    @NotNull(message = "End date is required")
+    @NotNull(message = "{dateTo.required}")
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private LocalDate to;
 
-    @AssertTrue(message = "The start date must not be after the end date, and the range must be at most 366 days")
+    @AssertTrue(message = "{dateRange.invalid}")
     public boolean isRangeValid() {
         return from == null || to == null || (!from.isAfter(to) && to.isBefore(from.plusDays(MAX_DAYS)));
     }

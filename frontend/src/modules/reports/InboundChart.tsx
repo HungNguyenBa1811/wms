@@ -1,14 +1,14 @@
+import { formatShortDate } from '~/shared/format'
+import { useTranslation } from '~/shared/i18n'
 import { QuantityChart } from './QuantityChart'
 import type { InboundSummary } from './types'
 
-const shortDay = (day: string) =>
-  new Date(day).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
-
 export function InboundChart({ days }: { days: InboundSummary[] }) {
+  const { t } = useTranslation()
   return (
     <QuantityChart
-      title="Quantity received per day"
-      points={days.map((day) => ({ label: shortDay(day.key), quantity: day.totalQuantity }))}
+      title={t('reports.perDay')}
+      points={days.map((day) => ({ label: formatShortDate(day.key), quantity: day.totalQuantity }))}
     />
   )
 }

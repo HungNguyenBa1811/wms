@@ -64,13 +64,13 @@ class InventoryInternalControllerTest extends ControllerSliceTestSupport {
     @Test
     @WithMockUser(roles = "ADMIN")
     void postedCheckRejectsDifferentReceipt() throws Exception {
-        doThrow(new InvalidStateException("Different receipt")).when(receipts).isPosted(any());
+        doThrow(new InvalidStateException("receipt.differentData")).when(receipts).isPosted(any());
         mockMvc.perform(receipt("/internal/receipts/posted")).andExpect(status().isConflict());
     }
 
     @Test
     void lotMismatchHasAStableCode() throws Exception {
-        doThrow(new LotExpiryMismatchException("Different expiry", Map.of())).when(receipts).receive(any());
+        doThrow(new LotExpiryMismatchException("LOT-1", "product-1", Map.of())).when(receipts).receive(any());
         mockMvc.perform(receipt().header("X-WMS-Receipt-Key", KEY))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("LOT_EXPIRY_MISMATCH"));
     }

@@ -38,7 +38,7 @@ public class CategoryServiceImpl implements CategoryService {
     @Transactional
     public CategoryResponse createCategory(CategoryRequest request) {
         if (categoryRepository.existsByName(request.getName()))
-            throw new ResourceDuplicateException("Category name already exists");
+            throw new ResourceDuplicateException("category.nameExists");
         CategoryEntity category = categoryMapper.toEntity(request);
         return categoryMapper.toResponse(categoryRepository.save(category));
     }
@@ -48,9 +48,9 @@ public class CategoryServiceImpl implements CategoryService {
     public CategoryResponse updateCategory(String id, CategoryRequest request) {
         CategoryEntity category = categoryRepository
                 .findByIdAndIsDeletedFalse(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("category.notFound", id));
         if (request.getName() != null && categoryRepository.existsByNameAndIdNot(request.getName(), id))
-            throw new ResourceDuplicateException("Category name already exists");
+            throw new ResourceDuplicateException("category.nameExists");
         modelMapper.map(request, category);
         return categoryMapper.toResponse(categoryRepository.save(category));
     }
@@ -67,7 +67,7 @@ public class CategoryServiceImpl implements CategoryService {
     public CategoryResponse findCategoryById(String id) {
         CategoryEntity category = categoryRepository
                 .findByIdAndIsDeletedFalse(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("category.notFound", id));
         return categoryMapper.toResponse(category);
     }
 
@@ -76,9 +76,9 @@ public class CategoryServiceImpl implements CategoryService {
     public void deleteCategoryById(String id) {
         CategoryEntity category = categoryRepository
                 .findByIdAndIsDeletedFalse(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("category.notFound", id));
         if (productLookupService.hasActiveProductsInCategory(id))
-            throw new ResourceInUseException("Cannot delete category " + id + ": it still has products");
+            throw new ResourceInUseException("category.hasProducts", id);
         category.setIsDeleted(true);
         categoryRepository.save(category);
     }

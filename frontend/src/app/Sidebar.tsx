@@ -1,5 +1,6 @@
 import { cn } from 'cn'
 import { Link, NavLink, useLocation } from 'react-router'
+import { useTranslation } from '~/shared/i18n'
 import { Tooltip, TooltipContent, TooltipTrigger } from '~/shared/ui'
 import { findCurrent, getSections } from './navigation'
 
@@ -27,6 +28,7 @@ function SidebarIcon({ path }: { path: string }) {
 }
 
 export function Sidebar({ id, open, onNavigate }: SidebarProps) {
+  const { t } = useTranslation()
   const location = useLocation()
   const itemStyle = `flex h-10 w-full items-center justify-start gap-4 overflow-hidden px-3 text-sm ${linkStyle}`
   const labelStyle = cn('whitespace-nowrap transition-opacity', motion, !open && 'opacity-0')
@@ -43,7 +45,7 @@ export function Sidebar({ id, open, onNavigate }: SidebarProps) {
         )}
       >
         <nav
-          aria-label="Main navigation"
+          aria-label={t('app.mainNavigation')}
           className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-x-hidden overflow-y-auto px-3 pt-2 pb-4 [scrollbar-color:var(--sidebar-accent)_transparent] [scrollbar-width:thin]"
         >
           {getSections().map(({ to, icon, label, children }) => (

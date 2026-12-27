@@ -13,22 +13,22 @@ import lombok.Setter;
 @Getter
 @Setter
 public class ProductRequest {
-    @NotBlank(groups = OnCreate.class, message = "Product code is required")
-    @Size(max = 255, message = "Product code must be at most 255 characters")
+    @NotBlank(groups = OnCreate.class, message = "{productCode.required}")
+    @Size(max = 255, message = "{productCode.tooLong}")
     private String productCode;
 
-    @NotBlank(groups = OnCreate.class, message = "Name is required")
-    @Size(max = 255, message = "Name must be at most 255 characters")
+    @NotBlank(groups = OnCreate.class, message = "{name.required}")
+    @Size(max = 255, message = "{name.tooLong}")
     private String name;
 
-    @Size(max = 255, message = "Description must be at most 255 characters")
+    @Size(max = 255, message = "{description.tooLong}")
     private String description;
 
-    @NotBlank(groups = OnCreate.class, message = "Category is required")
+    @NotBlank(groups = OnCreate.class, message = "{category.required}")
     private String categoryId;
 
-    @NotNull(groups = OnCreate.class, message = "Price is required")
-    @DecimalMin(value = "0", inclusive = false, message = "Price must be greater than 0")
-    @Digits(integer = 13, fraction = 2, message = "Price must have at most 13 integer digits and 2 decimals")
+    @NotNull(groups = OnCreate.class, message = "{price.required}")
+    @DecimalMin(value = "0", inclusive = false, message = "{price.notPositive}")
+    @Digits(integer = 13, fraction = 2, message = "{price.tooManyDigits}")
     private BigDecimal price;
 }

@@ -568,7 +568,7 @@ Script đối chiếu tổng, lô và lịch sử trước khi đổi tên. Nế
 
 ## Xử lý lỗi
 
-Mọi lỗi nghiệp vụ là `AppException` (mang `HttpStatus`, `message` và `data` tùy chọn). `GlobalExceptionHandler` có **1 handler** cho `AppException`: status lấy từ exception, ghi ra response thống nhất:
+Mọi lỗi nghiệp vụ là `AppException` (mang `HttpStatus`, key của message, tham số và `data` tùy chọn). `GlobalExceptionHandler` có **1 handler** cho `AppException`: status lấy từ exception, ghi ra response thống nhất:
 
 ```json
 {
@@ -584,7 +584,7 @@ Mọi lỗi nghiệp vụ là `AppException` (mang `HttpStatus`, `message` và `
 
 - `detail`: danh sách lỗi theo field khi validate input thất bại (`field: message`), rỗng với lỗi nghiệp vụ
 - `data`: chỉ có khi exception mang dữ liệu (hiện tại: 409 khi thêm item / receive PO không còn `PENDING` trả status hiện tại; 409 khi receive vào lô đã có với hạn khác trả cả 2 hạn), không có thì field này không xuất hiện trong JSON
-- 5 exception bên dưới là lớp con mỏng của `AppException`, chỉ cố định status, nên service vẫn viết `throw new ResourceNotFoundException("...")`. Case mới cùng status không cần class mới: `throw new AppException(HttpStatus.XXX, "...", data)`
+- 5 exception bên dưới là lớp con mỏng của `AppException`, chỉ cố định status, nên service viết `throw new ResourceNotFoundException("product.notFound", id)`. Case mới cùng status không cần class mới: `throw new AppException(HttpStatus.XXX, "key", tham số...)`
 
 | `ResourceNotFoundException` | 404 | Resource được tham chiếu không tồn tại (kể cả sản phẩm hoặc kho đã xóa mềm) |
 | `BadRequestException` | 400 | Dữ liệu đúng định dạng nhưng sai quy tắc cần dữ liệu DB (vd receive PO rỗng, receive thiếu lô cho 1 item) |
@@ -597,6 +597,21 @@ Mọi lỗi nghiệp vụ là `AppException` (mang `HttpStatus`, `message` và `
 | Không đủ quyền | 403 | `STAFF` gọi endpoint chỉ dành cho `ADMIN`, message `You do not have permission to access this resource` |
 | `AccessDeniedException` | 403 | Bị từ chối bên trong controller / service (vd `@PreAuthorize` sau này), cùng message như trên thay vì rơi vào 500 |
 | Lỗi khác | 500 | Lỗi không lường trước, có ghi log |
+
+### Ngôn ngữ của message
+
+API trả message theo header `Accept-Language`, hỗ trợ `en` (mặc định) và `vi`. Không gửi header hoặc gửi ngôn ngữ khác thì nhận tiếng Anh.
+
+```bash
+curl -H "Accept-Language: vi" http://localhost:8080/api/products
+# "message": "Bạn cần đăng nhập"
+```
+
+- Được dịch: `message`, `detail`, `lastError` của PO và tiêu đề cột của file CSV. Tên field, `error`, `code`, enum và dữ liệu đã lưu (gồm cột `reason` của biến động kho) giữ nguyên.
+- Mỗi service có `i18n/messages.properties` và `i18n/messages_vi.properties`. Message dùng chung nằm ở `i18n/common*.properties` trong `libs/common-web`.
+- Thêm message mới: thêm key vào cả hai file, rồi dùng `throw new BadRequestException("key", tham số...)` hoặc `@NotBlank(message = "{key}")`. `MessageFilesTest` báo lỗi khi hai file lệch key hoặc tham số.
+- Message có tham số `{0}` phải viết dấu nháy đơn thành `''`.
+- DB lưu `lastError` dưới dạng key và tham số. Câu tiếng Anh lưu từ bản cũ được trả nguyên văn.
 
 ## Cấu trúc project
 

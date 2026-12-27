@@ -1,5 +1,6 @@
 import { redirect, type RouteObject } from 'react-router'
 import { requireAdmin } from '~/modules/auth'
+import { t } from '~/shared/i18n'
 import { deleteRecord, loadList, loadOptions, loadRecord, saveRecord } from './requests'
 import { catalogPath, products, resources } from './resources'
 import type { RecordFormData, Resource } from './types'
@@ -9,7 +10,8 @@ export const catalogRoute = {
   children: [{ index: true, loader: () => redirect(catalogPath(products)) }, ...resources.flatMap(resourceRoutes)],
 } satisfies RouteObject
 
-export const catalogLinks = resources.map((resource) => ({ to: catalogPath(resource), label: resource.title }))
+export const catalogLinks = () =>
+  resources.map((resource) => ({ to: catalogPath(resource), label: t(`catalog.${resource.kind}.title`) }))
 
 function resourceRoutes(resource: Resource): RouteObject[] {
   const path = catalogPath(resource)

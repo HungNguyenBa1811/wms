@@ -85,7 +85,7 @@ class ProductControllerTest extends ControllerSliceTestSupport {
     void getNotFound() throws Exception {
         // given
         when(productService.findProductById("missing"))
-                .thenThrow(new ResourceNotFoundException("Product not found with id: missing"));
+                .thenThrow(new ResourceNotFoundException("product.notFound", "missing"));
 
         // when / then
         mockMvc.perform(get("/api/products/missing"))
@@ -159,7 +159,7 @@ class ProductControllerTest extends ControllerSliceTestSupport {
     void createDuplicate() throws Exception {
         // given
         when(productService.createProduct(any(ProductRequest.class)))
-                .thenThrow(new ResourceDuplicateException("Product code already exists"));
+                .thenThrow(new ResourceDuplicateException("product.codeExists"));
 
         // when / then
         mockMvc.perform(post("/api/products").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
@@ -193,7 +193,7 @@ class ProductControllerTest extends ControllerSliceTestSupport {
     @DisplayName("DELETE /api/products/{id} còn tồn kho -> 409 ErrorResponse")
     void deleteInUse() throws Exception {
         // given
-        doThrow(new ResourceInUseException("Cannot delete product product-1: it still has stock in inventory"))
+        doThrow(new ResourceInUseException("product.hasStock", "product-1"))
                 .when(productService).deleteProductById("product-1");
 
         // when / then

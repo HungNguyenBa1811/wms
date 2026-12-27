@@ -11,13 +11,13 @@ import lombok.Setter;
 public class ProductSearchRequest {
     private String search, name, productCode, categoryId;
 
-    @PositiveOrZero(message = "priceFrom must be greater than or equal to 0")
+    @PositiveOrZero(message = "{priceFrom.negative}")
     private BigDecimal priceFrom;
 
-    @PositiveOrZero(message = "priceTo must be greater than or equal to 0")
+    @PositiveOrZero(message = "{priceTo.negative}")
     private BigDecimal priceTo;
 
-    @AssertTrue(message = "priceFrom must be less than or equal to priceTo")
+    @AssertTrue(message = "{priceRange.invalid}")
     public boolean isPriceRange() {
         return priceFrom == null || priceTo == null || priceFrom.compareTo(priceTo) <= 0;
     }

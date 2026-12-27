@@ -1,123 +1,80 @@
+import { formatNumber } from '~/shared/format'
+import { t } from '~/shared/i18n'
 import type { CatalogField, CatalogRecord, Filter, Resource } from './types'
 
 const MAX_LENGTH = 255
 
-const name: CatalogField = { name: 'name', label: 'Name', required: true }
-const description: CatalogField = { name: 'description', label: 'Description' }
+const name: CatalogField = { name: 'name', required: true }
+const description: CatalogField = { name: 'description' }
 const priceInput = { inputMode: 'decimal' } as const
 
 function checkPrice(value: string) {
-  if (!/^\d+(\.\d+)?$/.test(value)) return 'Enter a number such as 15.50'
-  if (!/^\d{1,13}(\.\d{1,2})?$/.test(value)) return 'Use at most 13 digits and 2 decimals'
-  if (Number(value) === 0) return 'Price must be greater than 0'
+  if (!/^\d+(\.\d+)?$/.test(value)) return t('validation.priceFormat')
+  if (!/^\d{1,13}(\.\d{1,2})?$/.test(value)) return t('validation.priceDigits')
+  if (Number(value) === 0) return t('validation.pricePositive')
 }
 
-const searchBy = (label: string): Filter => ({ type: 'search', name: 'search', label })
-
 export const categories: Resource = {
+  kind: 'category',
   path: '/categories',
-  title: 'Categories',
-  singular: 'category',
-  plural: 'categories',
   fields: [name, description],
-  filters: [searchBy('name or description')],
-  notes: {
-    can: [
-      'Group products, then filter the product list by category',
-      'Change the name and description later',
-      'Delete a category once it has no products',
-    ],
-    cannot: ['Reuse a name, even from a deleted category'],
-  },
+  filters: [{ type: 'search', name: 'search', label: 'catalog.category.search' }],
   labelOf: (record) => String(record.name),
 }
 
 export const products: Resource = {
+  kind: 'product',
   path: '/products',
-  title: 'Products',
-  singular: 'product',
-  plural: 'products',
   code: 'productCode',
   fields: [
-    { name: 'productCode', label: 'Product code', required: true },
+    { name: 'productCode', required: true },
     name,
-    { name: 'categoryId', label: 'Category', required: true, reference: categories },
-    { name: 'price', label: 'Price', required: true, numeric: true, input: priceInput, check: checkPrice },
+    { name: 'categoryId', required: true, reference: categories },
+    { name: 'price', required: true, numeric: true, input: priceInput, check: checkPrice },
     { ...description, detailOnly: true },
   ],
-  filters: [searchBy('code or name'), { type: 'record', name: 'categoryId', label: 'Category', reference: categories }],
-  notes: {
-    can: [
-      'Find it later by the start of its code or part of its name',
-      'Change every field later, including the code',
-      'Delete a product once it has no stock and no open order',
-    ],
-    cannot: ['Reuse a product code, even from a deleted product', 'Set stock directly, because it only comes in by receiving an order'],
-  },
+  filters: [
+    { type: 'search', name: 'search', label: 'catalog.product.search' },
+    { type: 'record', name: 'categoryId', reference: categories },
+  ],
   labelOf: (record) => `${record.name} (${record.productCode})`,
 }
 
 export const warehouses: Resource = {
+  kind: 'warehouse',
   path: '/warehouses',
-  title: 'Warehouses',
-  singular: 'warehouse',
-  plural: 'warehouses',
   code: 'warehouseCode',
-  fields: [
-    { name: 'warehouseCode', label: 'Warehouse code', required: true },
-    name,
-    { name: 'location', label: 'Location', required: true },
-  ],
-  filters: [searchBy('code, name or location')],
-  notes: {
-    can: [
-      'Find it later by the start of its code, or part of its name or location',
-      'Change every field later, including the code',
-      'Delete a warehouse once it has no stock and no open order',
-    ],
-    cannot: ['Reuse a warehouse code, even from a deleted warehouse', 'Move stock from one warehouse to another'],
-  },
+  fields: [{ name: 'warehouseCode', required: true }, name, { name: 'location', required: true }],
+  filters: [{ type: 'search', name: 'search', label: 'catalog.warehouse.search' }],
   labelOf: (record) => `${record.name} (${record.warehouseCode})`,
 }
 
 export const suppliers: Resource = {
+  kind: 'supplier',
   path: '/suppliers',
-  title: 'Suppliers',
-  singular: 'supplier',
-  plural: 'suppliers',
   fields: [
     name,
     {
       name: 'phone',
-      label: 'Phone',
-      hint: 'Use 8-15 digits, optionally starting with +',
+      hint: 'validation.phone',
       permanent: true,
       input: { type: 'tel' },
-      check: (value) => (/^\+?[0-9]{8,15}$/.test(value) ? undefined : 'Use 8-15 digits, optionally starting with +'),
+      check: (value) => (/^\+?[0-9]{8,15}$/.test(value) ? undefined : t('validation.phone')),
     },
     {
       name: 'email',
-      label: 'Email',
       input: { type: 'email' },
-      check: (value) => (/^[^\s@]+@[^\s@]+$/.test(value) ? undefined : 'Email is invalid'),
+      check: (value) => (/^[^\s@]+@[^\s@]+$/.test(value) ? undefined : t('form.invalidEmail')),
     },
-    { name: 'address', label: 'Address' },
+    { name: 'address' },
   ],
-  filters: [searchBy('name, phone or email')],
-  notes: {
-    can: [
-      'Save only a name now and add the contact details later',
-      'Find it later by part of its name, phone or email',
-      'Delete a supplier once it has no open order',
-    ],
-    cannot: ['Remove a saved phone number, only replace it'],
-  },
+  filters: [{ type: 'search', name: 'search', label: 'catalog.supplier.search' }],
   labelOf: (record) => String(record.name),
 }
 
-export const productFilter: Filter = { type: 'record', name: 'productId', label: 'Product', reference: products }
-export const warehouseFilter: Filter = { type: 'record', name: 'warehouseId', label: 'Warehouse', reference: warehouses }
-export const supplierFilter: Filter = { type: 'record', name: 'supplierId', label: 'Supplier', reference: suppliers }
+export const productFilter: Filter = { type: 'record', name: 'productId', reference: products }
+export const warehouseFilter: Filter = { type: 'record', name: 'warehouseId', reference: warehouses }
+export const supplierFilter: Filter = { type: 'record', name: 'supplierId', reference: suppliers }
 
 export const resources = [products, categories, warehouses, suppliers]
 
@@ -126,8 +83,9 @@ export function catalogPath(resource: Resource, ...parts: string[]) {
 }
 
 export function checkField(field: CatalogField, value: string) {
-  if (!value) return field.required ? `${field.label} is required` : undefined
-  if (value.length > MAX_LENGTH) return `${field.label} must be at most ${MAX_LENGTH} characters`
+  const label = t(`fields.${field.name}`)
+  if (!value) return field.required ? t('form.required', { field: label }) : undefined
+  if (value.length > MAX_LENGTH) return t('form.tooLong', { field: label, max: MAX_LENGTH })
   return field.check?.(value)
 }
 
@@ -135,6 +93,6 @@ export function displayValue(field: CatalogField, record: CatalogRecord, names: 
   const value = record[field.name]
   if (value === null || value === undefined || value === '') return '—'
   if (field.reference) return names[value] ?? String(value)
-  if (field.numeric) return Number(value).toLocaleString('en-GB', { minimumFractionDigits: 2 })
+  if (field.numeric) return formatNumber(Number(value), { minimumFractionDigits: 2 })
   return String(value)
 }

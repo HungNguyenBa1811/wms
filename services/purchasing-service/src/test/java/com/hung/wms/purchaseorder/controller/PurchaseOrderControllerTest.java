@@ -89,6 +89,22 @@ class PurchaseOrderControllerTest extends ControllerSliceTestSupport {
     }
 
     @Test
+    @DisplayName("Accept-Language: vi -> message và detail tiếng Việt, tên field giữ nguyên")
+    void createWithInvalidItemsInVietnamese() throws Exception {
+        String body = """
+                {"supplierId": "supplier-1", "warehouseId": "warehouse-1",
+                 "items": [{"productId": "product-1", "quantity": 0, "unitCost": 0.123}]}
+                """;
+
+        mockMvc.perform(post("/api/purchase-orders").header("Accept-Language", "vi")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(errorResponse(400, "Dữ liệu không hợp lệ", "/api/purchase-orders"))
+                .andExpect(jsonPath("$.detail", containsInAnyOrder(
+                        "items[0].quantity: Số lượng phải lớn hơn 0",
+                        "items[0].unitCost: Đơn giá chỉ được có tối đa 13 chữ số phần nguyên và 2 chữ số thập phân")));
+    }
+
+    @Test
     @DisplayName("POST /api/purchase-orders không có item -> 400")
     void createWithoutItems() throws Exception {
         // given
@@ -108,7 +124,7 @@ class PurchaseOrderControllerTest extends ControllerSliceTestSupport {
     void createWithMissingSupplier() throws Exception {
         // given
         when(purchaseOrderService.createPurchaseOrder(any(PurchaseOrderRequest.class)))
-                .thenThrow(new ResourceNotFoundException("Supplier not found with id: supplier-1"));
+                .thenThrow(new ResourceNotFoundException("supplier.notFound", "supplier-1"));
 
         // when / then
         mockMvc.perform(post("/api/purchase-orders").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
@@ -137,7 +153,7 @@ class PurchaseOrderControllerTest extends ControllerSliceTestSupport {
     void addItemToReceivedPurchaseOrder() throws Exception {
         // given
         when(purchaseOrderService.addPurchaseOrderItem(eq(PO_ID), any(PurchaseOrderItemRequest.class)))
-                .thenThrow(new InvalidStateException("Cannot add item: purchase order is not PENDING", Map.of("purchaseOrderId", PO_ID, "status", "RECEIVED")));
+                .thenThrow(new InvalidStateException("order.addItemNotPending", Map.of("purchaseOrderId", PO_ID, "status", "RECEIVED")));
 
         // when / then
         mockMvc.perform(post("/api/purchase-orders/{id}/items", PO_ID).contentType(MediaType.APPLICATION_JSON)
@@ -228,7 +244,7 @@ class PurchaseOrderControllerTest extends ControllerSliceTestSupport {
     void receiveTwice() throws Exception {
         // given
         when(purchaseOrderService.receivePurchaseOrder(any(ReceivePurchaseOrderCommand.class)))
-                .thenThrow(new InvalidStateException("Cannot receive: purchase order is not PENDING", Map.of("purchaseOrderId", PO_ID, "status", "RECEIVED")));
+                .thenThrow(new InvalidStateException("order.receiveNotPending", Map.of("purchaseOrderId", PO_ID, "status", "RECEIVED")));
 
         // when / then
         mockMvc.perform(post("/api/purchase-orders/{id}/receive", PO_ID).contentType(MediaType.APPLICATION_JSON).content(RECEIVE_BODY))
@@ -243,7 +259,7 @@ class PurchaseOrderControllerTest extends ControllerSliceTestSupport {
     void receiveEmpty() throws Exception {
         // given
         when(purchaseOrderService.receivePurchaseOrder(any(ReceivePurchaseOrderCommand.class)))
-                .thenThrow(new BadRequestException("Cannot receive purchase order without items"));
+                .thenThrow(new BadRequestException("order.receiveWithoutItems"));
 
         // when / then
         mockMvc.perform(post("/api/purchase-orders/{id}/receive", PO_ID).contentType(MediaType.APPLICATION_JSON).content(RECEIVE_BODY))
@@ -256,7 +272,7 @@ class PurchaseOrderControllerTest extends ControllerSliceTestSupport {
     void getNotFound() throws Exception {
         // given
         when(purchaseOrderService.findPurchaseOrderById("missing"))
-                .thenThrow(new ResourceNotFoundException("Purchase order not found with id: missing"));
+                .thenThrow(new ResourceNotFoundException("order.notFound", "missing"));
 
         // when / then
         mockMvc.perform(get("/api/purchase-orders/missing"))

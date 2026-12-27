@@ -12,7 +12,7 @@ import lombok.Setter;
 @Getter
 @Setter
 public class ReceivePurchaseOrderRequest {
-    @NotEmpty(message = "Receive must list the lot of every item")
-    @UniqueProductIds(message = "Each product can appear only once when receiving")
-    private List<@NotNull(message = "Item must not be null") @Valid ReceiveItemRequest> items = new ArrayList<>();
+    @NotEmpty(message = "{receiveItems.required}")
+    @UniqueProductIds(message = "{receiveItems.duplicateProduct}")
+    private List<@NotNull(message = "{item.required}") @Valid ReceiveItemRequest> items = new ArrayList<>();
 }

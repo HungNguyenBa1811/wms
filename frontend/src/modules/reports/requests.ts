@@ -4,6 +4,7 @@ import type { StockMovement } from '~/modules/inventory'
 import { api, ApiError, apiText, loadPage } from '~/shared/api'
 import type { Period } from '~/shared/filters'
 import { fieldFailure, toFormFailure, type FormFailure } from '~/shared/forms'
+import { t } from '~/shared/i18n'
 import { eachDay, readPeriod, recentPeriod } from './filters'
 import type { DailyInbound, ExpirySummary, InboundSummary, StockSummary, SupplierPerformance } from './types'
 
@@ -16,13 +17,13 @@ export async function loadDailyInbound(request: Request) {
 
 export async function generateDailyInbound(path: string, request: Request): Promise<FormFailure | Response> {
   const date = String((await request.formData()).get('reportDate') ?? '')
-  const failure = fieldFailure({ reportDate: date ? undefined : 'Report date is required' })
+  const failure = fieldFailure({ reportDate: date ? undefined : t('reports.dayRequired') })
   if (failure) return failure
   const query = new URLSearchParams({ date })
   try {
     await api<DailyInbound[]>(`/reports/daily-inbound?${query}`, { method: 'POST', returnTo: request.url })
   } catch (error) {
-    return toFormFailure(error, 'The report may have been generated. Generating it again is safe.')
+    return toFormFailure(error, t('reports.generateUnknown'))
   }
   return redirect(`${path}?${new URLSearchParams({ from: date, to: date })}`)
 }

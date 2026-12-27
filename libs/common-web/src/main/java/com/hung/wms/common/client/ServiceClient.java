@@ -45,16 +45,16 @@ public class ServiceClient {
             T result = request.apply(resolveInstance());
             if (result != null) return result;
         } catch (RestClientException ex) {
-            throw new AppException(HttpStatus.SERVICE_UNAVAILABLE, service + " is unavailable");
+            throw new AppException(HttpStatus.SERVICE_UNAVAILABLE, "service.unavailable", service);
         }
-        throw new AppException(HttpStatus.SERVICE_UNAVAILABLE, service + " returned an empty response");
+        throw new AppException(HttpStatus.SERVICE_UNAVAILABLE, "service.emptyResponse", service);
     }
 
     private RestClient resolveInstance() {
         if (!url.startsWith(LOAD_BALANCED)) return client;
         ServiceInstance instance = loadBalancer.choose(url.substring(LOAD_BALANCED.length()));
         if (instance == null)
-            throw new AppException(HttpStatus.SERVICE_UNAVAILABLE, service + " is unavailable");
+            throw new AppException(HttpStatus.SERVICE_UNAVAILABLE, "service.unavailable", service);
         return client.mutate().baseUrl(instance.getUri().toString()).build();
     }
 }

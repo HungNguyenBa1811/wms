@@ -1,7 +1,9 @@
 import { useLoaderData } from 'react-router'
 import { catalogPath, productFilter, RecordFilters, warehouses } from '~/modules/catalog'
+import { formatNumber } from '~/shared/format'
+import { useTranslation } from '~/shared/i18n'
 import { useLinkFromHere } from '~/shared/navigation'
-import { count, share, sum } from './numbers'
+import { share, sum } from './numbers'
 import { ReportHeading } from './ReportHeading'
 import type { stockRoute } from './routes'
 import { SummaryTable } from './SummaryTable'
@@ -9,6 +11,7 @@ import { SummaryTable } from './SummaryTable'
 const filters = [productFilter]
 
 export function StockPage() {
+  const { t } = useTranslation()
   const { data, names } = useLoaderData<typeof stockRoute.loader>()
   const linkFromHere = useLinkFromHere()
   const quantity = sum(data, (row) => row.totalQuantity)
@@ -16,25 +19,25 @@ export function StockPage() {
 
   return (
     <>
-      <ReportHeading title="Stock by warehouse">This is the stock on hand now, without warehouses that have none.</ReportHeading>
+      <ReportHeading title={t('reports.stock')}>{t('reports.stockNote')}</ReportHeading>
       <RecordFilters filters={filters} names={names} />
       <SummaryTable
-        title="Stock by warehouse"
-        name="Warehouse"
-        figures={['Quantity', 'Products', 'Lots', 'Share']}
+        title={t('reports.stock')}
+        name={t('fields.warehouseId')}
+        figures={[t('fields.quantity'), t('fields.products'), t('fields.lots'), t('fields.share')]}
         rows={data.map((row) => ({
           id: row.warehouseId,
           name: names[row.warehouseId],
           to: linkFromHere(catalogPath(warehouses, row.warehouseId)),
           figures: [
-            count(row.totalQuantity),
-            count(row.productCount),
-            count(row.lotCount),
+            formatNumber(row.totalQuantity),
+            formatNumber(row.productCount),
+            formatNumber(row.lotCount),
             share(row.totalQuantity, quantity),
           ],
         }))}
-        total={[count(quantity), '', count(lots), '']}
-        empty="No stock found"
+        total={[formatNumber(quantity), '', formatNumber(lots), '']}
+        empty={t('reports.stockEmpty')}
       />
     </>
   )

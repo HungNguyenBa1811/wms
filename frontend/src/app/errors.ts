@@ -1,80 +1,39 @@
-interface ErrorText {
+import { t } from '~/shared/i18n'
+
+interface ErrorKind {
+  /** Names the texts of this error */
+  key: 'offline' | 'badAddress' | 'forbidden' | 'notFound' | 'conflict' | 'tooMany' | 'unavailable' | 'client' | 'server' | 'page'
   icon: string
-  title: string
-  help: string
   /** The same request may work later */
   retry?: boolean
 }
 
-const unavailable: ErrorText = {
-  icon: 'fas fa-plug',
-  title: 'A service is not responding',
-  help: 'It may be starting or down for a moment, but other pages may still work.',
-  retry: true,
-}
+const unavailable: ErrorKind = { key: 'unavailable', icon: 'fas fa-plug', retry: true }
 
-const texts: Record<number, ErrorText> = {
+const kinds: Record<number, ErrorKind> = {
   // The API client uses 0 when no answer arrived
-  0: {
-    icon: 'fas fa-wifi',
-    title: 'Cannot reach the server',
-    help: 'Check your connection, then try again.',
-    retry: true,
-  },
-  400: {
-    icon: 'fas fa-filter',
-    title: 'This address is not valid',
-    help: 'A filter or value in the address was not accepted, so open the page again from the menu.',
-  },
-  403: {
-    icon: 'fas fa-lock',
-    title: 'You do not have permission to open this page',
-    help: 'Ask an admin if you need access.',
-  },
-  404: {
-    icon: 'fas fa-search',
-    title: 'Page not found',
-    help: 'The address may be wrong, or the record may have been deleted.',
-  },
-  409: {
-    icon: 'fas fa-random',
-    title: 'The data has changed',
-    help: 'Someone else may have changed this record, so load it again to see the current state.',
-    retry: true,
-  },
-  429: {
-    icon: 'fas fa-hourglass-half',
-    title: 'Too many requests',
-    help: 'Wait a moment, then try again.',
-    retry: true,
-  },
+  0: { key: 'offline', icon: 'fas fa-wifi', retry: true },
+  400: { key: 'badAddress', icon: 'fas fa-filter' },
+  403: { key: 'forbidden', icon: 'fas fa-lock' },
+  404: { key: 'notFound', icon: 'fas fa-search' },
+  409: { key: 'conflict', icon: 'fas fa-random', retry: true },
+  429: { key: 'tooMany', icon: 'fas fa-hourglass-half', retry: true },
   502: unavailable,
   503: unavailable,
   504: unavailable,
 }
 
-const clientError: ErrorText = {
-  icon: 'fas fa-exclamation-triangle',
-  title: 'The request was not accepted',
-  help: 'Open the page again from the menu.',
-}
-
-const serverError: ErrorText = {
-  icon: 'fas fa-server',
-  title: 'Something went wrong on the server',
-  help: 'Try again, and tell an admin if it keeps happening.',
-  retry: true,
-}
-
-const pageError: ErrorText = {
-  icon: 'fas fa-bug',
-  title: 'Something went wrong on this page',
-  help: 'Load it again, and tell an admin if it keeps happening.',
-  retry: true,
-}
+const clientError: ErrorKind = { key: 'client', icon: 'fas fa-exclamation-triangle' }
+const serverError: ErrorKind = { key: 'server', icon: 'fas fa-server', retry: true }
+const pageError: ErrorKind = { key: 'page', icon: 'fas fa-bug', retry: true }
 
 /** No status means that the page itself failed, not a request */
-export function describeError(status?: number): ErrorText {
+export function describeError(status?: number) {
+  const { key, icon, retry } = kindOf(status)
+  return { icon, retry, title: t(`errors.${key}.title`), help: t(`errors.${key}.help`) }
+}
+
+function kindOf(status?: number) {
   if (status === undefined) return pageError
-  return texts[status] ?? (status >= 500 ? serverError : clientError)
+  return kinds[status] ?? (status >= 500 ? serverError : clientError)
 }

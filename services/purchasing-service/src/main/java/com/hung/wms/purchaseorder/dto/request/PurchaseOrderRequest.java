@@ -13,13 +13,13 @@ import lombok.Setter;
 @Getter
 @Setter
 public class PurchaseOrderRequest {
-    @NotBlank(message = "Supplier is required")
+    @NotBlank(message = "{supplier.required}")
     private String supplierId;
 
-    @NotBlank(message = "Warehouse is required")
+    @NotBlank(message = "{warehouse.required}")
     private String warehouseId;
 
-    @NotEmpty(message = "Purchase order must have at least one item")
+    @NotEmpty(message = "{orderItems.required}")
     @UniqueProductIds
-    private List<@NotNull(message = "Item must not be null") @Valid PurchaseOrderItemRequest> items = new ArrayList<>();
+    private List<@NotNull(message = "{item.required}") @Valid PurchaseOrderItemRequest> items = new ArrayList<>();
 }

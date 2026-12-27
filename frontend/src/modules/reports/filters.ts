@@ -5,8 +5,8 @@ import { localDay } from '~/shared/format'
 const DEFAULT_DAYS = 30
 const DAY = 24 * 60 * 60 * 1000
 
-export const periodFilter: Filter = { type: 'period', name: 'period', label: 'Period' }
-export const optionalPeriodFilter: Filter = { ...periodFilter, empty: 'Any date' }
+export const periodFilter: Filter = { type: 'period', name: 'period', label: 'fields.period' }
+export const optionalPeriodFilter: Filter = { ...periodFilter, empty: 'filters.anyDate' }
 
 export const recentPeriod = (): Period => ({ from: localDay(1 - DEFAULT_DAYS), to: localDay() })
 

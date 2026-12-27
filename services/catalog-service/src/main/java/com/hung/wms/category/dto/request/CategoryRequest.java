@@ -9,10 +9,10 @@ import lombok.Setter;
 @Getter
 @Setter
 public class CategoryRequest {
-    @NotBlank(groups = OnCreate.class, message = "Name is required")
-    @Size(max = 255, message = "Name must be at most 255 characters")
+    @NotBlank(groups = OnCreate.class, message = "{name.required}")
+    @Size(max = 255, message = "{name.tooLong}")
     private String name;
 
-    @Size(max = 255, message = "Description must be at most 255 characters")
+    @Size(max = 255, message = "{description.tooLong}")
     private String description;
 }

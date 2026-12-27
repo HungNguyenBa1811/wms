@@ -67,7 +67,7 @@ export function AppLayout() {
           />
           <main
             ref={main}
-            className="min-w-0 flex-1 overflow-y-auto rounded-tl-3xl bg-background px-4 py-7 tabular-nums md:p-[clamp(2rem,3.5vw,4.25rem)]"
+            className="min-w-0 flex-1 overflow-y-auto rounded-tl-3xl bg-background px-4 py-7 tabular-nums has-data-fit:pb-0 md:p-[clamp(2rem,3.5vw,4.25rem)]"
           >
             <Outlet />
           </main>

@@ -10,6 +10,13 @@ export function stubStorage() {
   })
 }
 
+/** The <html> element, which holds the theme, the row height and the language */
+export function stubRoot() {
+  const root = { classList: { toggle: vi.fn() }, dataset: {} as Record<string, string>, lang: '' }
+  vi.stubGlobal('document', { documentElement: root })
+  return root
+}
+
 export function stubFetch(status: number, body?: unknown) {
   const text = body === undefined || typeof body === 'string' ? body : JSON.stringify(body)
   const fetch = vi.fn(async (_url: string, _init: RequestInit) => new Response(text, { status }))

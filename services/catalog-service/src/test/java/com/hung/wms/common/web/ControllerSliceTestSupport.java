@@ -1,5 +1,6 @@
 package com.hung.wms.common.web;
 
+import com.hung.wms.common.config.LocaleConfig;
 import com.hung.wms.common.config.WebSecurityConfig;
 import com.hung.wms.common.security.SecurityErrorHandler;
 import com.hung.wms.common.security.service.JwtService;
@@ -18,7 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * JwtAuthenticationFilter (common-web) is picked up by the slice (it is a Filter) and its JwtService is mocked:
  * tests authenticate with @WithMockUser instead of a real token.
  */
-@Import({WebSecurityConfig.class, SecurityErrorHandler.class})
+@Import({WebSecurityConfig.class, SecurityErrorHandler.class, LocaleConfig.class})
 public abstract class ControllerSliceTestSupport {
     @Autowired
     protected MockMvc mockMvc;

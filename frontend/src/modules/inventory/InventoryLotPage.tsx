@@ -1,6 +1,7 @@
 import { useLoaderData } from 'react-router'
 import { products, RecordLink, warehouses } from '~/modules/catalog'
-import { formatDateTime } from '~/shared/format'
+import { formatDateTime, formatNumber } from '~/shared/format'
+import { useTranslation } from '~/shared/i18n'
 import { Detail, DetailList, EmptyRow } from '~/shared/lists'
 import { BackLink } from '~/shared/navigation'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/shared/ui'
@@ -9,43 +10,50 @@ import { Quantity } from './Quantity'
 import { inventoryLotsRoute, type inventoryLotRoute } from './routes'
 
 export function InventoryLotPage() {
+  const { t } = useTranslation()
   const { lot, movements, names } = useLoaderData<typeof inventoryLotRoute.loader>()
 
   return (
     <div className="max-w-4xl">
-      <BackLink list={inventoryLotsRoute.path} plural="inventory lots" />
+      <BackLink list={inventoryLotsRoute.path} listName={t('places.lots')} />
       <h1 className="m-0 text-2xl font-bold tracking-tight wrap-anywhere md:text-[2rem] md:leading-10">
-        Lot {lot.lotNumber}
+        {t('lots.lot', { number: lot.lotNumber })}
       </h1>
       <DetailList>
-        <Detail label="Product"><RecordLink resource={products} id={lot.productId} names={names} /></Detail>
-        <Detail label="Warehouse"><RecordLink resource={warehouses} id={lot.warehouseId} names={names} /></Detail>
-        <Detail label="Quantity">{lot.quantity.toLocaleString('en-GB')}</Detail>
-        <Detail label="Expiry date">{formatExpiry(lot.expiryDate)}</Detail>
-        <Detail label="First received">
-          {formatDateTime(lot.createdAt)}
-          {lot.createdBy && ` by ${lot.createdBy}`}
+        <Detail label={t('fields.productId')}><RecordLink resource={products} id={lot.productId} names={names} /></Detail>
+        <Detail label={t('fields.warehouseId')}>
+          <RecordLink resource={warehouses} id={lot.warehouseId} names={names} />
+        </Detail>
+        <Detail label={t('fields.quantity')}>{formatNumber(lot.quantity)}</Detail>
+        <Detail label={t('fields.expiryDate')}>{formatExpiry(lot.expiryDate)}</Detail>
+        <Detail label={t('lots.firstReceived')}>
+          {lot.createdBy
+            ? t('common.atBy', { time: formatDateTime(lot.createdAt), user: lot.createdBy })
+            : formatDateTime(lot.createdAt)}
         </Detail>
       </DetailList>
       <h2 className="mt-8 mb-4 text-lg font-semibold">
-        Stock movements
+        {t('reports.movements')}
         {movements.totalElements > movements.content.length && (
           <span className="ml-3 text-sm font-normal text-muted-foreground">
-            Latest {movements.content.length} of {movements.totalElements.toLocaleString('en-GB')}
+            {t('lots.movementsShown', {
+              shown: movements.content.length,
+              total: formatNumber(movements.totalElements),
+            })}
           </span>
         )}
       </h2>
-      <Table aria-label="Stock movements">
+      <Table aria-label={t('reports.movements')}>
         <TableHeader>
           <TableRow>
-            <TableHead>Date</TableHead>
-            <TableHead className="text-right">Quantity</TableHead>
-            <TableHead>Reason</TableHead>
-            <TableHead>By</TableHead>
+            <TableHead>{t('fields.date')}</TableHead>
+            <TableHead className="text-right">{t('fields.quantity')}</TableHead>
+            <TableHead>{t('fields.reason')}</TableHead>
+            <TableHead>{t('fields.by')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {movements.content.length === 0 && <EmptyRow columns={4}>No stock movements found</EmptyRow>}
+          {movements.content.length === 0 && <EmptyRow columns={4}>{t('reports.movementsEmpty')}</EmptyRow>}
           {movements.content.map((movement) => (
             <TableRow key={movement.id}>
               <TableCell>{formatDateTime(movement.createdAt)}</TableCell>

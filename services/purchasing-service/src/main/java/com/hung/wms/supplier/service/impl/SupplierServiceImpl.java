@@ -45,7 +45,7 @@ public class SupplierServiceImpl implements SupplierService {
     public SupplierResponse updateSupplier(String id, SupplierRequest request) {
         SupplierEntity supplier = supplierRepository
                 .findByIdAndIsDeletedFalse(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Supplier not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("supplier.notFound", id));
         modelMapper.map(request, supplier);
         return supplierMapper.toResponse(supplierRepository.save(supplier));
     }
@@ -62,7 +62,7 @@ public class SupplierServiceImpl implements SupplierService {
     public SupplierResponse findSupplierById(String id) {
         SupplierEntity supplier = supplierRepository
                 .findByIdAndIsDeletedFalse(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Supplier not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("supplier.notFound", id));
         return supplierMapper.toResponse(supplier);
     }
 
@@ -72,9 +72,9 @@ public class SupplierServiceImpl implements SupplierService {
         // Waits for a create PO holding this row, so the check below sees that PO
         SupplierEntity supplier = supplierRepository
                 .findByIdAndIsDeletedFalseForUpdate(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Supplier not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("supplier.notFound", id));
         if (purchaseOrderUsageService.hasPendingOrdersForSupplier(id))
-            throw new ResourceInUseException("Cannot delete supplier " + id + ": it has a pending purchase order");
+            throw new ResourceInUseException("supplier.inPendingOrder", id);
         supplier.setIsDeleted(true);
         supplierRepository.save(supplier);
     }

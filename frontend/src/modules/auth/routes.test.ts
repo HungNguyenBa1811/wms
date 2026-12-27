@@ -1,7 +1,8 @@
 import { createMemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { getLanguage, setLanguage } from '~/shared/i18n'
 import { getToken, setToken } from '~/shared/token'
-import { fresh, makeToken, pageOf, stubApi, stubFetch, stubStorage, type Reply } from '~/test/browser'
+import { fresh, makeToken, pageOf, stubApi, stubFetch, stubRoot, stubStorage, type Reply } from '~/test/browser'
 import { accountRoute, changePasswordRoute, createStaffRoute, loginRoute } from './routes'
 
 async function open(path: string) {
@@ -35,10 +36,20 @@ test.each([
   ['/\\evil.test', '/'],
   ['/.//evil.test', '/'],
 ])('signing in with from=%s opens %s', async (from, target) => {
+  stubRoot()
   stubFetch(200, { accessToken: makeToken() })
   const router = await submit(`/login?${new URLSearchParams({ from })}`, { username: 'a', password: 'b' })
   expect(router.state.location.pathname + router.state.location.search).toBe(target)
   expect(getToken()).not.toBeNull()
+})
+
+test('signing in switches to the language of the account', async () => {
+  stubRoot()
+  localStorage.setItem('wms.settings.an.nguyen', '{"language":"vi"}')
+  stubFetch(200, { accessToken: makeToken() })
+  await submit('/login', { username: 'a', password: 'b' })
+  expect(getLanguage()).toBe('vi')
+  setLanguage('en')
 })
 
 test('invalid credentials stay on the form', async () => {

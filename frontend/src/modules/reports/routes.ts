@@ -1,5 +1,6 @@
 import { redirect, type RouteObject } from 'react-router'
 import { requireAdmin } from '~/modules/auth'
+import { t } from '~/shared/i18n'
 import {
   generateDailyInbound,
   loadDailyInbound,
@@ -71,11 +72,11 @@ export const reportsRoute = {
   ],
 } satisfies RouteObject
 
-export const reportLinks = [
-  { to: dailyInboundRoute.path, label: 'Daily inbound' },
-  { to: inboundRoute.path, label: 'Inbound trend' },
-  { to: expiryRoute.path, label: 'Expiry' },
-  { to: stockRoute.path, label: 'Stock by warehouse' },
-  { to: suppliersRoute.path, label: 'Suppliers' },
-  { to: movementsRoute.path, label: 'Stock movements' },
+export const reportLinks = () => [
+  { to: dailyInboundRoute.path, label: t('reports.dailyInbound') },
+  { to: inboundRoute.path, label: t('reports.inbound') },
+  { to: expiryRoute.path, label: t('reports.expiry') },
+  { to: stockRoute.path, label: t('reports.stock') },
+  { to: suppliersRoute.path, label: t('nav.suppliers') },
+  { to: movementsRoute.path, label: t('reports.movements') },
 ]

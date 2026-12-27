@@ -2,6 +2,7 @@ import { redirect } from 'react-router'
 import { isAdmin } from '~/modules/auth'
 import { api, ApiError, loadPage, type Page } from '~/shared/api'
 import { fieldFailure, toFormFailure, type FormFailure, type OptionPage } from '~/shared/forms'
+import { t } from '~/shared/i18n'
 import { withoutBack } from '~/shared/navigation'
 import { catalogPath, checkField } from './resources'
 import type { CatalogField, CatalogRecord, ListData, Names, RecordData, Resource } from './types'
@@ -52,6 +53,7 @@ export async function loadOptions(resource: Resource, request: Request): Promise
 
 export async function saveRecord(resource: Resource, request: Request, id?: string): Promise<FormFailure | Response> {
   const form = await request.formData()
+  const noun = { record: t(`catalog.${resource.kind}.one`) }
   const valueOf = (field: CatalogField) => String(form.get(field.name) ?? '').trim()
   const failure = fieldFailure(
     Object.fromEntries(
@@ -59,7 +61,9 @@ export async function saveRecord(resource: Resource, request: Request, id?: stri
         const cleared = field.permanent && !valueOf(field) && form.get(`saved.${field.name}`)
         return [
           field.name,
-          cleared ? `A saved ${field.label.toLowerCase()} can be replaced but not removed` : checkField(field, valueOf(field)),
+          cleared
+            ? t('catalog.permanent', { field: t(`fields.${field.name}`).toLowerCase() })
+            : checkField(field, valueOf(field)),
         ]
       }),
     ),
@@ -80,8 +84,9 @@ export async function saveRecord(resource: Resource, request: Request, id?: stri
     })
     return redirect(catalogPath(resource, saved.id) + new URL(request.url).search)
   } catch (error) {
-    const result = toFormFailure(error, `The ${resource.singular} may have been saved. Check the list before trying again.`)
-    if (error instanceof ApiError && error.status === 409) result.message += '. A deleted record may still be using it.'
+    const result = toFormFailure(error, t('catalog.saveUnknown', noun))
+    if (error instanceof ApiError && error.status === 409)
+      result.message = t('catalog.duplicate', { message: result.message })
     return result
   }
 }
@@ -90,7 +95,7 @@ export async function deleteRecord(resource: Resource, request: Request, id: str
   try {
     await api<void>(recordPath(resource, id), { method: 'DELETE', returnTo: request.url })
   } catch (error) {
-    return toFormFailure(error, `The ${resource.singular} may have been deleted. Check the list before trying again.`)
+    return toFormFailure(error, t('catalog.deleteUnknown', { record: t(`catalog.${resource.kind}.one`) }))
   }
   return redirect(catalogPath(resource) + withoutBack(new URL(request.url).search))
 }

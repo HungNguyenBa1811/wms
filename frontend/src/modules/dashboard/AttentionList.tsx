@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { formatNumber } from '~/shared/format'
 
 interface AttentionListProps {
   items: { label: string; value: number | null; icon: string; to: string }[]
@@ -15,7 +16,7 @@ export function AttentionList({ items }: AttentionListProps) {
           >
             <i className={`${icon} w-5 text-center text-muted-foreground`} aria-hidden />
             <span className="flex-1">{label}</span>
-            <strong className="text-xl font-semibold">{value?.toLocaleString('en-GB') ?? '—'}</strong>
+            <strong className="text-xl font-semibold">{value === null ? '—' : formatNumber(value)}</strong>
           </Link>
         </li>
       ))}

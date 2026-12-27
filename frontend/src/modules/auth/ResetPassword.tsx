@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useFetcher } from 'react-router'
 import { Field, FormError, type SaveResult } from '~/shared/forms'
+import { useTranslation } from '~/shared/i18n'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -15,6 +16,7 @@ import {
 import type { User } from './types'
 
 export function ResetPassword({ user }: { user: User }) {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const fetcher = useFetcher<SaveResult<string>>()
   const { saved, failure } = fetcher.data ?? {}
@@ -29,28 +31,30 @@ export function ResetPassword({ user }: { user: User }) {
     <AlertDialog open={open && !saved} onOpenChange={changeOpen}>
       <span role="status" className="self-center text-sm text-muted-foreground">{saved}</span>
       <AlertDialogTrigger
-        render={<Button variant="outline" className="h-9" aria-label={`Reset password of ${user.username}`} />}
+        render={
+          <Button variant="outline" className="h-9" aria-label={t('staff.resetFor', { username: user.username })} />
+        }
       >
-        Reset password
+        {t('staff.reset')}
       </AlertDialogTrigger>
       <AlertDialogContent>
         <fetcher.Form method="put" action={`/account/staff/${user.id}`} noValidate className="grid gap-5">
           <AlertDialogHeader>
-            <AlertDialogTitle>Reset password</AlertDialogTitle>
+            <AlertDialogTitle>{t('staff.reset')}</AlertDialogTitle>
             <AlertDialogDescription className="wrap-anywhere">
-              {user.username} signs in with this password next time and can change it afterwards.
+              {t('staff.resetHelp', { username: user.username })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <Field
-            label="New password"
+            label={t('auth.newPassword')}
             name="newPassword"
             type="password"
             autoComplete="new-password"
-            hint="Use at least 8 characters"
+            hint={t('auth.passwordHint')}
             error={failure?.fields.newPassword}
           />
           <Field
-            label="Confirm new password"
+            label={t('auth.confirmNewPassword')}
             name="confirmNewPassword"
             type="password"
             autoComplete="new-password"
@@ -58,8 +62,10 @@ export function ResetPassword({ user }: { user: User }) {
           />
           <FormError failure={failure} />
           <AlertDialogFooter>
-            <AlertDialogCancel type="button" className="h-10 px-4">Cancel</AlertDialogCancel>
-            <Button type="submit" className="h-10 px-4" disabled={saving}>{saving ? 'Saving…' : 'Reset password'}</Button>
+            <AlertDialogCancel type="button" className="h-10 px-4">{t('common.cancel')}</AlertDialogCancel>
+            <Button type="submit" className="h-10 px-4" disabled={saving}>
+              {saving ? t('common.saving') : t('staff.reset')}
+            </Button>
           </AlertDialogFooter>
         </fetcher.Form>
       </AlertDialogContent>

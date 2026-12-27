@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigation, useSubmit } from 'react-router'
+import { useTranslation } from '~/shared/i18n'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,8 +13,11 @@ import {
   AlertDialogTrigger,
   Button,
 } from '~/shared/ui'
+import type { ResourceKind } from './types'
 
-export function DeleteRecord({ kind, label }: { kind: string; label: string }) {
+export function DeleteRecord({ kind, label }: { kind: ResourceKind; label: string }) {
+  const { t } = useTranslation()
+  const record = t(`catalog.${kind}.one`)
   const [open, setOpen] = useState(false)
   const submit = useSubmit()
   const deleting = useNavigation().formMethod === 'DELETE'
@@ -27,19 +31,19 @@ export function DeleteRecord({ kind, label }: { kind: string; label: string }) {
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger render={<Button variant="destructive" className="h-10 px-4" disabled={deleting} />}>
         <i className="fas fa-trash-alt" aria-hidden />
-        {deleting ? 'Deleting…' : 'Delete'}
+        {deleting ? t('catalog.deleting') : t('catalog.delete')}
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete this {kind}?</AlertDialogTitle>
+          <AlertDialogTitle>{t('catalog.deleteTitle', { record })}</AlertDialogTitle>
           <AlertDialogDescription className="wrap-anywhere">
-            {label} will no longer be available. You cannot undo this here.
+            {t('catalog.deleteHelp', { name: label })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel className="h-10 px-4">Cancel</AlertDialogCancel>
+          <AlertDialogCancel className="h-10 px-4">{t('common.cancel')}</AlertDialogCancel>
           <AlertDialogAction variant="destructive" className="h-10 px-4" onClick={confirm}>
-            Delete {kind}
+            {t('catalog.deleteRecord', { record })}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -1,13 +1,14 @@
-import { bucketLabels } from './numbers'
+import { useTranslation } from '~/shared/i18n'
 import { QuantityChart } from './QuantityChart'
 import type { ExpirySummary } from './types'
 
 export function ExpiryChart({ buckets }: { buckets: ExpirySummary[] }) {
+  const { t } = useTranslation()
   return (
     <QuantityChart
       rows
-      title="Quantity by days until expiry"
-      points={buckets.map((row) => ({ label: bucketLabels[row.bucket], quantity: row.totalQuantity }))}
+      title={t('reports.expiryChart')}
+      points={buckets.map((row) => ({ label: t(`reports.buckets.${row.bucket}`), quantity: row.totalQuantity }))}
     />
   )
 }

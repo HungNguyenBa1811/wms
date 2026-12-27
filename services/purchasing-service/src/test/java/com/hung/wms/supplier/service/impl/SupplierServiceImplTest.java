@@ -110,7 +110,7 @@ class SupplierServiceImplTest {
             // when / then
             assertThatThrownBy(() -> supplierService.deleteSupplierById(SUPPLIER_ID))
                     .isInstanceOf(ResourceInUseException.class)
-                    .hasMessageContaining("pending purchase order");
+                    .hasMessageContaining("supplier.inPendingOrder");
             assertThat(entity.getIsDeleted()).isFalse();
             verify(supplierRepository, never()).save(any());
         }

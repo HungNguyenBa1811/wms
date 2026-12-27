@@ -7,6 +7,6 @@ import lombok.Setter;
 @Getter
 @Setter
 public class LockStaffRequest {
-    @NotNull(message = "Locked is required")
+    @NotNull(message = "{locked.required}")
     private Boolean locked;
 }

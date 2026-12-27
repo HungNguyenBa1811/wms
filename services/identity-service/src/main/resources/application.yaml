@@ -8,6 +8,7 @@ spring:
     import:
       - classpath:eureka-client.yaml
       - classpath:database.yaml
+      - classpath:i18n.yaml
 
   profiles:
     active: uat

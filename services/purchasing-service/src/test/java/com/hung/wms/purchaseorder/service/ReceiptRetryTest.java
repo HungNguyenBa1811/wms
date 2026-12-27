@@ -18,6 +18,7 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,6 +30,7 @@ import org.quartz.Scheduler;
 import org.quartz.TriggerKey;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
@@ -54,7 +56,7 @@ import static org.mockito.Mockito.when;
 class ReceiptRetryTest {
     private static final AuthenticatedUser RECEIVER = new AuthenticatedUser("user-1", "staff", "STAFF");
     private static final AppException UNAVAILABLE =
-            new AppException(HttpStatus.SERVICE_UNAVAILABLE, "Inventory service is unavailable");
+            new AppException(HttpStatus.SERVICE_UNAVAILABLE, "service.unavailable", "Inventory");
 
     @Autowired
     private PurchaseOrderService orders;
@@ -73,6 +75,7 @@ class ReceiptRetryTest {
 
     @BeforeEach
     void stubClients() {
+        LocaleContextHolder.setLocale(Locale.ENGLISH);
         when(inventory.activeWarehouse(anyString())).thenReturn(true);
         when(catalog.activeIds(anySet())).thenAnswer(returnsFirstArg());
         doThrow(UNAVAILABLE).when(inventory).receive(any());
@@ -80,6 +83,7 @@ class ReceiptRetryTest {
 
     @AfterEach
     void clean() {
+        LocaleContextHolder.resetLocaleContext();
         orderRepository.deleteAll();
         supplierRepository.deleteAll();
     }
@@ -146,7 +150,7 @@ class ReceiptRetryTest {
     @DisplayName("lệch hạn của lô: về PENDING kèm lý do, không thử tiếp")
     void returnsRejectedLotToTheUser() {
         String id = unconfirmedOrder();
-        doThrow(new LotExpiryMismatchException("Lot already exists with another expiry date", Map.of()))
+        doThrow(new LotExpiryMismatchException("LOT-1", "product-1", Map.of()))
                 .when(inventory).receive(any());
 
         makeDue(id);
@@ -155,9 +159,20 @@ class ReceiptRetryTest {
 
         PurchaseOrderResponse order = orders.findPurchaseOrderById(id);
         assertThat(order.getStatus()).isEqualTo("PENDING");
-        assertThat(order.getLastError()).isEqualTo("Lot already exists with another expiry date");
+        assertThat(order.getLastError()).isEqualTo("Lot LOT-1 of product product-1 already exists with a different expiry date");
         assertThat(order.getNextRetryAt()).isNull();
         verify(inventory, times(2)).receive(any());
+    }
+
+    @Test
+    @DisplayName("lastError theo ngôn ngữ của người đọc, câu đã lưu từ trước thì giữ nguyên")
+    void translatesTheSavedError() {
+        String id = unconfirmedOrder();
+        LocaleContextHolder.setLocale(Locale.forLanguageTag("vi"));
+        assertThat(orders.findPurchaseOrderById(id).getLastError()).isEqualTo("Dịch vụ Inventory hiện không phản hồi");
+
+        jdbc.update("update purchase_orders set last_error = ? where id = ?", "Inventory service is unavailable", id);
+        assertThat(orders.findPurchaseOrderById(id).getLastError()).isEqualTo("Inventory service is unavailable");
     }
 
     @Test
@@ -198,10 +213,10 @@ class ReceiptRetryTest {
         stopRetrying(id);
         var replacement = new InboundReceipt(id, "warehouse-1", "user-1", "staff",
                 List.of(new InboundReceipt.LotReceipt("product-1", "LOT-2", null, 5)));
-        when(inventory.receiptPosted(replacement)).thenThrow(new InvalidStateException("Different receipt"));
+        when(inventory.receiptPosted(replacement)).thenThrow(new InvalidStateException("receipt.differentPosted"));
 
         assertThatThrownBy(() -> orders.reconcileReceipt(id)).isInstanceOf(InvalidStateException.class)
-                .hasMessage("Different receipt");
+                .hasMessage("receipt.differentPosted");
         assertThat(orders.findPurchaseOrderById(id).getStatus()).isEqualTo("RECEIVING");
         assertThat(orders.findPurchaseOrderById(id).getNextRetryAt()).isNull();
         assertThatThrownBy(() -> receive(id, "LOT-1")).isInstanceOf(InvalidStateException.class);

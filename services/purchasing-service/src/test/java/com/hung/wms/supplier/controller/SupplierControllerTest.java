@@ -70,7 +70,7 @@ class SupplierControllerTest extends ControllerSliceTestSupport {
     @DisplayName("DELETE /api/suppliers/{id} có PO PENDING -> 409")
     void deleteSupplierInUse() throws Exception {
         // given
-        doThrow(new ResourceInUseException("Cannot delete supplier s-1: it has a pending purchase order"))
+        doThrow(new ResourceInUseException("supplier.inPendingOrder", "s-1"))
                 .when(supplierService).deleteSupplierById("s-1");
 
         // when / then

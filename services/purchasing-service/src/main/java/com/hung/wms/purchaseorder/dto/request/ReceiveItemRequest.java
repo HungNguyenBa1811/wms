@@ -11,13 +11,13 @@ import lombok.Setter;
 @Getter
 @Setter
 public class ReceiveItemRequest implements HasProductId {
-    @NotBlank(message = "Product is required")
+    @NotBlank(message = "{product.required}")
     private String productId;
 
-    @NotBlank(message = "Lot number is required")
-    @Size(max = 100, message = "Lot number must be at most 100 characters")
+    @NotBlank(message = "{lotNumber.required}")
+    @Size(max = 100, message = "{lotNumber.tooLong}")
     private String lotNumber;
 
-    @FutureOrPresent(message = "Expiry date must not be in the past")
+    @FutureOrPresent(message = "{expiryDate.past}")
     private LocalDate expiryDate;
 }

@@ -7,6 +7,7 @@ import com.hung.wms.common.dto.response.ErrorResponse;
 import com.hung.wms.common.exception.AppException;
 import com.hung.wms.common.exception.InvalidStateException;
 import com.hung.wms.common.exception.LotExpiryMismatchException;
+import java.util.Map;
 import org.springframework.cloud.client.loadbalancer.LoadBalancerClient;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -19,7 +20,7 @@ public class InventoryClient {
 
     public InventoryClient(PurchasingClientProperties properties, ReceiptProperties receiptProperties,
                            LoadBalancerClient loadBalancer) {
-        inventory = new ServiceClient("Inventory service", properties.inventoryUrl(), loadBalancer);
+        inventory = new ServiceClient("Inventory", properties.inventoryUrl(), loadBalancer);
         this.receiptKey = receiptProperties.receiptKey();
     }
 
@@ -34,7 +35,7 @@ public class InventoryClient {
                 return client.post().uri("/internal/receipts/posted")
                         .body(receipt).retrieve().body(Boolean.class);
             } catch (HttpClientErrorException.Conflict conflict) {
-                throw new InvalidStateException("Inventory posted a different receipt for this order. Check stock movements before reconciling.");
+                throw new InvalidStateException("receipt.differentPosted");
             }
         });
     }
@@ -47,12 +48,14 @@ public class InventoryClient {
             } catch (HttpClientErrorException.Conflict conflict) {
                 ErrorResponse error = conflict.getResponseBodyAs(ErrorResponse.class);
                 // Only a rejected lot guarantees that no stock was written
-                if (error != null && LotExpiryMismatchException.CODE.equals(error.getCode()))
-                    throw new LotExpiryMismatchException(error.getMessage(), error.getData());
+                if (error != null && LotExpiryMismatchException.CODE.equals(error.getCode())) {
+                    Map<?, ?> data = error.getData() instanceof Map<?, ?> map ? map : Map.of();
+                    throw new LotExpiryMismatchException(data.get("lotNumber"), data.get("productId"), error.getData());
+                }
                 throw conflict;
             }
         });
         if (!receipt.orderId().equals(acknowledged))
-            throw new AppException(HttpStatus.SERVICE_UNAVAILABLE, "Invalid receipt acknowledgement");
+            throw new AppException(HttpStatus.SERVICE_UNAVAILABLE, "receipt.invalidAcknowledgement");
     }
 }

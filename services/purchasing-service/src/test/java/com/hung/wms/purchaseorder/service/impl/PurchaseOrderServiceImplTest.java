@@ -166,7 +166,7 @@ class PurchaseOrderServiceImplTest {
             // when / then
             assertThatThrownBy(() -> purchaseOrderService.createPurchaseOrder(request))
                     .isInstanceOf(ResourceNotFoundException.class)
-                    .hasMessageContaining("Supplier not found")
+                    .hasMessageContaining("supplier.notFound")
                     .hasMessageContaining(SUPPLIER_ID);
             verify(purchaseOrderRepository, never()).save(any());
         }
@@ -182,7 +182,7 @@ class PurchaseOrderServiceImplTest {
             // when / then
             assertThatThrownBy(() -> purchaseOrderService.createPurchaseOrder(request))
                     .isInstanceOf(ResourceNotFoundException.class)
-                    .hasMessageContaining("Warehouse not found");
+                    .hasMessageContaining("warehouse.notFound");
             verify(purchaseOrderRepository, never()).save(any());
         }
 
@@ -198,7 +198,7 @@ class PurchaseOrderServiceImplTest {
             // when / then
             assertThatThrownBy(() -> purchaseOrderService.createPurchaseOrder(request))
                     .isInstanceOf(ResourceNotFoundException.class)
-                    .hasMessageContaining("Product not found")
+                    .hasMessageContaining("product.notFound")
                     .hasMessageContaining(PRODUCT_A);
             verify(purchaseOrderRepository, never()).save(any());
         }
@@ -244,7 +244,7 @@ class PurchaseOrderServiceImplTest {
             // when / then
             assertThatThrownBy(() -> purchaseOrderService.addPurchaseOrderItem(PO_ID, itemRequest(PRODUCT_A, 1, "1.00")))
                     .isInstanceOf(ResourceNotFoundException.class)
-                    .hasMessageContaining("Purchase order not found")
+                    .hasMessageContaining("order.notFound")
                     .hasMessageContaining(PO_ID);
         }
 
@@ -275,7 +275,7 @@ class PurchaseOrderServiceImplTest {
             // when / then
             assertThatThrownBy(() -> purchaseOrderService.addPurchaseOrderItem(PO_ID, itemRequest(PRODUCT_A, 1, "1.00")))
                     .isInstanceOf(BadRequestException.class)
-                    .hasMessage("Product already exists in this purchase order");
+                    .hasMessage("order.productExists");
             assertThat(po.getPurchaseOrderItems()).hasSize(1);
             verify(purchaseOrderRepository, never()).save(any());
         }
@@ -291,7 +291,7 @@ class PurchaseOrderServiceImplTest {
             // when / then
             assertThatThrownBy(() -> purchaseOrderService.addPurchaseOrderItem(PO_ID, itemRequest(PRODUCT_B, 1, "1.00")))
                     .isInstanceOf(ResourceNotFoundException.class)
-                    .hasMessageContaining("Product not found");
+                    .hasMessageContaining("product.notFound");
             assertThat(po.getPurchaseOrderItems()).isEmpty();
             verify(purchaseOrderRepository, never()).save(any());
         }
@@ -342,7 +342,7 @@ class PurchaseOrderServiceImplTest {
             // when / then
             assertThatThrownBy(() -> purchaseOrderService.receivePurchaseOrder(receiveCommand(line(PRODUCT_A, "LOT-A", null))))
                     .isInstanceOf(BadRequestException.class)
-                    .hasMessage("Cannot receive purchase order without items");
+                    .hasMessage("order.receiveWithoutItems");
             verifyNoInteractions(inventory);
             verify(purchaseOrderRepository, never()).save(any());
         }
@@ -359,7 +359,7 @@ class PurchaseOrderServiceImplTest {
             // when / then
             assertThatThrownBy(() -> purchaseOrderService.receivePurchaseOrder(receiveCommand(line(PRODUCT_A, "LOT-A", null))))
                     .isInstanceOf(BadRequestException.class)
-                    .hasMessage("Missing lot for product " + PRODUCT_B);
+                    .hasMessage("order.missingLot [" + PRODUCT_B + "]");
             verifyNoInteractions(inventory);
             assertThat(po.getStatus()).isEqualTo(PurchaseOrderStatus.PENDING);
         }
@@ -375,7 +375,7 @@ class PurchaseOrderServiceImplTest {
             // when / then
             assertThatThrownBy(() -> purchaseOrderService.receivePurchaseOrder(receiveCommand(line(PRODUCT_A, "LOT-A", null), line("product-x", "LOT-X", null))))
                     .isInstanceOf(BadRequestException.class)
-                    .hasMessage("Product product-x is not in this purchase order");
+                    .hasMessage("order.productNotInOrder [product-x]");
             verifyNoInteractions(inventory);
         }
 
@@ -425,7 +425,7 @@ class PurchaseOrderServiceImplTest {
             PurchaseOrderEntity po = purchaseOrder(PurchaseOrderStatus.PENDING);
             po.getPurchaseOrderItems().add(item(po, PRODUCT_A, 5));
             when(purchaseOrderRepository.findByIdForUpdate(PO_ID)).thenReturn(Optional.of(po));
-            doThrow(new LotExpiryMismatchException("Lot LOT-A of product product-a already exists with a different expiry date", null))
+            doThrow(new LotExpiryMismatchException("LOT-A", PRODUCT_A, null))
                     .when(inventory).receive(any());
 
             // when / then

@@ -37,8 +37,8 @@ export function SearchFilter({ label, value, onChange }: SearchFilterProps) {
       <Input
         ref={input}
         type="search"
-        aria-label={`Search by ${label}`}
-        placeholder={`Search by ${label}`}
+        aria-label={label}
+        placeholder={label}
         autoComplete="off"
         defaultValue={value}
         className="h-10 pl-9"

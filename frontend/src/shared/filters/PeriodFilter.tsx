@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { DateRange } from 'react-day-picker'
 import { dayOf, localDay } from '~/shared/format'
+import { useTranslation } from '~/shared/i18n'
 import { Button, Calendar, Popover, PopoverContent, PopoverTrigger } from '~/shared/ui'
 import { MAX_DAYS, periodLabel, presets, type Period } from './period'
 
@@ -17,6 +18,7 @@ const YEARS_BACK = 10
 const dateOf = (day: string) => new Date(`${day}T00:00`)
 
 export function PeriodFilter({ label, empty, value, onChange }: PeriodFilterProps) {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   // Set after the first click on the calendar, until the second one completes the range
   const [start, setStart] = useState<Date>()
@@ -82,7 +84,11 @@ export function PeriodFilter({ label, empty, value, onChange }: PeriodFilterProp
             }}
           />
           <p className="mt-2 mb-0 px-1 text-xs text-muted-foreground">
-            {start ? 'Now choose the last day' : `Or choose the first and last day${empty ? '' : `, at most ${MAX_DAYS} days`}`}
+            {start
+              ? t('filters.chooseLastDay')
+              : empty
+                ? t('filters.chooseDays')
+                : t('filters.chooseDaysUpTo', { max: MAX_DAYS })}
           </p>
         </div>
       </PopoverContent>

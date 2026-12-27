@@ -1,13 +1,14 @@
 import { useLocation } from 'react-router'
+import { t } from '~/shared/i18n'
 
 const PARAM = 'back'
 
 const places = [
-  ['/dashboard', 'dashboard'],
-  ['/purchase-orders/', 'purchase order'],
-  ['/inventory-lots/', 'inventory lot'],
-  ['/reports/', 'report'],
-]
+  ['/dashboard', 'places.dashboard'],
+  ['/purchase-orders/', 'places.order'],
+  ['/inventory-lots/', 'places.lot'],
+  ['/reports/', 'places.report'],
+] as const
 
 /** Adds the current page to a link, so that the detail page it opens can lead back here */
 export function useLinkFromHere() {
@@ -20,7 +21,7 @@ export function readBack(search: string) {
   const to = new URLSearchParams(search).get(PARAM)
   // Anyone can edit the address, so only a path inside the app is accepted
   if (!to || !/^\/[^/\\]/.test(to)) return undefined
-  return { to, label: places.find(([path]) => to.startsWith(path))?.[1] ?? 'previous page' }
+  return { to, label: t(places.find(([path]) => to.startsWith(path))?.[1] ?? 'places.previous') }
 }
 
 export function withoutBack(search: string) {

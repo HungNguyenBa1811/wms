@@ -52,7 +52,7 @@ public class InventoryInternalController {
         String receiptKey = receiptProperties.receiptKey();
         if (receiptKey.length() < 32 || !MessageDigest.isEqual(receiptKey.getBytes(StandardCharsets.UTF_8),
                 key.getBytes(StandardCharsets.UTF_8)))
-            throw new AppException(HttpStatus.FORBIDDEN, "Invalid receipt credentials");
+            throw new AppException(HttpStatus.FORBIDDEN, "receipt.invalidCredentials");
         actAs(new AuthenticatedUser(receipt.userId(), receipt.username(), null));
         receipts.receive(receipt);
         return receipt.orderId();

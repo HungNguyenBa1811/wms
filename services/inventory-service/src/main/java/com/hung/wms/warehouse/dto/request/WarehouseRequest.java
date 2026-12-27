@@ -9,15 +9,15 @@ import lombok.Setter;
 @Getter
 @Setter
 public class WarehouseRequest {
-    @NotBlank(groups = OnCreate.class, message = "Warehouse code is required")
-    @Size(max = 255, message = "Warehouse code must be at most 255 characters")
+    @NotBlank(groups = OnCreate.class, message = "{warehouseCode.required}")
+    @Size(max = 255, message = "{warehouseCode.tooLong}")
     private String warehouseCode;
 
-    @NotBlank(groups = OnCreate.class, message = "Name is required")
-    @Size(max = 255, message = "Name must be at most 255 characters")
+    @NotBlank(groups = OnCreate.class, message = "{name.required}")
+    @Size(max = 255, message = "{name.tooLong}")
     private String name;
 
-    @NotBlank(groups = OnCreate.class, message = "Location is required")
-    @Size(max = 255, message = "Location must be at most 255 characters")
+    @NotBlank(groups = OnCreate.class, message = "{location.required}")
+    @Size(max = 255, message = "{location.tooLong}")
     private String location;
 }

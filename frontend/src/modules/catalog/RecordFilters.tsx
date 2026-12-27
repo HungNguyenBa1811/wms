@@ -1,6 +1,7 @@
 import { useLocation, useNavigation, useSearchParams } from 'react-router'
 import { ChoiceFilter, PeriodFilter, SearchFilter, type Period } from '~/shared/filters'
 import { RecordSelect } from '~/shared/forms'
+import { useTranslation } from '~/shared/i18n'
 import { Button } from '~/shared/ui'
 import { catalogPath } from './resources'
 import type { Filter, Names } from './types'
@@ -15,6 +16,7 @@ interface RecordFiltersProps {
 const paramsOf = (filter: Filter) => (filter.type === 'period' ? ['from', 'to'] : [filter.name])
 
 export function RecordFilters({ filters, names, defaultPeriod }: RecordFiltersProps) {
+  const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
   const { pathname } = useLocation()
   const pending = useNavigation().location
@@ -37,7 +39,7 @@ export function RecordFilters({ filters, names, defaultPeriod }: RecordFiltersPr
       case 'search':
         return (
           <SearchFilter
-            label={filter.label}
+            label={t(filter.label)}
             value={valueOf(filter.name)}
             onChange={(value) => update({ [filter.name]: value }, true)}
           />
@@ -48,8 +50,8 @@ export function RecordFilters({ filters, names, defaultPeriod }: RecordFiltersPr
           <RecordSelect
             compact
             name={filter.name}
-            label={filter.label}
-            placeholder={`All ${filter.reference.plural}`}
+            label={t(`fields.${filter.name}`)}
+            placeholder={t('filters.all', { records: t(`catalog.${filter.reference.kind}.many`) })}
             source={catalogPath(filter.reference, 'options')}
             initial={id ? { id, label: names[id] ?? id } : undefined}
             onSelect={(option) => update({ [filter.name]: option?.id ?? '' })}
@@ -59,8 +61,8 @@ export function RecordFilters({ filters, names, defaultPeriod }: RecordFiltersPr
       case 'choice':
         return (
           <ChoiceFilter
-            label={filter.label}
-            empty={filter.empty}
+            label={t(filter.label)}
+            empty={t(filter.empty)}
             choices={filter.choices}
             value={valueOf(filter.name)}
             onChange={(value) => update({ [filter.name]: value })}
@@ -70,8 +72,8 @@ export function RecordFilters({ filters, names, defaultPeriod }: RecordFiltersPr
         const chosen = { from: valueOf('from'), to: valueOf('to') }
         return (
           <PeriodFilter
-            label={filter.label}
-            empty={filter.empty}
+            label={t(filter.label)}
+            empty={filter.empty && t(filter.empty)}
             value={{ from: chosen.from || (defaultPeriod?.from ?? ''), to: chosen.to || (defaultPeriod?.to ?? '') }}
             onChange={update}
           />
@@ -94,7 +96,7 @@ export function RecordFilters({ filters, names, defaultPeriod }: RecordFiltersPr
           className="h-10 px-4"
           onClick={() => update(Object.fromEntries(active.map((name) => [name, ''])))}
         >
-          Clear filters
+          {t('filters.clear')}
         </Button>
       )}
     </div>

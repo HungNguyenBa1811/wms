@@ -1,18 +1,24 @@
 import { cn } from "cn"
 import { useEffect, useRef, type ComponentProps } from "react"
 import { DayPicker, getDefaultClassNames, type DayButton } from "react-day-picker"
+import { enGB } from "react-day-picker/locale/en-GB"
+import { vi } from "react-day-picker/locale/vi"
+import { getLanguage, useTranslation } from "~/shared/i18n"
 import { Button } from "./button"
 import { buttonVariants } from "./button-variants"
 
+const locales = { en: enGB, vi }
 const chevrons = { left: "fa-chevron-left", right: "fa-chevron-right", up: "fa-chevron-up", down: "fa-chevron-down" }
 
 function Calendar({ className, classNames, components, ...props }: ComponentProps<typeof DayPicker>) {
+  useTranslation()
   const defaults = getDefaultClassNames()
   const arrow = cn(buttonVariants({ variant: "ghost" }), "z-10 size-(--cell-size) p-0 aria-disabled:opacity-50")
 
   return (
     <DayPicker
       showOutsideDays
+      locale={locales[getLanguage()]}
       className={cn("[--cell-radius:var(--radius-md)] [--cell-size:--spacing(9)]", className)}
       classNames={{
         root: cn("w-fit", defaults.root),

@@ -13,8 +13,8 @@ public class ProductUsageClient {
     private final ServiceClient inventory;
 
     public ProductUsageClient(CatalogClientProperties properties, LoadBalancerClient loadBalancer) {
-        inventory = new ServiceClient("Inventory service", properties.inventoryUrl(), loadBalancer);
-        purchasing = new ServiceClient("Purchasing service", properties.purchasingUrl(), loadBalancer);
+        inventory = new ServiceClient("Inventory", properties.inventoryUrl(), loadBalancer);
+        purchasing = new ServiceClient("Purchasing", properties.purchasingUrl(), loadBalancer);
     }
 
     public Usage usage(String productId) {

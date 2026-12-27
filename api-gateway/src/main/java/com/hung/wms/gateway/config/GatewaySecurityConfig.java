@@ -1,6 +1,7 @@
 package com.hung.wms.gateway.config;
 
 import com.hung.wms.common.config.JwtProperties;
+import com.hung.wms.common.config.LocaleConfig;
 import com.hung.wms.common.security.JwtAuthenticationFilter;
 import com.hung.wms.common.security.SecurityErrorHandler;
 import com.hung.wms.common.security.service.impl.JwtServiceImpl;
@@ -19,7 +20,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @Configuration
 @EnableWebSecurity
 @EnableConfigurationProperties(JwtProperties.class)
-@Import({JwtAuthenticationFilter.class, JwtServiceImpl.class, SecurityErrorHandler.class})
+@Import({JwtAuthenticationFilter.class, JwtServiceImpl.class, LocaleConfig.class, SecurityErrorHandler.class})
 public class GatewaySecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,

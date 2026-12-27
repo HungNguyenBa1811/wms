@@ -12,18 +12,18 @@ import lombok.Setter;
 @Getter
 @Setter
 public class RegisterRequest {
-    @NotBlank(message = "Username is required")
-    @Size(min = 3, max = 50, message = "Username must be 3-50 characters")
-    @Pattern(regexp = "^[a-zA-Z0-9._-]+$", message = "Username may only contain letters, digits, '.', '_' and '-'")
+    @NotBlank(message = "{username.required}")
+    @Size(min = 3, max = 50, message = "{username.length}")
+    @Pattern(regexp = "^[a-zA-Z0-9._-]+$", message = "{username.invalid}")
     private String username;
 
-    @NotBlank(message = "Email is required")
-    @Email(message = "Email is invalid")
-    @Size(max = 255, message = "Email must be at most 255 characters")
+    @NotBlank(message = "{email.required}")
+    @Email(message = "{email.invalid}")
+    @Size(max = 255, message = "{email.tooLong}")
     private String email;
 
-    @NotBlank(message = "Password is required")
-    @Size(min = 8, message = "Password must be at least 8 characters")
-    @MaxBytes(value = 72, message = "Password must be at most 72 bytes in UTF-8 (72 ASCII characters, fewer if accented)")
+    @NotBlank(message = "{password.required}")
+    @Size(min = 8, message = "{password.tooShort}")
+    @MaxBytes(value = 72, message = "{password.tooLong}")
     private String password;
 }

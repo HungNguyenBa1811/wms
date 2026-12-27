@@ -33,7 +33,7 @@ class CategoryControllerTest extends ControllerSliceTestSupport {
     void createDuplicateCategory() throws Exception {
         // given
         when(categoryService.createCategory(any(CategoryRequest.class)))
-                .thenThrow(new ResourceDuplicateException("Category name already exists"));
+                .thenThrow(new ResourceDuplicateException("category.nameExists"));
 
         // when / then
         mockMvc.perform(post("/api/categories").contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Electronics\"}"))
@@ -53,7 +53,7 @@ class CategoryControllerTest extends ControllerSliceTestSupport {
     @DisplayName("DELETE /api/categories/{id} còn product -> 409")
     void deleteCategoryInUse() throws Exception {
         // given
-        doThrow(new ResourceInUseException("Cannot delete category c-1: it still has products"))
+        doThrow(new ResourceInUseException("category.hasProducts", "c-1"))
                 .when(categoryService).deleteCategoryById("c-1");
 
         // when / then

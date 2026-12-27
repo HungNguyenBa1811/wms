@@ -1,4 +1,5 @@
 import { Field, RecordSelect } from '~/shared/forms'
+import { useTranslation } from '~/shared/i18n'
 import { catalogPath } from './resources'
 import type { CatalogField, Names } from './types'
 
@@ -10,7 +11,11 @@ interface CatalogInputProps {
 }
 
 export function CatalogInput({ field, value, names, error }: CatalogInputProps) {
-  const { name, label, hint, reference } = field
+  const { t } = useTranslation()
+  const { name, reference } = field
+  const text = t(`fields.${name}`)
+  const label = field.required ? text : t('form.optional', { field: text })
+  const hint = field.hint && t(field.hint)
   if (reference) {
     return (
       <RecordSelect

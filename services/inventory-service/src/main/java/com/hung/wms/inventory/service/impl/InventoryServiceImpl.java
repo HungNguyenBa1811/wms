@@ -71,7 +71,7 @@ public class InventoryServiceImpl implements InventoryService {
     public InventoryLotResponse findLotById(String id) {
         InventoryLotEntity lot = inventoryLotRepository
                 .findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Inventory lot not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("inventoryLot.notFound", id));
         return inventoryMapper.toLotResponse(lot);
     }
 
@@ -116,9 +116,7 @@ public class InventoryServiceImpl implements InventoryService {
             InventoryLotEntity lot = lotByKey.get(lotKey(receipt.productId(), receipt.lotNumber()));
             if (!Objects.equals(lot.getExpiryDate(), receipt.expiryDate()))
                 throw new LotExpiryMismatchException(
-                        "Lot " + receipt.lotNumber() + " of product " + receipt.productId()
-                                + " already exists with a different expiry date",
-                        lotMismatchData(receipt, lot));
+                        receipt.lotNumber(), receipt.productId(), lotMismatchData(receipt, lot));
             lotByProduct.put(receipt.productId(), lot);
         }
         return lotByProduct;

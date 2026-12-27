@@ -1,5 +1,6 @@
 import { api, ApiError, loadPage, type Page } from '~/shared/api'
 import { fieldFailure, toFormFailure, type SaveResult } from '~/shared/forms'
+import { t } from '~/shared/i18n'
 import type { User } from './types'
 import { checkConfirmation, checkNewPassword } from './validation'
 
@@ -21,9 +22,9 @@ export async function updateStaff(id: string, request: Request): Promise<SaveRes
 async function lock(id: string, locked: boolean): Promise<SaveResult<string>> {
   try {
     await put(`${id}/lock`, { locked })
-    return { saved: locked ? 'Account locked' : 'Account unlocked' }
+    return { saved: locked ? t('staff.accountLocked') : t('staff.accountUnlocked') }
   } catch (error) {
-    return { failure: toFormFailure(error, 'The account may have changed. Reload to check.') }
+    return { failure: toFormFailure(error, t('staff.lockUnknown')) }
   }
 }
 
@@ -36,9 +37,9 @@ async function resetPassword(id: string, form: FormData): Promise<SaveResult<str
   if (failure) return { failure }
   try {
     await put(`${id}/password`, { newPassword })
-    return { saved: 'Password reset' }
+    return { saved: t('staff.resetDone') }
   } catch (error) {
-    return { failure: toFormFailure(error, 'The password may have changed. Resetting it again is safe.') }
+    return { failure: toFormFailure(error, t('staff.resetUnknown')) }
   }
 }
 
