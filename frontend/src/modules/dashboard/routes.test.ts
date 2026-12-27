@@ -2,7 +2,7 @@ import { createMemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { inventoryLotRoute, inventoryLotsRoute } from '~/modules/inventory'
 import { purchaseOrderRoute, purchaseOrdersRoute } from '~/modules/purchase-orders'
-import { setToken } from '~/shared/api'
+import { setToken } from '~/shared/token'
 import { fresh, makeToken, pageOf, stubApi, stubStorage } from '~/test/browser'
 import { dashboardRoute } from './routes'
 

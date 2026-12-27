@@ -1,34 +1,31 @@
 import { Link } from 'react-router'
-import { accountRoute } from '~/modules/auth'
 import { dashboardRoute } from '~/modules/dashboard'
-import { Button } from '~/shared/ui'
+import { AccountMenu } from './AccountMenu'
 import { ThemeToggle } from './ThemeToggle'
+import { TopbarButton } from './TopbarButton'
 
 interface TopbarProps {
   username: string
   sidebarId: string
   sidebarOpen: boolean
   onToggle: () => void
+  onSignOut: () => void
 }
 
 const linkStyle = 'flex items-center gap-2.5 rounded-lg p-1 focus-visible:outline-2 focus-visible:outline-sidebar-ring'
 
-export function Topbar({ username, sidebarId, sidebarOpen, onToggle }: TopbarProps) {
+export function Topbar({ username, sidebarId, sidebarOpen, onToggle, onSignOut }: TopbarProps) {
   return (
-    <header className="flex h-16 shrink-0 items-center gap-2 pr-4 max-sm:gap-0.5 text-sidebar-foreground md:pr-8">
+    <header className="flex h-16 shrink-0 items-center gap-2 pr-4 max-sm:gap-0.5 max-sm:pr-2 text-sidebar-foreground md:pr-8">
       <div className="flex w-18 shrink-0 justify-center">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="size-11 cursor-pointer text-lg hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground aria-expanded:bg-sidebar-accent/60 dark:hover:bg-sidebar-accent/60"
-          aria-label="Main menu"
+        <TopbarButton
+          label={sidebarOpen ? 'Close menu' : 'Open menu'}
           aria-expanded={sidebarOpen}
           aria-controls={sidebarId}
           onClick={onToggle}
         >
           <i className="fas fa-bars" aria-hidden />
-        </Button>
+        </TopbarButton>
       </div>
       <Link to={dashboardRoute.path} className={`${linkStyle} font-bold tracking-wide text-sidebar-primary`}>
         <svg aria-hidden="true" className="w-7" viewBox="0 0 36 32" fill="currentColor">
@@ -37,13 +34,7 @@ export function Topbar({ username, sidebarId, sidebarOpen, onToggle }: TopbarPro
         WMS
       </Link>
       <div className="ml-auto shrink-0"><ThemeToggle /></div>
-      <Link to={accountRoute.path} className={`${linkStyle} min-w-0 text-sm hover:text-sidebar-primary`}>
-        <span className="truncate">
-          <span className="max-sm:sr-only">Hello, </span>
-          <strong className="font-semibold text-sidebar-primary">{username}</strong>
-        </span>
-        <i className="fas fa-user-circle text-2xl" aria-hidden />
-      </Link>
+      <AccountMenu username={username} onSignOut={onSignOut} />
     </header>
   )
 }

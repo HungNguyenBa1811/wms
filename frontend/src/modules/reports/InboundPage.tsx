@@ -1,6 +1,7 @@
 import { useLoaderData } from 'react-router'
 import { catalogPath, productFilter, products, RecordFilters, warehouseFilter, warehouses } from '~/modules/catalog'
 import { formatDate } from '~/shared/format'
+import { useLinkFromHere } from '~/shared/navigation'
 import { periodFilter } from './filters'
 import { InboundChart } from './InboundChart'
 import { count, share, sum } from './numbers'
@@ -15,6 +16,7 @@ const empty = 'Nothing was received in this period'
 
 export function InboundPage() {
   const { data, period, names } = useLoaderData<typeof inboundRoute.loader>()
+  const linkFromHere = useLinkFromHere()
   const total = sum(data.byDay, (day) => day.totalQuantity)
   const lines = sum(data.byDay, (day) => day.movementCount)
   const figures = (row: InboundSummary) => [
@@ -56,7 +58,7 @@ export function InboundPage() {
             rows={data.byWarehouse.map((row) => ({
               id: row.key,
               name: names[row.key],
-              to: catalogPath(warehouses, row.key),
+              to: linkFromHere(catalogPath(warehouses, row.key)),
               figures: figures(row),
             }))}
             empty={empty}
@@ -71,7 +73,7 @@ export function InboundPage() {
             rows={data.byProduct.map((row) => ({
               id: row.key,
               name: names[row.key],
-              to: catalogPath(products, row.key),
+              to: linkFromHere(catalogPath(products, row.key)),
               figures: figures(row),
             }))}
             empty={empty}

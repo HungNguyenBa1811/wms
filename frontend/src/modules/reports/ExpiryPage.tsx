@@ -18,7 +18,7 @@ export function ExpiryPage() {
   return (
     <>
       <ReportHeading title="Expiry">
-        Stock on hand by the days left until it expires. A lot can still be used on its expiry date.
+        Stock is grouped by the days left until it expires, and a lot can still be used on its expiry date.
       </ReportHeading>
       <RecordFilters filters={filters} names={names} />
       <ExpiryChart buckets={data} />

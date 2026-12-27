@@ -1,15 +1,16 @@
-import { createBrowserRouter, redirect } from 'react-router'
+import { createBrowserRouter, data, redirect } from 'react-router'
 import { accountRoute, loginRoute, requireAuth } from '~/modules/auth'
 import { catalogRoute } from '~/modules/catalog'
 import { dashboardRoute } from '~/modules/dashboard'
 import { inventoryLotRoute, inventoryLotsRoute } from '~/modules/inventory'
 import { purchaseOrderRoute, purchaseOrdersRoute } from '~/modules/purchase-orders'
 import { reportsRoute } from '~/modules/reports'
+import { settingsRoute } from '~/modules/settings'
 import { AppLayout } from './AppLayout'
 import { ErrorPage } from './ErrorPage'
 
 export const router = createBrowserRouter([
-  loginRoute,
+  { ...loginRoute, ErrorBoundary: ErrorPage },
   {
     path: '/',
     Component: AppLayout,
@@ -30,6 +31,13 @@ export const router = createBrowserRouter([
           catalogRoute,
           reportsRoute,
           accountRoute,
+          settingsRoute,
+          {
+            path: '*',
+            loader() {
+              throw data(null, { status: 404 })
+            },
+          },
         ],
       },
     ],

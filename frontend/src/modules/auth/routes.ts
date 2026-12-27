@@ -1,6 +1,7 @@
 import { data, redirect, type RouteObject } from 'react-router'
-import { clearToken, loginPath } from '~/shared/api'
+import { loginPath } from '~/shared/api'
 import { toFormFailure } from '~/shared/forms'
+import { clearToken } from '~/shared/token'
 import { changePassword, createStaff } from './account'
 import { getSession, isAdmin, signIn } from './session'
 import { loadStaff, updateStaff } from './staff'

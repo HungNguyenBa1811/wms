@@ -4,10 +4,14 @@ import { cn } from "cn"
 const Popover = PopoverPrimitive.Root
 const PopoverTrigger = PopoverPrimitive.Trigger
 
-function PopoverContent({ className, ...props }: PopoverPrimitive.Popup.Props) {
+function PopoverContent({
+  className,
+  align = "start",
+  ...props
+}: PopoverPrimitive.Popup.Props & Pick<PopoverPrimitive.Positioner.Props, "align">) {
   return (
     <PopoverPrimitive.Portal>
-      <PopoverPrimitive.Positioner sideOffset={6} align="start" collisionPadding={12} className="isolate z-50">
+      <PopoverPrimitive.Positioner sideOffset={6} align={align} collisionPadding={12} className="isolate z-50">
         <PopoverPrimitive.Popup
           data-slot="popover-content"
           className={cn(

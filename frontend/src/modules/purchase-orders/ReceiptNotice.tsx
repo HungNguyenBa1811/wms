@@ -15,8 +15,8 @@ export function ReceiptNotice({ order }: { order: PurchaseOrder }) {
       {receiving && (
         <p className="mt-2 mb-0 text-muted-foreground">
           {order.nextRetryAt
-            ? `Automatic retries so far: ${order.retryCount}. Next retry: ${formatDateTime(order.nextRetryAt)}.`
-            : `Automatic retries have stopped after ${order.retryCount}. An admin needs to reconcile this receipt.`}
+            ? `Automatic retry number ${order.retryCount + 1} is due at ${formatDateTime(order.nextRetryAt)}.`
+            : `Automatic retries stopped after attempt ${order.retryCount}, so an admin needs to reconcile this receipt.`}
         </p>
       )}
     </div>

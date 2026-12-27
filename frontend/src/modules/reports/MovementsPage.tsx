@@ -3,6 +3,7 @@ import { productFilter, RecordFilters, warehouseFilter } from '~/modules/catalog
 import { inventoryLotsRoute, Quantity } from '~/modules/inventory'
 import { formatDateTime } from '~/shared/format'
 import { ItemTable, ListHeading, Pager } from '~/shared/lists'
+import { useLinkFromHere } from '~/shared/navigation'
 import { ExportButton } from './ExportButton'
 import { optionalPeriodFilter } from './filters'
 import type { movementsRoute } from './routes'
@@ -18,6 +19,7 @@ const columns = [
 
 export function MovementsPage() {
   const { data, names } = useLoaderData<typeof movementsRoute.loader>()
+  const linkFromHere = useLinkFromHere()
 
   return (
     <>
@@ -33,7 +35,7 @@ export function MovementsPage() {
           id: movement.id,
           title: names[movement.productId],
           note: `Lot ${movement.lotNumber}`,
-          to: `${inventoryLotsRoute.path}/${movement.lotId}`,
+          to: linkFromHere(`${inventoryLotsRoute.path}/${movement.lotId}`),
           cells: [
             formatDateTime(movement.createdAt),
             names[movement.warehouseId],

@@ -46,7 +46,7 @@ export function ResetPassword({ user }: { user: User }) {
             name="newPassword"
             type="password"
             autoComplete="new-password"
-            hint="At least 8 characters"
+            hint="Use at least 8 characters"
             error={failure?.fields.newPassword}
           />
           <Field

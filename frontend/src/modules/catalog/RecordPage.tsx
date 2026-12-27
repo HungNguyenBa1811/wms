@@ -16,7 +16,7 @@ export function RecordPage() {
 
   return (
     <div className="max-w-2xl">
-      <BackLink to={catalogPath(resource) + search}>{`Back to ${resource.plural}`}</BackLink>
+      <BackLink list={catalogPath(resource)} plural={resource.plural} />
       <h1 className="m-0 text-2xl font-bold tracking-tight wrap-anywhere md:text-[2rem] md:leading-10">
         {resource.labelOf(record)}
       </h1>

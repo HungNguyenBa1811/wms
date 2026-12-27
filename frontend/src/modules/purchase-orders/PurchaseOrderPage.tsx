@@ -1,4 +1,4 @@
-import { useLoaderData, useLocation } from 'react-router'
+import { useLoaderData } from 'react-router'
 import { products, RecordLink, suppliers, warehouses } from '~/modules/catalog'
 import { formatDateTime, formatMoney } from '~/shared/format'
 import { Detail, DetailList } from '~/shared/lists'
@@ -12,12 +12,11 @@ const event = (at: string, by?: string | null) => (by ? `${formatDateTime(at)} b
 
 export function PurchaseOrderPage() {
   const { order, names } = useLoaderData<typeof purchaseOrderRoute.loader>()
-  const { search } = useLocation()
   const total = order.items.reduce((sum, item) => sum + item.quantity * item.unitCost, 0)
 
   return (
     <div className="max-w-4xl">
-      <BackLink to={purchaseOrdersRoute.path + search}>Back to purchase orders</BackLink>
+      <BackLink list={purchaseOrdersRoute.path} plural="purchase orders" />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1 className="m-0 text-2xl font-bold tracking-tight md:text-[2rem] md:leading-10">Purchase order</h1>
         <OrderStatus status={order.status} />

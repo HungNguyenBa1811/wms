@@ -1,4 +1,4 @@
-import { useLoaderData, useLocation } from 'react-router'
+import { useLoaderData } from 'react-router'
 import { products, RecordLink, warehouses } from '~/modules/catalog'
 import { formatDateTime } from '~/shared/format'
 import { Detail, DetailList, EmptyRow } from '~/shared/lists'
@@ -10,11 +10,10 @@ import { inventoryLotsRoute, type inventoryLotRoute } from './routes'
 
 export function InventoryLotPage() {
   const { lot, movements, names } = useLoaderData<typeof inventoryLotRoute.loader>()
-  const { search } = useLocation()
 
   return (
     <div className="max-w-4xl">
-      <BackLink to={inventoryLotsRoute.path + search}>Back to inventory lots</BackLink>
+      <BackLink list={inventoryLotsRoute.path} plural="inventory lots" />
       <h1 className="m-0 text-2xl font-bold tracking-tight wrap-anywhere md:text-[2rem] md:leading-10">
         Lot {lot.lotNumber}
       </h1>

@@ -1,6 +1,6 @@
 import { createMemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { getToken, setToken } from '~/shared/api'
+import { getToken, setToken } from '~/shared/token'
 import { fresh, makeToken, pageOf, stubApi, stubFetch, stubStorage, type Reply } from '~/test/browser'
 import { accountRoute, changePasswordRoute, createStaffRoute, loginRoute } from './routes'
 

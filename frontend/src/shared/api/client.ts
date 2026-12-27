@@ -1,12 +1,8 @@
 import { redirect } from 'react-router'
+import { readSettings } from '~/shared/settings'
+import { clearToken, getToken } from '~/shared/token'
 import { ApiError, type ErrorBody } from './errors'
 import type { Page } from './types'
-
-const TOKEN_KEY = 'wms.token'
-
-export const getToken = () => localStorage.getItem(TOKEN_KEY)
-export const setToken = (token: string) => localStorage.setItem(TOKEN_KEY, token)
-export const clearToken = () => localStorage.removeItem(TOKEN_KEY)
 
 type ApiOptions = RequestInit & { authenticated?: boolean; returnTo?: string }
 
@@ -28,8 +24,17 @@ export async function apiText(path: string, options: ApiOptions = {}) {
   return (await request(path, options)).text
 }
 
-export function loadPage<T>(path: string, request: Request) {
-  return api<Page<T>>(path + new URL(request.url).search, { signal: request.signal, returnTo: request.url })
+export async function loadPage<T>(path: string, request: Request) {
+  const url = new URL(request.url)
+  const query = new URLSearchParams(url.search)
+  if (!query.has('size')) query.set('size', String(readSettings().pageSize))
+  const page = await api<Page<T>>(`${path}?${query}`, { signal: request.signal, returnTo: request.url })
+  const lastPage = Math.max(page.totalPages - 1, 0)
+  if (page.page > lastPage) {
+    url.searchParams.set('page', String(lastPage))
+    throw redirect(url.pathname + url.search)
+  }
+  return page
 }
 
 async function request(path: string, { authenticated = true, returnTo, ...init }: ApiOptions) {

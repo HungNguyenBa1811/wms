@@ -16,7 +16,7 @@ export function checkNewPassword(value: string) {
   if (!value.trim()) return 'Password is required'
   if (value.length < 8) return 'Password must be at least 8 characters'
   if (new TextEncoder().encode(value).length > MAX_PASSWORD_BYTES)
-    return 'Password is too long: use at most 72 characters, fewer if some are accented'
+    return 'Password is too long, so use at most 72 characters or fewer if some are accented'
 }
 
 export function checkConfirmation(password: string, confirmation: string) {

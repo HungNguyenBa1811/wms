@@ -1,24 +1,15 @@
-import { Button } from '~/shared/ui'
+import { saveSettings } from '~/shared/settings'
+import { TopbarButton } from './TopbarButton'
 
-// index.html reads the same key before the first paint
 function toggleTheme() {
-  const dark = document.documentElement.classList.toggle('dark')
-  localStorage.setItem('wms.theme', dark ? 'dark' : 'light')
+  saveSettings({ theme: document.documentElement.classList.contains('dark') ? 'light' : 'dark' })
 }
 
 export function ThemeToggle() {
   return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon"
-      className="size-11 cursor-pointer text-lg hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground dark:hover:bg-sidebar-accent/60"
-      aria-label="Switch between light and dark theme"
-      title="Switch theme"
-      onClick={toggleTheme}
-    >
+    <TopbarButton label="Switch theme" onClick={toggleTheme}>
       <span className="dark:hidden"><i className="fas fa-moon" aria-hidden /></span>
       <span className="hidden dark:inline"><i className="fas fa-sun" aria-hidden /></span>
-    </Button>
+    </TopbarButton>
   )
 }
