@@ -2,7 +2,7 @@ import { useLoaderData } from 'react-router'
 import { isAdmin } from '~/modules/auth'
 import { productFilter, RecordFilters, warehouseFilter } from '~/modules/catalog'
 import { formatDate } from '~/shared/format'
-import { ItemTable, Pager } from '~/shared/lists'
+import { ItemTable, ListPage } from '~/shared/lists'
 import { optionalPeriodFilter } from './filters'
 import { GenerateReport } from './GenerateReport'
 import { count } from './numbers'
@@ -26,9 +26,15 @@ export function DailyInboundPage() {
   const { data, names } = useLoaderData<typeof dailyInboundRoute.loader>()
 
   return (
-    <>
-      <ReportHeading title="Daily inbound" action={isAdmin() && <GenerateReport />} />
-      <RecordFilters filters={filters} names={names} />
+    <ListPage
+      data={data}
+      header={
+        <>
+          <ReportHeading title="Daily inbound" action={isAdmin() && <GenerateReport />} />
+          <RecordFilters filters={filters} names={names} />
+        </>
+      }
+    >
       <ItemTable
         label="Daily inbound"
         name="Date"
@@ -41,7 +47,6 @@ export function DailyInboundPage() {
         }))}
         empty="No figures for these filters"
       />
-      <Pager data={data} />
-    </>
+    </ListPage>
   )
 }

@@ -1,7 +1,7 @@
 import { useLoaderData, useLocation, useSearchParams } from 'react-router'
 import { RecordFilters, supplierFilter, warehouseFilter, type Filter } from '~/modules/catalog'
 import { formatDateTime } from '~/shared/format'
-import { ItemTable, ListHeading, Pager } from '~/shared/lists'
+import { ItemTable, ListHeading, ListPage } from '~/shared/lists'
 import { OrderStatus } from './OrderStatus'
 import type { purchaseOrdersRoute } from './routes'
 import { statuses } from './statuses'
@@ -35,9 +35,15 @@ export function PurchaseOrdersPage() {
   const title = status ? `${statuses[status].label} orders` : 'Purchase orders'
 
   return (
-    <>
-      <ListHeading title={title} count={data.totalElements} unit="order" />
-      <RecordFilters filters={filters} names={names} />
+    <ListPage
+      data={data}
+      header={
+        <>
+          <ListHeading title={title} count={data.totalElements} unit="order" />
+          <RecordFilters filters={filters} names={names} />
+        </>
+      }
+    >
       <ItemTable
         label={title}
         name="Supplier and order"
@@ -58,7 +64,6 @@ export function PurchaseOrdersPage() {
         }))}
         empty="No purchase orders found"
       />
-      <Pager data={data} />
-    </>
+    </ListPage>
   )
 }

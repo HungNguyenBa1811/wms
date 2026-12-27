@@ -51,7 +51,7 @@ Each folder above exposes its public API through `index.tsx`. The `~` alias poin
 ```tsx
 import { purchaseOrdersRoute } from '~/modules/purchase-orders'
 import { loadPage, type Page } from '~/shared/api'
-import { ListHeading, Pager } from '~/shared/lists'
+import { ItemTable, ListPage } from '~/shared/lists'
 import { Button, Table } from '~/shared/ui'
 ```
 
@@ -73,7 +73,7 @@ Keep barrels small and explicit. Export routes, types and components that caller
 - On update the API ignores missing fields and accepts blank ones. The form therefore checks required fields itself and sends a cleared optional field as an empty string. Mark a field `permanent` when the API rejects an empty string.
 
 - To filter another page, pass `Filter` entries to `RecordFilters`. A filter is a search box, a record, a choice or a period. Each change applies at once, goes back to the first page and stays in the URL. A period without `empty` is required and shows `defaultPeriod` until the user picks one. Follow [PurchaseOrdersPage.tsx](src/modules/purchase-orders/PurchaseOrdersPage.tsx).
-- Draw a list with `ItemTable`. Lead with the name people recognise and put the code or ID in `note`. A click anywhere on the row opens `to`, so do not add other links to the cells. In a narrow container the same rows become a list.
+- Draw a list with `ItemTable`. Lead with the name people recognise and put the code or ID in `note`. A click anywhere on the row opens `to`, so do not add other links to the cells. In a narrow container the same rows become a list. Wrap a paginated one in `ListPage`, which fills the screen, scrolls the rows inside it and keeps the heading, filters and pager in view.
 - Show a column for each record that a list can be filtered by, so that the result can be checked.
 - When a page outside the list opens a record, wrap the path in `useLinkFromHere`. `RecordLink` already does. `BackLink` on the record then leads back to that page, and otherwise to the list with its filters. A new kind of page needs a name in [back.ts](src/shared/navigation/back.ts).
 - Write a hint or note as one complete sentence without a colon.

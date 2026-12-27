@@ -9,7 +9,7 @@ import type { User } from './types'
 export function CreateStaffPage() {
   const { staff, error } = useLoaderData<typeof createStaffRoute.loader>()
   return (
-    <FormColumns form={<CreateStaffForm />}>
+    <FormColumns fit form={<CreateStaffForm />}>
       <StaffList staff={staff} error={error} />
     </FormColumns>
   )

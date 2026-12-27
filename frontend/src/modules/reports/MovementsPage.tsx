@@ -2,7 +2,7 @@ import { useLoaderData } from 'react-router'
 import { productFilter, RecordFilters, warehouseFilter } from '~/modules/catalog'
 import { inventoryLotsRoute, Quantity } from '~/modules/inventory'
 import { formatDateTime } from '~/shared/format'
-import { ItemTable, ListHeading, Pager } from '~/shared/lists'
+import { ItemTable, ListHeading, ListPage } from '~/shared/lists'
 import { useLinkFromHere } from '~/shared/navigation'
 import { ExportButton } from './ExportButton'
 import { optionalPeriodFilter } from './filters'
@@ -22,11 +22,17 @@ export function MovementsPage() {
   const linkFromHere = useLinkFromHere()
 
   return (
-    <>
-      <ListHeading title="Stock movements" count={data.totalElements} unit="movement">
-        <ExportButton />
-      </ListHeading>
-      <RecordFilters filters={filters} names={names} />
+    <ListPage
+      data={data}
+      header={
+        <>
+          <ListHeading title="Stock movements" count={data.totalElements} unit="movement">
+            <ExportButton />
+          </ListHeading>
+          <RecordFilters filters={filters} names={names} />
+        </>
+      }
+    >
       <ItemTable
         label="Stock movements"
         name="Product and lot"
@@ -46,7 +52,6 @@ export function MovementsPage() {
         }))}
         empty="No stock movements found"
       />
-      <Pager data={data} />
-    </>
+    </ListPage>
   )
 }

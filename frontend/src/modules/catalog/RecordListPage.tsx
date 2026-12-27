@@ -1,5 +1,5 @@
 import { useLoaderData, useLocation } from 'react-router'
-import { ItemTable, ListHeading, Pager } from '~/shared/lists'
+import { ItemTable, ListHeading, ListPage } from '~/shared/lists'
 import { LinkButton } from '~/shared/ui'
 import { RecordFilters } from './RecordFilters'
 import { catalogPath, displayValue } from './resources'
@@ -13,16 +13,23 @@ export function RecordListPage() {
   )
 
   return (
-    <div key={resource.path}>
-      <ListHeading title={resource.title} count={page.totalElements} unit={resource.singular} plural={resource.plural}>
-        {canEdit && (
-          <LinkButton className="h-10 px-4" to={catalogPath(resource, 'new') + search}>
-            <i className="fas fa-plus" aria-hidden />
-            New {resource.singular}
-          </LinkButton>
-        )}
-      </ListHeading>
-      <RecordFilters filters={resource.filters} names={names} />
+    <ListPage
+      key={resource.path}
+      data={page}
+      header={
+        <>
+          <ListHeading title={resource.title} count={page.totalElements} unit={resource.singular} plural={resource.plural}>
+            {canEdit && (
+              <LinkButton className="h-10 px-4" to={catalogPath(resource, 'new') + search}>
+                <i className="fas fa-plus" aria-hidden />
+                New {resource.singular}
+              </LinkButton>
+            )}
+          </ListHeading>
+          <RecordFilters filters={resource.filters} names={names} />
+        </>
+      }
+    >
       <ItemTable
         label={resource.title}
         name="Name"
@@ -36,7 +43,6 @@ export function RecordListPage() {
         }))}
         empty={`No ${resource.plural} found`}
       />
-      <Pager data={page} />
-    </div>
+    </ListPage>
   )
 }

@@ -80,7 +80,7 @@ export function ItemTable({ label, name, columns, items, total, empty }: ItemTab
 
   // The explicit roles keep the table readable to assistive technology when CSS turns it into a list
   return (
-    <div className="@container">
+    <div className="@container flex min-h-0 flex-col">
       <Table role="table" aria-label={label} className="@max-lg:block">
         <TableHeader role="rowgroup" className="@max-lg:sr-only">
           <TableRow role="row">

@@ -11,7 +11,7 @@ export function Pager({ data }: { data: Page<unknown> }) {
   }
 
   return (
-    <div className="mt-6 flex flex-wrap items-center justify-end gap-3 text-sm">
+    <div className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t py-3 text-sm">
       <Button
         variant="outline"
         size="icon"

@@ -9,7 +9,7 @@ import type { User } from './types'
 
 export function StaffList({ staff, error }: { staff?: Page<User>; error?: string }) {
   return (
-    <section className="min-w-0">
+    <section className="flex min-h-0 min-w-0 flex-col">
       <h2 className="mt-0 mb-1 text-lg font-semibold">Staff accounts</h2>
       <p className="mt-0 mb-4 text-sm text-muted-foreground">
         A locked account cannot sign in, but anyone already signed in stays so until their session expires.
@@ -23,7 +23,11 @@ export function StaffList({ staff, error }: { staff?: Page<User>; error?: string
       {staff && (
         <>
           {staff.content.length === 0 && <p className="text-muted-foreground">No staff accounts yet</p>}
-          <ul aria-label="Staff accounts" className="m-0 list-none divide-y border-y p-0">
+          <ul
+            key={staff.page}
+            aria-label="Staff accounts"
+            className="m-0 min-h-0 flex-1 list-none divide-y overflow-y-auto border-t p-0 pr-3 [scrollbar-width:thin]"
+          >
             {staff.content.map((user) => <StaffRow key={user.id} user={user} />)}
           </ul>
           <Pager data={staff} />

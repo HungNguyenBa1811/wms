@@ -1,6 +1,6 @@
 import { useLoaderData, useLocation, useSearchParams } from 'react-router'
 import { productFilter, RecordFilters, warehouseFilter, type Filter } from '~/modules/catalog'
-import { ItemTable, ListHeading, Pager } from '~/shared/lists'
+import { ItemTable, ListHeading, ListPage } from '~/shared/lists'
 import { expired, expiryChoices, formatExpiry } from './expiry'
 import type { inventoryLotsRoute } from './routes'
 
@@ -32,9 +32,15 @@ export function InventoryLotsPage() {
   const title = titleFor(expiryBefore)
 
   return (
-    <>
-      <ListHeading title={title} count={data.totalElements} unit="lot" />
-      <RecordFilters filters={filtersFor(expiryBefore)} names={names} />
+    <ListPage
+      data={data}
+      header={
+        <>
+          <ListHeading title={title} count={data.totalElements} unit="lot" />
+          <RecordFilters filters={filtersFor(expiryBefore)} names={names} />
+        </>
+      }
+    >
       <ItemTable
         label={title}
         name="Product and lot"
@@ -48,7 +54,6 @@ export function InventoryLotsPage() {
         }))}
         empty="No inventory lots found"
       />
-      <Pager data={data} />
-    </>
+    </ListPage>
   )
 }
