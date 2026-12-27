@@ -62,10 +62,12 @@ All 20 operations are wired. Both roles can list and view records. Only admins c
 
 | Resource | Search parameters | Form fields and rules |
 | --- | --- | --- |
-| Categories | name, description | Require name. Description is optional. |
-| Products | name, productCode, categoryId, priceFrom, priceTo | Require productCode, name, categoryId and a positive price. Allow description. Check the price range and limit price to 13 integer digits and two decimal places. |
-| Warehouses | warehouseCode, name, location | All three fields are required on creation. |
-| Suppliers | name, phone, email, address | Require name. Validate optional email and phone with 8–15 digits and an optional leading plus. |
+| Categories | search, name, description | Require name. Description is optional. |
+| Products | search, name, productCode, categoryId, priceFrom, priceTo | Require productCode, name, categoryId and a positive price. Allow description. Limit price to 13 integer digits and two decimal places. |
+| Warehouses | search, warehouseCode, name, location | All three fields are required on creation. |
+| Suppliers | search, name, phone, email, address | Require name. Validate optional email and phone with 8–15 digits and an optional leading plus. |
+
+The lists and selectors use `search`, which matches the start of a code or part of a name. The other text and price parameters have no control in the UI.
 
 Use searchable, paginated selectors that display names and codes while sending IDs. Reuse loaded records across rows. Avoid fetching every page or issuing a lookup for each cell. Refresh affected lists and selectors after mutations. Handle 200 for create and edit, 204 for delete and 409 for duplicates or references that block deletion.
 
@@ -75,7 +77,7 @@ Use searchable, paginated selectors that display names and codes while sending I
 
 | Gateway operation | UI and result for staff and admins |
 | --- | --- |
-| `GET /api/purchase-orders` | Wired, with a status filter and links to details. Add supplierId and warehouseId filters and sorting. |
+| `GET /api/purchase-orders` | Wired. Filters by status, supplierId, warehouseId, from and to, where the dates refer to creation. Links to details. Add sorting. |
 | `GET /api/purchase-orders/{id}` | Wired. Shows supplier, warehouse, items, quantities, costs, creator, receipt state and receiver when available. |
 | `POST /api/purchase-orders` | Create an order from supplierId, warehouseId and a non-empty items array. Open the returned order. |
 | `POST /api/purchase-orders/{id}/items` | Add a single product to a pending order and render the returned order. |
@@ -89,7 +91,7 @@ Each item carries productId, a positive integer quantity and a non-negative unit
 | Gateway operation | Filters | UI and result for staff and admins |
 | --- | --- | --- |
 | `GET /api/inventory` | warehouseId, productId | Show quantity by warehouse and product. Link to the matching lots and movements. |
-| `GET /api/inventory-lots` | warehouseId, productId, lotNumber, expiryBefore | Wired, with an expiry filter. Add the other filters. Preserve server ordering by earliest expiry, with undated lots last. |
+| `GET /api/inventory-lots` | warehouseId, productId, lotNumber, expiryBefore | Wired, with all filters. Preserve server ordering by earliest expiry, with undated lots last. |
 | `GET /api/inventory-lots/{id}` | Path ID | Wired. Shows the lot, its product and warehouse, and its movements. |
 | `GET /api/stock-movements` | warehouseId, productId, lotId, movementType, from, to | Wired in Reports → Stock movements, the lot detail and the dashboard. |
 | `GET /api/stock-movements/{id}` | Path ID | Show movement details, reason and available audit fields. |
@@ -121,7 +123,7 @@ Use the order detail response as the source of truth. Include retryCount, nextRe
 
 | Gateway operation | Access | UI and result |
 | --- | --- | --- |
-| `GET /api/reports/daily-inbound` | Signed in | Wired. Filter by date, warehouseId and productId. Show paginated reportDate, warehouse, product, totalQuantity and movementCount. |
+| `GET /api/reports/daily-inbound` | Signed in | Wired. Filter by from, to, warehouseId and productId. Show paginated reportDate, warehouse, product, totalQuantity and movementCount. |
 | `POST /api/reports/daily-inbound` | Admin | Wired. Send date as a required query parameter for today or earlier. The result is an array. Open the report of that day after generation. |
 | `GET /api/reports/inbound` | Signed in | Wired. from and to are required and cover at most 366 days. groupBy is DAY, WAREHOUSE or PRODUCT. |
 | `GET /api/reports/stock-summary` | Signed in | Wired. Optional productId. |

@@ -1,90 +1,102 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { useSearchParams } from 'react-router'
+import { useLocation, useNavigation, useSearchParams } from 'react-router'
+import { ChoiceFilter, PeriodFilter, SearchFilter, type Period } from '~/shared/filters'
+import { RecordSelect } from '~/shared/forms'
 import { Button } from '~/shared/ui'
-import { CatalogInput } from './CatalogInput'
-import { checkField } from './resources'
-import type { CatalogField, Names, Resource } from './types'
+import { catalogPath } from './resources'
+import type { Filter, Names } from './types'
 
 interface RecordFiltersProps {
-  filters: CatalogField[]
-  check?: Resource['checkFilters']
+  filters: Filter[]
   names: Names
-  /** Shown for a filter that the URL does not set */
-  defaults?: Record<string, string>
+  /** Shown while the URL sets no period */
+  defaultPeriod?: Period
 }
 
-export function RecordFilters({ filters, check, names, defaults = {} }: RecordFiltersProps) {
+const paramsOf = (filter: Filter) => (filter.type === 'period' ? ['from', 'to'] : [filter.name])
+
+export function RecordFilters({ filters, names, defaultPeriod }: RecordFiltersProps) {
   const [params, setParams] = useSearchParams()
-  const [errors, setErrors] = useState<Record<string, string | undefined>>({})
-  const [wide] = useState(() => matchMedia('(min-width: 48rem)').matches)
-  const [clears, setClears] = useState(0)
-  const form = useRef<HTMLFormElement>(null)
-  const applied = useRef(params)
-  const active = filters.filter((field) => params.get(field.name)).length
+  const { pathname } = useLocation()
+  const pending = useNavigation().location
+  const active = filters.flatMap(paramsOf).filter((name) => params.get(name))
+  const valueOf = (name: string) => params.get(name) ?? ''
 
-  // Browser history changes the filters without remounting the inputs. Text not applied yet is kept.
-  useEffect(() => {
-    for (const { name, reference } of filters) {
-      const input = form.current?.elements.namedItem(name)
-      const changed = params.get(name) !== applied.current.get(name)
-      if (changed && !reference && input instanceof HTMLInputElement) input.value = params.get(name) ?? defaults[name] ?? ''
-    }
-    applied.current = params
-  }, [params, filters, defaults])
-
-  function apply(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const data = new FormData(event.currentTarget)
-    const values = Object.fromEntries(filters.map(({ name }) => [name, String(data.get(name) ?? '').trim()]))
-    const found = Object.fromEntries(filters.map((field) => [field.name, checkField(field, values[field.name])]))
-    const problems = Object.values(found).some(Boolean) ? found : (check?.(values) ?? {})
-    setErrors(problems)
-    if (!Object.values(problems).some(Boolean)) update(values)
-  }
-
-  function update(values: Record<string, string>) {
-    const next = new URLSearchParams(params)
+  function update(values: Record<string, string>, replace = false) {
+    // A second change can come before the first one has loaded
+    const next = new URLSearchParams(pending?.pathname === pathname ? pending.search : params)
     next.delete('page')
-    for (const { name } of filters) {
-      if (values[name]) next.set(name, values[name])
+    for (const [name, value] of Object.entries(values)) {
+      if (value) next.set(name, value)
       else next.delete(name)
     }
-    if (next.toString() !== params.toString()) setParams(next)
+    setParams(next, { replace })
   }
 
-  function clear() {
-    setErrors({})
-    setClears(clears + 1)
-    update({})
+  function input(filter: Filter) {
+    switch (filter.type) {
+      case 'search':
+        return (
+          <SearchFilter
+            label={filter.label}
+            value={valueOf(filter.name)}
+            onChange={(value) => update({ [filter.name]: value }, true)}
+          />
+        )
+      case 'record': {
+        const id = valueOf(filter.name)
+        return (
+          <RecordSelect
+            compact
+            name={filter.name}
+            label={filter.label}
+            placeholder={`All ${filter.reference.plural}`}
+            source={catalogPath(filter.reference, 'options')}
+            initial={id ? { id, label: names[id] ?? id } : undefined}
+            onSelect={(option) => update({ [filter.name]: option?.id ?? '' })}
+          />
+        )
+      }
+      case 'choice':
+        return (
+          <ChoiceFilter
+            label={filter.label}
+            empty={filter.empty}
+            choices={filter.choices}
+            value={valueOf(filter.name)}
+            onChange={(value) => update({ [filter.name]: value })}
+          />
+        )
+      case 'period': {
+        const chosen = { from: valueOf('from'), to: valueOf('to') }
+        return (
+          <PeriodFilter
+            label={filter.label}
+            empty={filter.empty}
+            value={{ from: chosen.from || (defaultPeriod?.from ?? ''), to: chosen.to || (defaultPeriod?.to ?? '') }}
+            onChange={update}
+          />
+        )
+      }
+    }
   }
 
   return (
-    <details className="mb-6" open={wide || active > 0}>
-      <summary className="mb-3 w-fit cursor-pointer rounded-sm text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
-        Filters{active > 0 && ` (${active} active)`}
-      </summary>
-      <form ref={form} noValidate role="search" onSubmit={apply}>
-        <div key={clears} className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-4">
-          {filters.map((field) => (
-            <CatalogInput
-              key={field.name}
-              field={field}
-              value={params.get(field.name) ?? defaults[field.name] ?? ''}
-              names={names}
-              error={errors[field.name]}
-            />
-          ))}
+    <div role="search" className="mb-6 flex flex-wrap items-center gap-3">
+      {filters.map((filter) => (
+        <div key={filter.name} className={filter.type === 'search' ? 'w-full sm:w-80' : 'w-full sm:w-60'}>
+          {input(filter)}
         </div>
-        <div className="mt-4 flex gap-3">
-          <Button type="submit" variant="outline" className="h-10 px-4">
-            <i className="fas fa-search" aria-hidden />
-            Apply filters
-          </Button>
-          <Button type="button" variant="ghost" className="h-10 px-4" onClick={clear}>
-            Clear
-          </Button>
-        </div>
-      </form>
-    </details>
+      ))}
+      {active.length > 0 && (
+        <Button
+          type="button"
+          variant="ghost"
+          className="h-10 px-4"
+          onClick={() => update(Object.fromEntries(active.map((name) => [name, ''])))}
+        >
+          Clear filters
+        </Button>
+      )}
+    </div>
   )
 }

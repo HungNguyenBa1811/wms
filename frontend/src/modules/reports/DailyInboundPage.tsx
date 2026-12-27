@@ -1,17 +1,27 @@
 import { Form, useActionData, useLoaderData, useNavigation } from 'react-router'
 import { isAdmin } from '~/modules/auth'
-import { products, RecordFilters, RecordLink, warehouses } from '~/modules/catalog'
+import { productFilter, RecordFilters, warehouseFilter } from '~/modules/catalog'
 import { formatDate, localDay } from '~/shared/format'
 import { Field, FormError, type FormFailure } from '~/shared/forms'
-import { EmptyRow, Pager } from '~/shared/lists'
-import { Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/shared/ui'
-import { dateFilter, productFilter, warehouseFilter } from './filters'
+import { ItemTable, Pager } from '~/shared/lists'
+import { Button } from '~/shared/ui'
+import { optionalPeriodFilter } from './filters'
 import { count } from './numbers'
 import { ReportHeading } from './ReportHeading'
-import type { dailyInboundRoute } from './routes'
+import { movementsRoute, type dailyInboundRoute } from './routes'
+import type { DailyInbound } from './types'
 
-const filters = [dateFilter, warehouseFilter, productFilter]
-const wrap = 'min-w-32 py-2 wrap-anywhere whitespace-normal'
+const filters = [optionalPeriodFilter, warehouseFilter, productFilter]
+const columns = [
+  { label: 'Warehouse' },
+  { label: 'Product' },
+  { label: 'Quantity', numeric: true },
+  { label: 'Receipt lines', numeric: true },
+]
+
+function movementsPath({ reportDate, warehouseId, productId }: DailyInbound) {
+  return `${movementsRoute.path}?${new URLSearchParams({ from: reportDate, to: reportDate, warehouseId, productId })}`
+}
 
 export function DailyInboundPage() {
   const { data, names } = useLoaderData<typeof dailyInboundRoute.loader>()
@@ -44,29 +54,18 @@ export function DailyInboundPage() {
         </Form>
       )}
       <RecordFilters filters={filters} names={names} />
-      <Table aria-label="Daily inbound">
-        <TableHeader>
-          <TableRow>
-            <TableHead>Date</TableHead>
-            <TableHead>Warehouse</TableHead>
-            <TableHead>Product</TableHead>
-            <TableHead className="text-right">Quantity</TableHead>
-            <TableHead className="text-right">Receipt lines</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {data.content.length === 0 && <EmptyRow columns={5}>No figures for these filters</EmptyRow>}
-          {data.content.map((row) => (
-            <TableRow key={`${row.reportDate} ${row.warehouseId} ${row.productId}`}>
-              <TableCell>{formatDate(row.reportDate)}</TableCell>
-              <TableCell className={wrap}><RecordLink resource={warehouses} id={row.warehouseId} names={names} /></TableCell>
-              <TableCell className={wrap}><RecordLink resource={products} id={row.productId} names={names} /></TableCell>
-              <TableCell className="text-right">{count(row.totalQuantity)}</TableCell>
-              <TableCell className="text-right">{count(row.movementCount)}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+      <ItemTable
+        label="Daily inbound"
+        name="Date"
+        columns={columns}
+        items={data.content.map((row) => ({
+          id: `${row.reportDate} ${row.warehouseId} ${row.productId}`,
+          title: formatDate(row.reportDate),
+          to: movementsPath(row),
+          cells: [names[row.warehouseId], names[row.productId], count(row.totalQuantity), count(row.movementCount)],
+        }))}
+        empty="No figures for these filters"
+      />
       <Pager data={data} />
     </>
   )

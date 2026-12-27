@@ -35,5 +35,3 @@ export interface SupplierPerformance {
   orderValue: number
   averageLeadTimeHours: number | null
 }
-
-export type Period = { from: string; to: string }

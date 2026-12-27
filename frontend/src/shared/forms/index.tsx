@@ -1,6 +1,7 @@
 export { fieldFailure, toFormFailure } from './failure'
 export type { FormFailure, SaveResult } from './failure'
 export { Field } from './Field'
+export { FormColumns } from './FormColumns'
 export { FormError } from './FormError'
 export { RecordSelect } from './RecordSelect'
 export type { Option, OptionPage } from './RecordSelect'

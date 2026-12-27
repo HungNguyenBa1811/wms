@@ -1,8 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Form, useActionData, useLoaderData, useNavigation } from 'react-router'
-import { Field, FormError, type SaveResult } from '~/shared/forms'
+import { Field, FormColumns, FormError, type SaveResult } from '~/shared/forms'
 import { Button } from '~/shared/ui'
-import { AccountColumns } from './AccountColumns'
 import type { createStaffRoute } from './routes'
 import { StaffList } from './StaffList'
 import type { User } from './types'
@@ -10,9 +9,9 @@ import type { User } from './types'
 export function CreateStaffPage() {
   const { staff, error } = useLoaderData<typeof createStaffRoute.loader>()
   return (
-    <AccountColumns form={<CreateStaffForm />}>
+    <FormColumns form={<CreateStaffForm />}>
       <StaffList staff={staff} error={error} />
-    </AccountColumns>
+    </FormColumns>
   )
 }
 

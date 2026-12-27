@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react'
 import type { Page } from '~/shared/api'
+import type { Choice } from '~/shared/filters'
 
 export type CatalogRecord = { id: string; createdAt: string; createdBy: string | null } & Record<
   string,
@@ -21,6 +22,13 @@ export interface CatalogField {
   check?: (value: string) => string | undefined
 }
 
+export type Filter =
+  | { type: 'search'; name: string; label: string }
+  | { type: 'record'; name: string; label: string; reference: Resource }
+  | { type: 'choice'; name: string; label: string; empty: string; choices: Choice[] }
+  /** Sets from and to. Without `empty` the period is required. */
+  | { type: 'period'; name: 'period'; label: string; empty?: string }
+
 export interface Resource {
   /** Path in the gateway API, and in the UI below /catalog */
   path: string
@@ -28,8 +36,10 @@ export interface Resource {
   singular: string
   plural: string
   fields: CatalogField[]
-  filters: CatalogField[]
-  checkFilters?: (values: Record<string, string>) => Record<string, string | undefined>
+  /** Field shown below the name in a list */
+  code?: string
+  filters: Filter[]
+  notes: { can: string[]; cannot: string[] }
   labelOf: (record: CatalogRecord) => string
 }
 

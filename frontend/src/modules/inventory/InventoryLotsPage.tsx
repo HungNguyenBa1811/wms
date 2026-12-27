@@ -1,47 +1,53 @@
 import { useLoaderData, useLocation, useSearchParams } from 'react-router'
-import { EmptyRow, ListHeading, Pager } from '~/shared/lists'
-import { TextLink } from '~/shared/navigation'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/shared/ui'
-import { dueSoon, expired, formatExpiry } from './expiry'
+import { productFilter, RecordFilters, warehouseFilter, type Filter } from '~/modules/catalog'
+import { ItemTable, ListHeading, Pager } from '~/shared/lists'
+import { expired, expiryChoices, formatExpiry } from './expiry'
 import type { inventoryLotsRoute } from './routes'
 
 function titleFor(expiryBefore: string | null) {
+  if (!expiryBefore) return 'Inventory lots'
   if (expiryBefore === expired()) return 'Expired lots'
-  if (expiryBefore === dueSoon()) return 'Lots expired or due in 30 days'
-  return expiryBefore ? `Lots expiring before ${formatExpiry(expiryBefore)}` : 'Inventory lots'
+  const choice = expiryChoices().find(({ value }) => value === expiryBefore)
+  return choice ? `Lots ${choice.label.toLowerCase()}` : `Lots expiring before ${formatExpiry(expiryBefore)}`
 }
 
+function filtersFor(expiryBefore: string | null): Filter[] {
+  const choices = expiryChoices()
+  if (expiryBefore && !choices.some(({ value }) => value === expiryBefore))
+    choices.push({ value: expiryBefore, label: `Before ${formatExpiry(expiryBefore)}` })
+  return [
+    { type: 'search', name: 'lotNumber', label: 'lot number' },
+    warehouseFilter,
+    productFilter,
+    { type: 'choice', name: 'expiryBefore', label: 'Expiry', empty: 'Any expiry date', choices },
+  ]
+}
+
+const columns = [{ label: 'Warehouse' }, { label: 'Expiry date' }, { label: 'Quantity', numeric: true }]
+
 export function InventoryLotsPage() {
-  const data = useLoaderData<typeof inventoryLotsRoute.loader>()
+  const { data, names } = useLoaderData<typeof inventoryLotsRoute.loader>()
   const { pathname, search } = useLocation()
-  const title = titleFor(useSearchParams()[0].get('expiryBefore'))
+  const expiryBefore = useSearchParams()[0].get('expiryBefore')
+  const title = titleFor(expiryBefore)
 
   return (
     <>
       <ListHeading title={title} count={data.totalElements} unit="lot" />
-      <Table aria-label={title}>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Lot number</TableHead>
-            <TableHead>Product ID</TableHead>
-            <TableHead>Expiry date</TableHead>
-            <TableHead className="text-right">Quantity</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {data.content.length === 0 && <EmptyRow columns={4}>No inventory lots found</EmptyRow>}
-          {data.content.map((lot) => (
-            <TableRow key={lot.id}>
-              <TableCell className="max-w-56 min-w-28 wrap-anywhere whitespace-normal">
-                <TextLink to={`${pathname}/${lot.id}${search}`}>{lot.lotNumber}</TextLink>
-              </TableCell>
-              <TableCell className="max-w-56 min-w-32 wrap-anywhere whitespace-normal">{lot.productId}</TableCell>
-              <TableCell>{formatExpiry(lot.expiryDate)}</TableCell>
-              <TableCell className="text-right">{lot.quantity.toLocaleString('en-GB')}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+      <RecordFilters filters={filtersFor(expiryBefore)} names={names} />
+      <ItemTable
+        label={title}
+        name="Product and lot"
+        columns={columns}
+        items={data.content.map((lot) => ({
+          id: lot.id,
+          title: names[lot.productId],
+          note: `Lot ${lot.lotNumber}`,
+          to: `${pathname}/${lot.id}${search}`,
+          cells: [names[lot.warehouseId], formatExpiry(lot.expiryDate), lot.quantity.toLocaleString('en-GB')],
+        }))}
+        empty="No inventory lots found"
+      />
       <Pager data={data} />
     </>
   )

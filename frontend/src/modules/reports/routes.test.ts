@@ -2,7 +2,6 @@ import { createMemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { setToken } from '~/shared/api'
 import { fresh, makeToken, pageOf, stubApi, stubStorage } from '~/test/browser'
-import { checkPeriod } from './filters'
 import { leadTime, share } from './numbers'
 import { reportsRoute } from './routes'
 
@@ -51,7 +50,7 @@ test('generating a daily report opens that day', async () => {
   const formData = new FormData()
   formData.set('reportDate', '2026-12-24')
   await router.navigate('/reports/daily-inbound?page=3', { formMethod: 'post', formData })
-  expect(router.state.location.search).toBe('?date=2026-12-24')
+  expect(router.state.location.search).toBe('?from=2026-12-24&to=2026-12-24')
   expect(calls.find(({ key }) => key === 'POST /reports/daily-inbound')?.query.get('date')).toBe('2026-12-24')
 })
 
@@ -59,14 +58,6 @@ test('an export keeps the filters and shows why it was refused', async () => {
   const calls = stubApi({ 'GET /stock-movements/export': [400, { message: 'Choose a shorter period' }] })
   expect(loaded(await open('/reports/movements/export?from=2026-12-01'))).toEqual({ error: 'Choose a shorter period' })
   expect(calls[0].query.get('from')).toBe('2026-12-01')
-})
-
-test.each([
-  ['2026-12-02', '2026-12-01', 'Must not be before From'],
-  ['2025-01-01', '2026-01-02', 'Choose at most 366 days'],
-  ['2025-01-01', '2026-01-01', undefined],
-])('a period from %s to %s gives %s', (from, to, message) => {
-  expect(checkPeriod({ from, to }).to).toBe(message)
 })
 
 test('figures without a value show a dash', () => {

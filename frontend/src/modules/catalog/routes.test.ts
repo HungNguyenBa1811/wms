@@ -133,7 +133,7 @@ test('options are paged, sorted and report a failure without breaking the form',
   const replies: Record<string, Reply> = { 'GET /categories': [200, pageOf([{ id: 'c1', name: 'Toys' }], 0, 2)] }
   const calls = stubApi(replies)
   const router = await open('/catalog/categories/options?search=to')
-  expect(Object.fromEntries(calls[0].query)).toMatchObject({ name: 'to', page: '0', size: '20' })
+  expect(Object.fromEntries(calls[0].query)).toMatchObject({ search: 'to', page: '0', size: '20' })
   expect(data(router)).toEqual({ options: [{ id: 'c1', label: 'Toys' }], page: 0, hasMore: true })
 
   replies['GET /categories'] = [503, { message: 'Downstream service is unavailable' }]

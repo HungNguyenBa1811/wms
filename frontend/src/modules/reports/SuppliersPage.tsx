@@ -1,11 +1,13 @@
 import { useLoaderData } from 'react-router'
-import { RecordFilters, RecordLink, suppliers } from '~/modules/catalog'
+import { catalogPath, RecordFilters, suppliers } from '~/modules/catalog'
 import { formatMoney } from '~/shared/format'
-import { checkPeriod, periodFilters } from './filters'
+import { periodFilter } from './filters'
 import { count, leadTime, share, sum } from './numbers'
 import { ReportHeading } from './ReportHeading'
 import type { suppliersRoute } from './routes'
 import { SummaryTable } from './SummaryTable'
+
+const filters = [periodFilter]
 
 export function SuppliersPage() {
   const { data, period } = useLoaderData<typeof suppliersRoute.loader>()
@@ -17,14 +19,15 @@ export function SuppliersPage() {
       <ReportHeading title="Supplier performance">
         Orders created in this period. Lead time runs from creating an order to receiving it, and covers received orders only.
       </ReportHeading>
-      <RecordFilters filters={periodFilters} check={checkPeriod} names={{}} defaults={period} />
+      <RecordFilters filters={filters} names={{}} defaultPeriod={period} />
       <SummaryTable
         title="Supplier performance"
         name="Supplier"
         figures={['Orders', 'Received', 'Received share', 'Order value', 'Average lead time']}
         rows={data.map((row) => ({
           id: row.supplierId,
-          name: <RecordLink resource={suppliers} id={row.supplierId} names={{ [row.supplierId]: row.supplierName }} />,
+          name: row.supplierName,
+          to: catalogPath(suppliers, row.supplierId),
           figures: [
             count(row.orderCount),
             count(row.receivedCount),

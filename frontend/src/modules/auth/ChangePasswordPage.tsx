@@ -1,16 +1,15 @@
 import { Form, useActionData, useLoaderData, useNavigation } from 'react-router'
-import { Field, FormError, type SaveResult } from '~/shared/forms'
+import { Field, FormColumns, FormError, type SaveResult } from '~/shared/forms'
 import { Button } from '~/shared/ui'
-import { AccountColumns } from './AccountColumns'
 import type { changePasswordRoute } from './routes'
 import { SessionCard } from './SessionCard'
 
 export function ChangePasswordPage() {
   const session = useLoaderData<typeof changePasswordRoute.loader>()
   return (
-    <AccountColumns form={<ChangePasswordForm />}>
+    <FormColumns form={<ChangePasswordForm />}>
       <SessionCard session={session} />
-    </AccountColumns>
+    </FormColumns>
   )
 }
 

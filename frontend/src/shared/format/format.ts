@@ -10,6 +10,10 @@ export function formatDate(value: string) {
 export function localDay(offset = 0) {
   const day = new Date()
   day.setDate(day.getDate() + offset)
+  return dayOf(day)
+}
+
+export function dayOf(day: Date) {
   const part = (value: number) => String(value).padStart(2, '0')
   return `${day.getFullYear()}-${part(day.getMonth() + 1)}-${part(day.getDate())}`
 }

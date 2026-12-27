@@ -1,4 +1,7 @@
+export { CanDoLists } from './CanDoLists'
 export { Detail, DetailList } from './DetailList'
 export { EmptyRow } from './EmptyRow'
+export { ItemTable } from './ItemTable'
+export type { Column, Item } from './ItemTable'
 export { ListHeading } from './ListHeading'
 export { Pager } from './Pager'

@@ -10,11 +10,11 @@ The branch is `feat/frontend-scaffold`. See [README.md](README.md) for setup and
 | `/dashboard` | `GET /api/reports/inbound`, `/api/reports/expiry`, `/api/purchase-orders`, `/api/inventory-lots` and `/api/stock-movements` | Charts of the last 30 days of receipts and of stock by expiry, counts that need attention, and the first rows of pending orders, unconfirmed receipts, lots to use first and recent movements. A failing service only affects its own cards |
 | `/account/password` | `PUT /api/auth/password` | Changes the signed-in user's own password. Shows the role, the end of the session and what the role can do |
 | `/account/staff/new` | `POST /api/auth/register`, `GET /api/auth/staff`, `PUT /api/auth/staff/{id}/lock` and `/password` | Lets an admin create, lock and unlock staff accounts and reset their passwords |
-| `/catalog/products`, `/catalog/categories`, `/catalog/warehouses`, `/catalog/suppliers` | `GET`, `POST`, `PUT` and `DELETE` on the matching `/api` path | Lists with filters, details, and create, edit and delete for admins. Staff can browse |
-| `/purchase-orders` | `GET /api/purchase-orders` | Lists orders, receipt status, line counts, creator, timestamp and receiver. The sidebar filters by status |
+| `/catalog/products`, `/catalog/categories`, `/catalog/warehouses`, `/catalog/suppliers` | `GET`, `POST`, `PUT` and `DELETE` on the matching `/api` path | Lists with one search box, plus a category filter for products, details, and create, edit and delete for admins. The form explains what can be changed later. Staff can browse |
+| `/purchase-orders` | `GET /api/purchase-orders` | Lists orders, receipt status, supplier, warehouse, line counts, creator, timestamp and receiver. Filters by status, supplier, warehouse and creation date. The sidebar links to each status |
 | `/purchase-orders/:id` | `GET /api/purchase-orders/{id}` | Shows supplier, warehouse, line items, totals, receiver and the retry state. Read only |
-| `/inventory-lots` | `GET /api/inventory-lots` | Lists lot numbers, products, expiry dates and quantities in server order. The sidebar filters by expiry |
-| `/reports/daily-inbound` | `GET` and `POST /api/reports/daily-inbound` | Lists the stored figures per day. An admin can generate a day again |
+| `/inventory-lots` | `GET /api/inventory-lots` | Lists lot numbers, products, warehouses, expiry dates and quantities in server order. Filters by lot number, warehouse, product and expiry. The sidebar links to expired and due lots |
+| `/reports/daily-inbound` | `GET` and `POST /api/reports/daily-inbound` | Lists the stored figures per day. A row opens the movements behind it. An admin can generate a day again |
 | `/reports/inbound` | `GET /api/reports/inbound` | Quantity per day as a chart, with the top 20 warehouses and products. Covers the last 30 days by default |
 | `/reports/expiry` | `GET /api/reports/expiry` | Stock by days left until expiry |
 | `/reports/stock` | `GET /api/reports/stock-summary` | Quantity, products and lots per warehouse |
@@ -22,7 +22,7 @@ The branch is `feat/frontend-scaffold`. See [README.md](README.md) for setup and
 | `/reports/movements` | `GET /api/stock-movements` and `/export` | All movements with filters and a CSV export |
 | `/inventory-lots/:id` | `GET /api/inventory-lots/{id}`, `GET /api/stock-movements?lotId=` | Shows the lot and its latest 50 movements |
 
-The app uses English labels and British date and number formatting. The topbar and the sidebar share one background. The menu button switches the sidebar between closed, with icons only, and open, with labels and a second level of links. It starts open on the dashboard and closed elsewhere, and each of the two remembers a change until the page reloads. Below 48rem it always starts closed and covers the page when open. The topbar button switches between the dark theme, which is the default, and the light theme. The browser remembers the choice. The sign-out button clears the local token and returns to the login page. Tables scroll horizontally within the content area on small screens.
+The app uses English labels and British date and number formatting. The topbar and the sidebar share one background. The menu button switches the sidebar between closed, with icons only, and open, with labels and a second level of links. It starts open on the dashboard and closed elsewhere, and each of the two remembers a change until the page reloads. Below 48rem it always starts closed and covers the page when open. The topbar button switches between the dark theme, which is the default, and the light theme. The browser remembers the choice. The sign-out button clears the local token and returns to the login page. A click anywhere on a list row opens it. On small screens and in dashboard cards the rows become a list, and the tables of a detail page scroll horizontally within the content area.
 
 The app router composes lazy feature routes. Page types follow the loader return types. The shared client stores the bearer token under `wms.token`, clears it on an authenticated 401 and redirects to login. The login page returns to the requested page afterwards and ignores addresses on other sites. The token's role and expiry only decide what the UI offers. The server enforces permissions. A failed login stays on the form. List requests forward the navigation abort signal and preserve the URL query, including repeated sort keys.
 
@@ -51,11 +51,13 @@ Phases 1 and 2 passed `npm test`, `npm run build` and `npm run lint`. Browser ch
 | Switch to Lots and test a single row, zero rows and a missing expiry | Counts use the correct singular or plural, the empty message appears and an undated lot reads “No expiry date” |
 | Change the password with a wrong current password, then a correct one | The error keeps the input, then the page confirms the change |
 | Open `/account/staff/new` as staff, then as an admin | Staff see a permission message, admins see the form |
+| Type the start of a product code, then part of a name | The list follows without a button, and the box keeps the focus |
+| Filter orders by supplier and a custom period, then go back | Each filter applies at once and Back undoes the last one |
 | Filter products by category, open one, edit it and go back | The list keeps its filters and page |
 | Delete a category that has products, then an unused one | The reason appears on the page, then the list opens without the deleted record |
 | Simulate an authenticated 401 and a list 503 separately | A 401 clears the token and opens login, which returns to the same page after sign-in. A 503 leaves the sidebar available for navigation |
 | Toggle the sidebar on the dashboard and on another page | The second level appears only when open and marks the current page |
-| Tab through the sidebar and test at 320, 390 and 1366 pixels | Focus stays visible, long IDs wrap and the table can scroll without widening the page |
+| Tab through the sidebar and test at 320, 390 and 1366 pixels | Focus stays visible, long IDs wrap and the lists show each value with its label, without widening the page |
 | Export movements with a filter, then open the file in a spreadsheet | The rows match the filter and accented text is readable |
 | Lock a staff account, then sign in with it | The login form says that the account is locked |
 | Switch the theme, then reload | The page opens in the chosen theme without a flash of the other one |

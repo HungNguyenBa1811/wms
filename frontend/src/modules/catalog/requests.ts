@@ -32,7 +32,7 @@ export async function loadRecord(resource: Resource, id: string, request: Reques
 export async function loadOptions(resource: Resource, request: Request): Promise<OptionPage> {
   const { searchParams } = new URL(request.url)
   const query = new URLSearchParams({
-    name: searchParams.get('search') ?? '',
+    search: searchParams.get('search') ?? '',
     page: searchParams.get('page') ?? '0',
     size: String(OPTIONS_PER_PAGE),
   })
@@ -119,7 +119,11 @@ export async function lookupLabels(resource: Resource, ids: string[], request: R
   return Object.fromEntries(await Promise.all(lookups))
 }
 
-export async function loadNames(fields: CatalogField[], records: object[], request: Request): Promise<Names> {
+export async function loadNames(
+  fields: { name: string; reference?: Resource }[],
+  records: object[],
+  request: Request,
+): Promise<Names> {
   const lookups = fields.map(({ name, reference }) => {
     const ids = records.map((record) => (record as CatalogRecord)[name]).filter(Boolean).map(String)
     return reference ? lookupLabels(reference, ids, request) : {}

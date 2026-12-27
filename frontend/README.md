@@ -1,6 +1,6 @@
 # WMS frontend
 
-The English warehouse UI supports a dashboard, sign-in, password changes, staff account creation, master data management, purchase orders and inventory lots with details, and reports. It uses React, React Router, strict TypeScript, Vite, Tailwind CSS, Recharts and shadcn/ui with Base UI.
+The English warehouse UI supports a dashboard, sign-in, password changes, staff account creation, master data management, purchase orders and inventory lots with details, and reports. It uses React, React Router, strict TypeScript, Vite, Tailwind CSS, Recharts, React DayPicker and shadcn/ui with Base UI.
 
 ## Run locally
 
@@ -36,8 +36,9 @@ Open the URL printed by Vite, usually `http://localhost:5173`. [vite.config.ts](
 | [src/modules/inventory](src/modules/inventory) | Inventory lots, lot detail with its movements, expiry rules, loaders and types |
 | [src/modules/reports](src/modules/reports) | Report pages, the quantity chart, period rules and the CSV export |
 | [src/shared/api](src/shared/api) | Gateway client, typed errors, access token storage, paginated requests and the page envelope |
-| [src/shared/forms](src/shared/forms) | Labelled fields, the searchable record selector, form errors and the mapping from server errors to fields |
-| [src/shared/lists](src/shared/lists) | List heading, pagination, empty rows and the label and value list of a detail page |
+| [src/shared/filters](src/shared/filters) | Search box, choice list and period picker of a filter bar, and the period presets |
+| [src/shared/forms](src/shared/forms) | Labelled fields, the two-column form layout, the searchable record selector, form errors and the mapping from server errors to fields |
+| [src/shared/lists](src/shared/lists) | List heading, the item table, pagination, empty rows and the label and value list of a detail page |
 | [src/shared/navigation](src/shared/navigation) | Text and back links |
 | [src/shared/format](src/shared/format) | British date, time and money formats |
 | [src/shared/ui](src/shared/ui) | Local shadcn components and their public exports |
@@ -63,12 +64,14 @@ Keep barrels small and explicit. Export routes, types and components that caller
 
 ## Change master data
 
-[resources.ts](src/modules/catalog/resources.ts) describes the fields, filters and rules of each resource. The list, detail and form pages read that description, so a new field usually needs a change in that file only.
+[resources.ts](src/modules/catalog/resources.ts) describes the fields, filters, rules and form notes of each resource. The list, detail and form pages read that description, so a new field usually needs a change in that file only.
 
 - To pick a record in another form, use `RecordSelect` with a route that returns an `OptionPage`. Each resource already serves one at `/catalog/<resource>/options`.
 - On update the API ignores missing fields and accepts blank ones. The form therefore checks required fields itself and sends a cleared optional field as an empty string. Mark a field `permanent` when the API rejects an empty string.
 
-- To filter another page, pass `CatalogField` entries to `RecordFilters`. It keeps the values in the URL. `defaults` fills a filter that the URL does not set. Follow [filters.ts](src/modules/reports/filters.ts).
+- To filter another page, pass `Filter` entries to `RecordFilters`. A filter is a search box, a record, a choice or a period. Each change applies at once, goes back to the first page and stays in the URL. A period without `empty` is required and shows `defaultPeriod` until the user picks one. Follow [PurchaseOrdersPage.tsx](src/modules/purchase-orders/PurchaseOrdersPage.tsx).
+- Draw a list with `ItemTable`. Lead with the name people recognise and put the code or ID in `note`. A click anywhere on the row opens `to`, so do not add other links to the cells. In a narrow container the same rows become a list.
+- Show a column for each record that a list can be filtered by, so that the result can be checked.
 - To show the name behind an ID, load it with `lookupLabels` and render `RecordLink`. It falls back to the ID.
 
 ## Use shadcn/ui
