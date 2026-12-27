@@ -16,7 +16,7 @@ import java.lang.annotation.Target;
 public @interface MaxBytes {
     int value();
 
-    String message() default "must be at most {value} bytes in UTF-8";
+    String message() default "{maxBytes.exceeded}";
 
     Class<?>[] groups() default {};
 

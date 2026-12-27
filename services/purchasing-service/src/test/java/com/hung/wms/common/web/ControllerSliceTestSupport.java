@@ -1,5 +1,6 @@
 package com.hung.wms.common.web;
 
+import com.hung.wms.common.config.LocaleConfig;
 import com.hung.wms.common.config.WebSecurityConfig;
 import com.hung.wms.common.security.SecurityErrorHandler;
 import com.hung.wms.common.security.service.JwtService;
@@ -20,7 +21,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * tests authenticate with @WithMockUser instead of a real token.
  */
 @ActiveProfiles("test")
-@Import({WebSecurityConfig.class, SecurityErrorHandler.class})
+@Import({WebSecurityConfig.class, SecurityErrorHandler.class, LocaleConfig.class})
 public abstract class ControllerSliceTestSupport {
     @Autowired
     protected MockMvc mockMvc;

@@ -1,7 +1,6 @@
 package com.hung.wms.purchaseorder.service.impl;
 
 import com.hung.wms.common.config.ReceiptRetryProperties;
-import com.hung.wms.common.exception.AppException;
 import com.hung.wms.common.dto.response.PageResponse;
 import com.hung.wms.common.exception.BadRequestException;
 import com.hung.wms.common.exception.InvalidStateException;
@@ -13,6 +12,7 @@ import com.hung.wms.purchaseorder.client.CatalogClient;
 import com.hung.wms.purchaseorder.client.InboundReceipt;
 import com.hung.wms.purchaseorder.client.InboundReceipt.LotReceipt;
 import com.hung.wms.purchaseorder.client.InventoryClient;
+import com.hung.wms.purchaseorder.service.ReceiptError;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 import com.hung.wms.purchaseorder.service.OrderReferences;
@@ -91,9 +91,9 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         PurchaseOrderEntity purchaseOrder = purchaseOrderMapper.toEntity(request);
         SupplierEntity supplier = supplierLookupService
                 .findActiveByIdForShare(request.getSupplierId())
-                .orElseThrow(() -> new ResourceNotFoundException("Supplier not found with id: " + request.getSupplierId()));
+                .orElseThrow(() -> new ResourceNotFoundException("supplier.notFound", request.getSupplierId()));
         if (!inventory.activeWarehouse(request.getWarehouseId()))
-            throw new ResourceNotFoundException("Warehouse not found with id: " + request.getWarehouseId());
+            throw new ResourceNotFoundException("warehouse.notFound", request.getWarehouseId());
         purchaseOrder.setSupplier(supplier);
         purchaseOrder.setWarehouseId(request.getWarehouseId());
         purchaseOrder.setStatus(PurchaseOrderStatus.PENDING);
@@ -110,12 +110,12 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
     private PurchaseOrderResponse addItem(String id, PurchaseOrderItemRequest request) {
         PurchaseOrderEntity purchaseOrder = purchaseOrderRepository
                 .findByIdForUpdate(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Purchase order not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("order.notFound", id));
         if (purchaseOrder.getStatus() != PurchaseOrderStatus.PENDING)
-            throw new InvalidStateException("Cannot add item: purchase order is not PENDING", statusData(purchaseOrder));
+            throw new InvalidStateException("order.addItemNotPending", statusData(purchaseOrder));
         if (purchaseOrder.getPurchaseOrderItems().stream()
                 .anyMatch(item -> item.getProductId().equals(request.getProductId())))
-            throw new BadRequestException("Product already exists in this purchase order");
+            throw new BadRequestException("order.productExists");
         addItems(purchaseOrder, List.of(request));
         return purchaseOrderMapper.toResponse(purchaseOrderRepository.save(purchaseOrder));
     }
@@ -189,7 +189,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
             // Checked again: the receiver may have sent it meanwhile
             PurchaseOrderEntity order = unansweredOrder(id);
             if (!receipt.equals(pendingReceipt(order)))
-                throw new InvalidStateException("Receipt changed during reconciliation", statusData(order));
+                throw new InvalidStateException("receipt.changed", statusData(order));
             reopen(order);
             return purchaseOrderMapper.toResponse(order);
         });
@@ -198,9 +198,9 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
     private PurchaseOrderEntity unansweredOrder(String id) {
         PurchaseOrderEntity order = lockedOrder(id);
         if (order.getStatus() != PurchaseOrderStatus.RECEIVING)
-            throw new InvalidStateException("No receipt awaiting confirmation", statusData(order));
+            throw new InvalidStateException("receipt.notAwaiting", statusData(order));
         if (order.getNextRetryAt() != null)
-            throw new InvalidStateException("Receipt is still being sent, reconcile after the automatic attempts stop",
+            throw new InvalidStateException("receipt.stillSending",
                     statusData(order));
         return order;
     }
@@ -213,19 +213,19 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
 
     private PurchaseOrderEntity lockedOrder(String id) {
         return purchaseOrderRepository.findByIdForUpdate(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Purchase order not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("order.notFound", id));
     }
 
     private InboundReceipt pendingReceipt(PurchaseOrderEntity order) {
         if (order.getStatus() != PurchaseOrderStatus.RECEIVING)
-            throw new InvalidStateException("No receipt awaiting confirmation", statusData(order));
+            throw new InvalidStateException("receipt.notAwaiting", statusData(order));
         return JSON.readValue(order.getPendingReceipt(), InboundReceipt.class);
     }
 
     private InboundReceipt pendingReceipt(PurchaseOrderEntity order, AuthenticatedUser user) {
         InboundReceipt receipt = pendingReceipt(order);
         if (!receipt.userId().equals(user.id()))
-            throw new InvalidStateException("Only the original receiver can retry this receipt", statusData(order));
+            throw new InvalidStateException("receipt.otherReceiver", statusData(order));
         return receipt;
     }
 
@@ -233,9 +233,9 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         PurchaseOrderEntity order = lockedOrder(command.orderId());
         AuthenticatedUser user = command.receiver();
         if (order.getStatus() == PurchaseOrderStatus.RECEIVED)
-            throw new InvalidStateException("Cannot receive: purchase order is not PENDING", statusData(order));
+            throw new InvalidStateException("order.receiveNotPending", statusData(order));
         if (order.getPurchaseOrderItems().isEmpty())
-            throw new BadRequestException("Cannot receive purchase order without items");
+            throw new BadRequestException("order.receiveWithoutItems");
 
         List<LotReceipt> lines = lotReceipts(order.getPurchaseOrderItems(), command.items());
         lines.sort(java.util.Comparator.comparing(LotReceipt::productId));
@@ -248,7 +248,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
                 .build();
         if (order.getStatus() == PurchaseOrderStatus.RECEIVING) {
             if (!receipt.equals(pendingReceipt(order, user)))
-                throw new InvalidStateException("Cannot change an unconfirmed receipt", statusData(order));
+                throw new InvalidStateException("receipt.unconfirmed", statusData(order));
             postponeRetry(order);
             return receipt;
         }
@@ -277,7 +277,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         PurchaseOrderEntity order = lockedOrder(receipt.orderId());
         // Someone else already settled this receipt
         if (order.getStatus() != PurchaseOrderStatus.RECEIVING || !receipt.equals(pendingReceipt(order))) return;
-        order.setLastError(failure instanceof AppException ? failure.getMessage() : "Unexpected error, see the log");
+        order.setLastError(ReceiptError.of(failure).toJson());
         if (failure instanceof LotExpiryMismatchException) reopen(order);
     }
 
@@ -285,7 +285,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         return transaction.execute(tx -> {
             PurchaseOrderEntity order = lockedOrder(receipt.orderId());
             if (order.getStatus() != PurchaseOrderStatus.RECEIVING || !receipt.equals(pendingReceipt(order)))
-                throw new InvalidStateException("Cannot receive: purchase order is not PENDING", statusData(order));
+                throw new InvalidStateException("order.receiveNotPending", statusData(order));
             order.setStatus(PurchaseOrderStatus.RECEIVED);
             order.setPendingReceipt(null);
             order.setNextRetryAt(null);
@@ -310,7 +310,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
     public PurchaseOrderResponse findPurchaseOrderById(String id) {
         PurchaseOrderEntity purchaseOrder = purchaseOrderRepository
                 .findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Purchase order not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("order.notFound", id));
         return purchaseOrderMapper.toResponse(purchaseOrder);
     }
 
@@ -320,7 +320,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         Set<String> active = catalog.activeIds(ids);
         for (PurchaseOrderItemRequest request : requests) {
             if (!active.contains(request.getProductId()))
-                throw new ResourceNotFoundException("Product not found with id: " + request.getProductId());
+                throw new ResourceNotFoundException("product.notFound", request.getProductId());
             PurchaseOrderItemEntity item = purchaseOrderMapper.toItemEntity(request);
             item.setPurchaseOrder(order);
             order.getPurchaseOrderItems().add(item);
@@ -335,14 +335,14 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
                 .collect(Collectors.toSet());
         for (String productId : lineByProduct.keySet()) {
             if (!productIdsInOrder.contains(productId))
-                throw new BadRequestException("Product " + productId + " is not in this purchase order");
+                throw new BadRequestException("order.productNotInOrder", productId);
         }
         List<LotReceipt> receipts = new ArrayList<>();
         for (PurchaseOrderItemEntity item : items) {
             String productId = item.getProductId();
             ReceiveItemRequest line = lineByProduct.get(productId);
             if (line == null)
-                throw new BadRequestException("Missing lot for product " + productId);
+                throw new BadRequestException("order.missingLot", productId);
             receipts.add(LotReceipt.builder()
                     .productId(productId)
                     .lotNumber(LotNumbers.normalize(line.getLotNumber()))

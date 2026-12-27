@@ -47,12 +47,12 @@ public class ProductServiceImpl implements ProductService {
     public ProductResponse createProduct(ProductRequest product) {
         ProductEntity productEntity = productMapper.toEntity(product);
         if (productRepository.existsByProductCode(product.getProductCode())) {
-            throw new ResourceDuplicateException("Product code already exists");
+            throw new ResourceDuplicateException("product.codeExists");
         }
         if (product.getCategoryId() != null) {
             CategoryEntity category = categoryLookupService
                     .findActiveById(product.getCategoryId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + product.getCategoryId()));
+                    .orElseThrow(() -> new ResourceNotFoundException("category.notFound", product.getCategoryId()));
             productEntity.setCategory(category);
         }
         // Flush now so a concurrent duplicate fails here (409) instead of at commit (500)
@@ -60,7 +60,7 @@ public class ProductServiceImpl implements ProductService {
             return productMapper.toResponse(productRepository.saveAndFlush(productEntity));
         } catch (DataIntegrityViolationException ex) {
             if (ConstraintViolations.isUniqueViolation(ex))
-                throw new ResourceDuplicateException("Product code already exists");
+                throw new ResourceDuplicateException("product.codeExists");
             throw ex;
         }
     }
@@ -70,15 +70,15 @@ public class ProductServiceImpl implements ProductService {
     public ProductResponse updateProduct(String id, ProductRequest product) {
         ProductEntity productEntity = productRepository
                 .findByIdAndIsDeletedFalseForUpdate(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("product.notFound", id));
         if (productRepository.existsByProductCodeAndIdNot(product.getProductCode(), id)) {
-            throw new ResourceDuplicateException("Product code already exists");
+            throw new ResourceDuplicateException("product.codeExists");
         }
         modelMapper.map(product, productEntity);
         if (product.getCategoryId() != null) {
             CategoryEntity category = categoryLookupService
                     .findActiveById(product.getCategoryId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + product.getCategoryId()));
+                    .orElseThrow(() -> new ResourceNotFoundException("category.notFound", product.getCategoryId()));
             productEntity.setCategory(category);
         }
         return productMapper.toResponse(productEntity);
@@ -96,7 +96,7 @@ public class ProductServiceImpl implements ProductService {
     public ProductResponse findProductById(String id) {
         ProductEntity productEntity = productRepository
                 .findByIdAndIsDeletedFalse(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("product.notFound", id));
         return productMapper.toResponse(productEntity);
     }
 
@@ -105,14 +105,14 @@ public class ProductServiceImpl implements ProductService {
     public void deleteProductById(String id) {
         ProductEntity productEntity = productRepository
                 .findByIdAndIsDeletedFalseForUpdate(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Product not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("product.notFound", id));
         Usage usage = usageClient.usage(productEntity.getId());
         if (usage == Usage.ORDER_IN_PROGRESS)
-            throw new ResourceInUseException("Cannot delete product " + id + ": purchase order in progress");
+            throw new ResourceInUseException("product.orderInProgress", id);
         if (usage == Usage.STOCK)
-            throw new ResourceInUseException("Cannot delete product " + id + ": it still has stock in inventory");
+            throw new ResourceInUseException("product.hasStock", id);
         if (usage == Usage.PENDING_ORDER)
-            throw new ResourceInUseException("Cannot delete product " + id + ": it is in a pending purchase order");
+            throw new ResourceInUseException("product.inPendingOrder", id);
         productEntity.setIsDeleted(true);
         productRepository.save(productEntity);
     }

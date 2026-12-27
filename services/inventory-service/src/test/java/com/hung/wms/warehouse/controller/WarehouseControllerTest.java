@@ -48,7 +48,7 @@ class WarehouseControllerTest extends ControllerSliceTestSupport {
     void updateWarehouseDuplicateCode() throws Exception {
         // given
         when(warehouseService.updateWarehouse(eq("w-1"), any(WarehouseRequest.class)))
-                .thenThrow(new ResourceDuplicateException("Warehouse code already exists"));
+                .thenThrow(new ResourceDuplicateException("warehouse.codeExists"));
 
         // when / then
         mockMvc.perform(put("/api/warehouses/w-1").contentType(MediaType.APPLICATION_JSON).content("{\"warehouseCode\": \"WH-002\"}"))
@@ -60,7 +60,7 @@ class WarehouseControllerTest extends ControllerSliceTestSupport {
     void getWarehouseNotFound() throws Exception {
         // given
         when(warehouseService.findWarehouseById("missing"))
-                .thenThrow(new ResourceNotFoundException("Warehouse not found with id: missing"));
+                .thenThrow(new ResourceNotFoundException("warehouse.notFound", "missing"));
 
         // when / then
         mockMvc.perform(get("/api/warehouses/missing"))

@@ -114,6 +114,8 @@ class ApiGatewayRoutingTest {
                 .andExpect(jsonPath("$.status").value(401))
                 .andExpect(jsonPath("$.message").value("Authentication is required"))
                 .andExpect(jsonPath("$.path").value("/api/products"));
+        mockMvc.perform(get("/api/products").header("Accept-Language", "vi"))
+                .andExpect(jsonPath("$.message").value("Bạn cần đăng nhập"));
         assertThat(purchasingCalls).isEmpty();
         assertThat(catalogCalls).isEmpty();
     }
@@ -179,7 +181,10 @@ class ApiGatewayRoutingTest {
         mockMvc.perform(get("/api/products/disconnect").header("Authorization", "Bearer " + token(60_000)))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.status").value(503))
+                .andExpect(jsonPath("$.message").value("Downstream service is unavailable"))
                 .andExpect(jsonPath("$.path").value("/api/products/disconnect"));
+        mockMvc.perform(get("/api/products/disconnect").header("Authorization", "Bearer " + token(60_000)).header("Accept-Language", "vi"))
+                .andExpect(jsonPath("$.message").value("Dịch vụ phía sau hiện không phản hồi"));
     }
 
     @Test

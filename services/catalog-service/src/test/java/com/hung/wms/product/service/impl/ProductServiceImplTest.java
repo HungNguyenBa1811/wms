@@ -227,7 +227,7 @@ class ProductServiceImplTest {
             // when / then
             assertThatThrownBy(() -> productService.deleteProductById(PRODUCT_ID))
                     .isInstanceOf(ResourceInUseException.class)
-                    .hasMessageContaining("stock");
+                    .hasMessageContaining("product.hasStock");
             assertThat(entity.getIsDeleted()).isFalse();
             verify(productRepository, never()).save(any());
         }
@@ -243,7 +243,7 @@ class ProductServiceImplTest {
             // when / then
             assertThatThrownBy(() -> productService.deleteProductById(PRODUCT_ID))
                     .isInstanceOf(ResourceInUseException.class)
-                    .hasMessageContaining("pending purchase order");
+                    .hasMessageContaining("product.inPendingOrder");
             assertThat(entity.getIsDeleted()).isFalse();
             verify(productRepository, never()).save(any());
         }

@@ -19,7 +19,7 @@ public class InboundReceiptService {
     @Transactional
     public void receive(InboundReceipt receipt) {
         if (receipt.items().stream().map(LotReceipt::productId).distinct().count() != receipt.items().size())
-            throw new BadRequestException("Duplicate product in receipt");
+            throw new BadRequestException("receipt.duplicateProduct");
 
         var claim = new InventoryReceiptEntity(receipt.orderId(), json.writeValueAsString(receipt));
         receipts.claim(claim);
@@ -40,6 +40,6 @@ public class InboundReceiptService {
 
     private void requireSameReceipt(InventoryReceiptEntity saved, String expectedPayload) {
         if (!saved.getPayload().equals(expectedPayload))
-            throw new InvalidStateException("Receipt already applied with different data");
+            throw new InvalidStateException("receipt.differentData");
     }
 }

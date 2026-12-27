@@ -44,14 +44,14 @@ public class WarehouseServiceImpl implements WarehouseService {
     @Transactional
     public WarehouseResponse createWarehouse(WarehouseRequest warehouse) {
         if (warehouseRepository.existsByWarehouseCode(warehouse.getWarehouseCode()))
-            throw new ResourceDuplicateException("Warehouse already exists");
+            throw new ResourceDuplicateException("warehouse.exists");
         WarehouseEntity warehouseEntity = warehouseMapper.toEntity(warehouse);
         // Flush now so a concurrent duplicate fails here (409) instead of at commit (500)
         try {
             return warehouseMapper.toResponse(warehouseRepository.saveAndFlush(warehouseEntity));
         } catch (DataIntegrityViolationException ex) {
             if (ConstraintViolations.isUniqueViolation(ex))
-                throw new ResourceDuplicateException("Warehouse already exists");
+                throw new ResourceDuplicateException("warehouse.exists");
             throw ex;
         }
     }
@@ -60,11 +60,11 @@ public class WarehouseServiceImpl implements WarehouseService {
     @Transactional
     public WarehouseResponse updateWarehouse(String id, WarehouseRequest warehouse) {
         if (warehouseRepository.existsByWarehouseCodeAndIdNot(warehouse.getWarehouseCode(), id)) {
-            throw new ResourceDuplicateException("Warehouse code already exists");
+            throw new ResourceDuplicateException("warehouse.codeExists");
         }
         WarehouseEntity warehouseEntity = warehouseRepository
                 .findByIdAndIsDeletedFalse(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Warehouse not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("warehouse.notFound", id));
         modelMapper.map(warehouse, warehouseEntity);
         return warehouseMapper.toResponse(warehouseRepository.save(warehouseEntity));
     }
@@ -81,7 +81,7 @@ public class WarehouseServiceImpl implements WarehouseService {
     public WarehouseResponse findWarehouseById(String id) {
         WarehouseEntity warehouse = warehouseRepository
                 .findByIdAndIsDeletedFalse(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Warehouse not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("warehouse.notFound", id));
         return warehouseMapper.toResponse(warehouse);
     }
 
@@ -91,11 +91,11 @@ public class WarehouseServiceImpl implements WarehouseService {
         // Keep this lock through both checks: receipts and PO validation take a shared lock
         WarehouseEntity warehouse = warehouseRepository
                 .findByIdAndIsDeletedFalseForUpdate(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Warehouse not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("warehouse.notFound", id));
         if (inventoryService.hasStockForWarehouse(id))
-            throw new ResourceInUseException("Cannot delete warehouse " + id + ": it still has stock in inventory");
+            throw new ResourceInUseException("warehouse.hasStock", id);
         if (orderUsageClient.hasPendingOrdersForWarehouse(warehouse.getId()))
-            throw new ResourceInUseException("Cannot delete warehouse " + id + ": it has a pending purchase order");
+            throw new ResourceInUseException("warehouse.inPendingOrder", id);
         warehouse.setIsDeleted(true);
         warehouseRepository.save(warehouse);
     }

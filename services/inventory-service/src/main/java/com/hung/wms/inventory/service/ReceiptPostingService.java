@@ -18,7 +18,7 @@ class ReceiptPostingService {
     @Transactional(propagation = Propagation.MANDATORY)
     public void post(InboundReceipt receipt) {
         var warehouse = warehouses.findActiveByIdForShare(receipt.warehouseId())
-                .orElseThrow(() -> new ResourceNotFoundException("Warehouse not found with id: " + receipt.warehouseId()));
+                .orElseThrow(() -> new ResourceNotFoundException("warehouse.notFound", receipt.warehouseId()));
         var lots = inventory.receive(warehouse.getId(), receipt.items());
         movements.recordInboundMovements(receipt, lots);
     }

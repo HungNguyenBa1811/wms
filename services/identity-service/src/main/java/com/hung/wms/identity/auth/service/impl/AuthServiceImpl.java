@@ -48,9 +48,9 @@ public class AuthServiceImpl implements AuthService {
     @Transactional
     public UserResponse register(RegisterRequest request) {
         if (userService.existsByUsername(request.getUsername()))
-            throw new ResourceDuplicateException("Username already exists: " + request.getUsername());
+            throw new ResourceDuplicateException("username.exists", request.getUsername());
         if (userService.existsByEmail(request.getEmail()))
-            throw new ResourceDuplicateException("Email already exists: " + request.getEmail());
+            throw new ResourceDuplicateException("email.exists", request.getEmail());
 
         UserEntity user = userMapper.toEntity(request);
         user.setPassword(passwordEncoder.encode(request.getPassword()));
@@ -66,7 +66,7 @@ public class AuthServiceImpl implements AuthService {
         UserPrincipal user = (UserPrincipal) authentication.getPrincipal();
         // Checked after the password so that a stranger cannot learn which accounts are locked
         if (user.isLocked())
-            throw new AppException(HttpStatus.FORBIDDEN, "This account is locked. Ask an admin to unlock it");
+            throw new AppException(HttpStatus.FORBIDDEN, "account.locked");
         TokenResponse response = new TokenResponse();
         response.setAccessToken(jwtIssuer.generateToken(user));
         return response;
@@ -76,9 +76,9 @@ public class AuthServiceImpl implements AuthService {
     @Transactional
     public void changePassword(String username, ChangePasswordRequest request) {
         UserEntity user = userService.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + username));
+                .orElseThrow(() -> new ResourceNotFoundException("user.notFound", username));
         if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword()))
-            throw new BadRequestException("Current password is incorrect");
+            throw new BadRequestException("currentPassword.incorrect");
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
         userService.save(user);
     }

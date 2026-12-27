@@ -6,8 +6,12 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Locale;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVPrinter;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.context.MessageSource;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -15,13 +19,16 @@ public class StockMovementCsvWriter {
     // Excel needs the byte order mark to read UTF-8
     private static final String BYTE_ORDER_MARK = "\uFEFF";
     private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-    private static final CSVFormat FORMAT = CSVFormat.DEFAULT.builder()
-            .setHeader("Date", "Warehouse", "Product ID", "Lot", "Expiry date", "Quantity", "Reason", "By")
-            .get();
+    private static final List<String> COLUMNS = List.of(
+            "csv.date", "csv.warehouse", "csv.productId", "csv.lot",
+            "csv.expiryDate", "csv.quantity", "csv.reason", "csv.createdBy");
+
+    @Autowired
+    private MessageSource messageSource;
 
     public String write(List<StockMovementEntity> movements) {
         StringBuilder csv = new StringBuilder(BYTE_ORDER_MARK);
-        try (CSVPrinter printer = new CSVPrinter(csv, FORMAT)) {
+        try (CSVPrinter printer = new CSVPrinter(csv, CSVFormat.DEFAULT.builder().setHeader(header()).get())) {
             for (StockMovementEntity movement : movements) {
                 int sign = movement.getMovementType() == MovementType.OUT ? -1 : 1;
                 printer.printRecord(
@@ -38,6 +45,11 @@ public class StockMovementCsvWriter {
             throw new UncheckedIOException(ex);
         }
         return csv.toString();
+    }
+
+    private String[] header() {
+        Locale locale = LocaleContextHolder.getLocale();
+        return COLUMNS.stream().map(key -> messageSource.getMessage(key, null, locale)).toArray(String[]::new);
     }
 
     // A spreadsheet would run a value such as =HYPERLINK(...) as a formula

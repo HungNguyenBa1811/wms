@@ -57,7 +57,7 @@ class AuthServiceImplTest {
     void rejectsWrongCurrentPassword() {
         assertThatThrownBy(() -> authService.changePassword("staff", request("wrong")))
                 .isInstanceOf(BadRequestException.class)
-                .hasMessage("Current password is incorrect");
+                .hasMessage("currentPassword.incorrect");
 
         assertThat(passwordEncoder.matches("old-password", user.getPassword())).isTrue();
         verify(userService, never()).save(any());

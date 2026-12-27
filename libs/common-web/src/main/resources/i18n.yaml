@@ -1,0 +1,6 @@
+# Error messages and CSV headers in English (default) and Vietnamese (*_vi.properties)
+spring:
+  messages:
+    basename: i18n/common,i18n/messages
+    # An untranslated message falls back to English, not to the language of the server machine
+    fallback-to-system-locale: false

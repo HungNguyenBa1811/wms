@@ -11,17 +11,17 @@ import lombok.Setter;
 @Getter
 @Setter
 public class SupplierRequest {
-    @NotBlank(groups = OnCreate.class, message = "Name is required")
-    @Size(max = 255, message = "Name must be at most 255 characters")
+    @NotBlank(groups = OnCreate.class, message = "{name.required}")
+    @Size(max = 255, message = "{name.tooLong}")
     private String name;
 
-    @Pattern(regexp = "^\\+?[0-9]{8,15}$", message = "Phone must be 8-15 digits, optionally starting with +")
+    @Pattern(regexp = "^\\+?[0-9]{8,15}$", message = "{phone.invalid}")
     private String phone;
 
-    @Email(message = "Email is invalid")
-    @Size(max = 255, message = "Email must be at most 255 characters")
+    @Email(message = "{email.invalid}")
+    @Size(max = 255, message = "{email.tooLong}")
     private String email;
 
-    @Size(max = 255, message = "Address must be at most 255 characters")
+    @Size(max = 255, message = "{address.tooLong}")
     private String address;
 }

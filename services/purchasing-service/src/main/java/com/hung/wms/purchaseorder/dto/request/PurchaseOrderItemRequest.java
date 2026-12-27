@@ -13,15 +13,15 @@ import lombok.Setter;
 @Getter
 @Setter
 public class PurchaseOrderItemRequest implements HasProductId {
-    @NotBlank(message = "Product is required")
+    @NotBlank(message = "{product.required}")
     private String productId;
 
-    @NotNull(message = "Quantity is required")
-    @Positive(message = "Quantity must be greater than 0")
+    @NotNull(message = "{quantity.required}")
+    @Positive(message = "{quantity.notPositive}")
     private Integer quantity;
 
-    @NotNull(message = "Unit cost is required")
-    @PositiveOrZero(message = "Unit cost must not be negative")
-    @Digits(integer = 13, fraction = 2, message = "Unit cost must have at most 13 integer digits and 2 decimals")
+    @NotNull(message = "{unitCost.required}")
+    @PositiveOrZero(message = "{unitCost.negative}")
+    @Digits(integer = 13, fraction = 2, message = "{unitCost.tooManyDigits}")
     private BigDecimal unitCost;
 }

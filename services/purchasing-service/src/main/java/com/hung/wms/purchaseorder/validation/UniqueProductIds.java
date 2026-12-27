@@ -13,7 +13,7 @@ import java.lang.annotation.Target;
 @Target({ElementType.FIELD, ElementType.PARAMETER})
 @Retention(RetentionPolicy.RUNTIME)
 public @interface UniqueProductIds {
-    String message() default "Each product can appear only once in a purchase order";
+    String message() default "{orderItems.duplicateProduct}";
 
     Class<?>[] groups() default {};
 

@@ -4,6 +4,7 @@ import com.hung.wms.common.dto.response.ErrorResponse;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.http.HttpHeaders;
@@ -29,7 +30,7 @@ import tools.jackson.databind.exc.MismatchedInputException;
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(AppException.class)
     public ResponseEntity<Object> handleAppException(AppException ex, WebRequest request) {
-        ErrorResponse errorResponse = buildErrorResponse(ex.getStatus(), ex.getMessage(), request);
+        ErrorResponse errorResponse = buildErrorResponse(ex.getStatus(), translate(ex.getMessageKey(), ex.getArgs()), request);
         errorResponse.setCode(ex.getCode());
         errorResponse.setData(ex.getData());
         return new ResponseEntity<>(errorResponse, ex.getStatus());
@@ -38,14 +39,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     // Without this, @PreAuthorize denials would end in Exception.class and return 500
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<Object> handleAccessDeniedException(AccessDeniedException ex, WebRequest request) {
-        return buildResponse(HttpStatus.FORBIDDEN, "You do not have permission to access this resource", request);
+        return buildResponse(HttpStatus.FORBIDDEN, translate("error.forbidden"), request);
     }
 
     @ExceptionHandler(PropertyReferenceException.class)
     public ResponseEntity<Object> handlePropertyReferenceException(
             PropertyReferenceException ex, WebRequest request
     ) {
-        return buildResponse(HttpStatus.BAD_REQUEST, "Invalid sort field: " + ex.getPropertyName(), request);
+        return buildResponse(HttpStatus.BAD_REQUEST, translate("error.sortField", ex.getPropertyName()), request);
     }
 
     @ExceptionHandler(BadCredentialsException.class)
@@ -53,13 +54,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         BadCredentialsException ex,
         WebRequest request
     ) {
-        return buildResponse(HttpStatus.UNAUTHORIZED, "Invalid username or password", request);
+        return buildResponse(HttpStatus.UNAUTHORIZED, translate("error.badCredentials"), request);
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Object> handleUnexpectedException(Exception ex, WebRequest request) {
         log.error("Unhandled exception", ex);
-        return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error", request);
+        return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR, translate("error.internal"), request);
     }
 
     @Override
@@ -72,14 +73,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         List<String> detail = new ArrayList<>();
         for (FieldError error : ex.getBindingResult().getFieldErrors()) {
             if (error.isBindingFailure())
-                detail.add(error.getField() + ": invalid value '" + error.getRejectedValue() + "'");
+                detail.add(error.getField() + ": " + invalidValue(error.getRejectedValue()));
             else
                 detail.add(error.getField() + ": " + error.getDefaultMessage());
         }
         for (ObjectError error : ex.getBindingResult().getGlobalErrors()) {
             detail.add(error.getDefaultMessage());
         }
-        ErrorResponse error = buildErrorResponse(HttpStatus.BAD_REQUEST, "Validation failed", request);
+        ErrorResponse error = buildErrorResponse(HttpStatus.BAD_REQUEST, translate("error.validation"), request);
         error.setDetail(detail);
         return ResponseEntity.badRequest().body(error);
     }
@@ -95,11 +96,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         if (ex.getCause() instanceof MismatchedInputException mismatch && !mismatch.getPath().isEmpty()) {
             String field = toFieldPath(mismatch.getPath());
             if (mismatch instanceof InvalidFormatException invalidFormat)
-                detail.add(field + ": invalid value '" + invalidFormat.getValue() + "'");
+                detail.add(field + ": " + invalidValue(invalidFormat.getValue()));
             else
-                detail.add(field + ": invalid type");
+                detail.add(field + ": " + translate("error.invalidType"));
         }
-        ErrorResponse error = buildErrorResponse(HttpStatus.BAD_REQUEST, "Request body is missing or malformed", request);
+        ErrorResponse error = buildErrorResponse(HttpStatus.BAD_REQUEST, translate("error.malformedBody"), request);
         error.setDetail(detail);
         return ResponseEntity.badRequest().body(error);
     }
@@ -118,6 +119,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         HttpStatus status = HttpStatus.valueOf(response.getStatusCode().value());
         String message = problemDetail.getDetail() != null ? problemDetail.getDetail() : status.getReasonPhrase();
         return new ResponseEntity<>(buildErrorResponse(status, message, request), response.getHeaders(), status);
+    }
+
+    private String translate(String key, Object... args) {
+        return getMessageSource().getMessage(key, args, key, LocaleContextHolder.getLocale());
+    }
+
+    // As text, so that a rejected number keeps its digits
+    private String invalidValue(Object value) {
+        return translate("error.invalidValue", String.valueOf(value));
     }
 
     private String toFieldPath(List<JacksonException.Reference> path) {

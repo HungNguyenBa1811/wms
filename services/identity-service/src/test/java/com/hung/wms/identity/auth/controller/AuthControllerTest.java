@@ -66,7 +66,7 @@ class AuthControllerTest extends ControllerSliceTestSupport {
     void registerDuplicate() throws Exception {
         // given
         when(authService.register(any(RegisterRequest.class)))
-                .thenThrow(new ResourceDuplicateException("Username already exists: new.user"));
+                .thenThrow(new ResourceDuplicateException("username.exists", "new.user"));
 
         // when / then
         mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(REGISTER_BODY))

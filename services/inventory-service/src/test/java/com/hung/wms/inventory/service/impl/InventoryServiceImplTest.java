@@ -83,7 +83,7 @@ class InventoryServiceImplTest {
             // when / then
             assertThatThrownBy(() -> inventoryService.receive(WAREHOUSE_ID, List.of(new LotReceipt(PRODUCT_A, "LOT-A", expiry, 5))))
                     .isInstanceOf(InvalidStateException.class)
-                    .hasMessage("Lot LOT-A of product product-a already exists with a different expiry date")
+                    .hasMessage("lot.expiryMismatch [LOT-A, product-a]")
                     .extracting("data").asInstanceOf(InstanceOfAssertFactories.MAP)
                     .containsEntry("productId", PRODUCT_A)
                     .containsEntry("lotNumber", "LOT-A")

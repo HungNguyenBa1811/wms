@@ -162,7 +162,7 @@ class WarehouseServiceImplTest {
             // when / then
             assertThatThrownBy(() -> warehouseService.deleteWarehouseById(WAREHOUSE_ID))
                     .isInstanceOf(ResourceInUseException.class)
-                    .hasMessageContaining("stock");
+                    .hasMessageContaining("warehouse.hasStock");
             assertThat(entity.getIsDeleted()).isFalse();
             verify(warehouseRepository, never()).save(any());
         }
@@ -179,7 +179,7 @@ class WarehouseServiceImplTest {
             // when / then
             assertThatThrownBy(() -> warehouseService.deleteWarehouseById(WAREHOUSE_ID))
                     .isInstanceOf(ResourceInUseException.class)
-                    .hasMessageContaining("pending purchase order");
+                    .hasMessageContaining("warehouse.inPendingOrder");
             assertThat(entity.getIsDeleted()).isFalse();
             verify(warehouseRepository, never()).save(any());
         }

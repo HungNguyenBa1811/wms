@@ -46,7 +46,7 @@ class UniqueProductIdsValidatorTest {
         assertThat(violations).hasSize(1);
         ConstraintViolation<PurchaseOrderRequest> violation = violations.iterator().next();
         assertThat(violation.getPropertyPath()).hasToString("items");
-        assertThat(violation.getMessage()).isEqualTo("Each product can appear only once in a purchase order");
+        assertThat(violation.getMessageTemplate()).isEqualTo("{orderItems.duplicateProduct}");
     }
 
     @Test

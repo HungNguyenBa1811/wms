@@ -12,7 +12,7 @@ public class CatalogClient {
     private final ServiceClient catalog;
 
     public CatalogClient(PurchasingClientProperties properties, LoadBalancerClient loadBalancer) {
-        catalog = new ServiceClient("Catalog service", properties.catalogUrl(), loadBalancer);
+        catalog = new ServiceClient("Catalog", properties.catalogUrl(), loadBalancer);
     }
 
     public Set<String> activeIds(Set<String> ids) {

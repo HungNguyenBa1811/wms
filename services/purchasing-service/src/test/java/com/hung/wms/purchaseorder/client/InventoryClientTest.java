@@ -42,7 +42,7 @@ class InventoryClientTest {
     void reconciliationSurfacesMismatchedReceiptsAsConflict() {
         respond(409, "application/json", "{}");
         assertThatThrownBy(() -> client.receiptPosted(RECEIPT))
-                .isInstanceOf(InvalidStateException.class).hasMessageContaining("different receipt");
+                .isInstanceOf(InvalidStateException.class).hasMessage("receipt.differentPosted");
     }
 
     @Test
@@ -55,9 +55,9 @@ class InventoryClientTest {
 
     @Test
     void lotMismatchIsRecognizedByCode() {
-        respond(409, "application/json", "{\"message\":\"Different expiry\",\"code\":\"LOT_EXPIRY_MISMATCH\",\"data\":{\"renamed\":\"LOT-1\"}}");
+        respond(409, "application/json", "{\"message\":\"Different expiry\",\"code\":\"LOT_EXPIRY_MISMATCH\",\"data\":{\"lotNumber\":\"LOT-1\",\"productId\":\"p-1\"}}");
         assertThatThrownBy(() -> client.receive(RECEIPT))
-                .isInstanceOf(LotExpiryMismatchException.class).hasMessage("Different expiry");
+                .isInstanceOf(LotExpiryMismatchException.class).hasMessage("lot.expiryMismatch [LOT-1, p-1]");
     }
 
     @Test

@@ -60,7 +60,7 @@ public class StockMovementServiceImpl implements StockMovementService {
     public StockMovementResponse findStockMovementById(String id) {
         StockMovementEntity stockMovement = stockMovementRepository
                 .findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Stock movement not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("stockMovement.notFound", id));
         return stockMovementMapper.toResponse(stockMovement);
     }
 
@@ -100,7 +100,7 @@ public class StockMovementServiceImpl implements StockMovementService {
         Page<StockMovementEntity> movements = stockMovementRepository
                 .findAll(StockMovementSpecification.search(request), pageable);
         if (movements.getTotalElements() > EXPORT_LIMIT)
-            throw new BadRequestException("Export is limited to " + EXPORT_LIMIT + " movements. Choose a shorter period");
+            throw new BadRequestException("stockMovement.exportLimit", EXPORT_LIMIT);
         return csvWriter.write(movements.getContent());
     }
 }

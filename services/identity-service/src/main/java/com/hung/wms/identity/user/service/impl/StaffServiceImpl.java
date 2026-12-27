@@ -53,6 +53,6 @@ public class StaffServiceImpl implements StaffService {
     private UserEntity findStaff(String id) {
         return userRepository.findById(id)
                 .filter(user -> user.getRole() == Role.STAFF)
-                .orElseThrow(() -> new ResourceNotFoundException("Staff account not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("staff.notFound", id));
     }
 }
