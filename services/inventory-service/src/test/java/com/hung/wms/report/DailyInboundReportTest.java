@@ -71,8 +71,13 @@ class DailyInboundReportTest {
         assertThat(reports.findAllReports(search, PageRequest.of(0, 10)).getContent())
                 .extracting(DailyInboundReportResponse::getReportDate, DailyInboundReportResponse::getTotalQuantity)
                 .containsExactlyInAnyOrder(tuple(DAY, 11L), tuple(DAY.minusDays(1), 2L));
-        search.setDate(DAY);
-        assertThat(reports.findAllReports(search, PageRequest.of(0, 10)).getContent()).hasSize(1);
+        search.setFrom(DAY);
+        assertThat(reports.findAllReports(search, PageRequest.of(0, 10)).getContent())
+                .extracting(DailyInboundReportResponse::getReportDate).containsExactly(DAY);
+        search.setFrom(null);
+        search.setTo(DAY.minusDays(1));
+        assertThat(reports.findAllReports(search, PageRequest.of(0, 10)).getContent())
+                .extracting(DailyInboundReportResponse::getReportDate).containsExactly(DAY.minusDays(1));
     }
 
     @Test

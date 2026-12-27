@@ -1,5 +1,5 @@
 import type { RouteObject } from 'react-router'
-import { lookupLabels, products, suppliers, warehouses } from '~/modules/catalog'
+import { loadNames, lookupLabels, products, supplierFilter, suppliers, warehouseFilter, warehouses } from '~/modules/catalog'
 import { api, loadPage } from '~/shared/api'
 import { statuses } from './statuses'
 import type { PurchaseOrder, PurchaseOrderStatus } from './types'
@@ -7,7 +7,7 @@ import type { PurchaseOrder, PurchaseOrderStatus } from './types'
 export const purchaseOrdersRoute = {
   path: '/purchase-orders',
   lazy: { Component: async () => (await import('./PurchaseOrdersPage')).PurchaseOrdersPage },
-  loader: ({ request }) => loadPage<PurchaseOrder>('/purchase-orders', request),
+  loader: ({ request }) => loadOrders(request),
 } satisfies RouteObject
 
 export const ordersPath = (status: PurchaseOrderStatus) => `${purchaseOrdersRoute.path}?status=${status}`
@@ -25,6 +25,12 @@ export const purchaseOrderRoute = {
   lazy: { Component: async () => (await import('./PurchaseOrderPage')).PurchaseOrderPage },
   loader: ({ request, params }) => loadOrder(params.id!, request),
 } satisfies RouteObject
+
+async function loadOrders(request: Request) {
+  const data = await loadPage<PurchaseOrder>('/purchase-orders', request)
+  const chosen = Object.fromEntries(new URL(request.url).searchParams)
+  return { data, names: await loadNames([supplierFilter, warehouseFilter], [...data.content, chosen], request) }
+}
 
 async function loadOrder(id: string, request: Request) {
   const order = await api<PurchaseOrder>(`/purchase-orders/${encodeURIComponent(id)}`, {

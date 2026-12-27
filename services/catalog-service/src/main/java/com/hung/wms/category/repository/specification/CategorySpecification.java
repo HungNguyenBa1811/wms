@@ -13,6 +13,9 @@ public class CategorySpecification {
     public static Specification<CategoryEntity> search(CategorySearchRequest request) {
         return Specification.allOf(
                 notDeleted(),
+                Specification.anyOf(
+                        contains("name", request.getSearch()),
+                        contains("description", request.getSearch())),
                 contains("name", request.getName()),
                 contains("description", request.getDescription())
         );

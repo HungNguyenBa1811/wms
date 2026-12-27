@@ -4,6 +4,7 @@ import com.hung.wms.report.dto.request.DailyInboundReportSearchRequest;
 import com.hung.wms.report.entity.DailyInboundReportEntity;
 import org.springframework.data.jpa.domain.Specification;
 import static com.hung.wms.common.repository.specification.SpecificationUtils.equal;
+import static com.hung.wms.common.repository.specification.SpecificationUtils.range;
 
 public class DailyInboundReportSpecification {
     private DailyInboundReportSpecification() {
@@ -11,7 +12,7 @@ public class DailyInboundReportSpecification {
 
     public static Specification<DailyInboundReportEntity> search(DailyInboundReportSearchRequest request) {
         return Specification.allOf(
-                equal("reportDate", request.getDate()),
+                range("reportDate", request.getFrom(), request.getTo()),
                 equal("warehouseId", request.getWarehouseId()),
                 equal("productId", request.getProductId())
         );

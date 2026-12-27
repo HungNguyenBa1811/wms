@@ -86,7 +86,7 @@ Quartz trong Inventory chạy lúc 1 giờ sáng, cộng các biến động `IN
 
 | API | Quyền | Việc |
 |---|---|---|
-| `GET /api/reports/daily-inbound?date=2026-12-24` | Đã đăng nhập | Xem báo cáo, có thể lọc thêm `warehouseId`, `productId` |
+| `GET /api/reports/daily-inbound?from=2026-12-01&to=2026-12-24` | Đã đăng nhập | Xem báo cáo, `from` và `to` tính cả hai đầu và có thể bỏ trống. Lọc thêm được `warehouseId`, `productId` |
 | `POST /api/reports/daily-inbound?date=2026-12-24` | ADMIN | Tạo lại báo cáo của một ngày |
 
 - Mỗi lần chạy thay toàn bộ dòng của ngày đó nên chạy lại không bị cộng trùng.
@@ -351,20 +351,22 @@ Cách so khớp filter:
 - Filter theo id, enum, giá: so khớp chính xác / theo khoảng
 - `expiryBefore=yyyy-MM-dd` (inventory lot): hạn sử dụng **trước** ngày này (không tính ngày đó), dùng để tìm lô sắp hết hạn. Lô không có hạn sử dụng không bao giờ khớp
 - `productCode`, `warehouseCode`: tìm theo **tiền tố** (`productCode=SEED` khớp `SEED-001`, `productCode=001` không khớp). Nhờ vậy MySQL dùng được unique index của cột mã
+- `search` (danh mục): một ô tìm chung. Khớp **tiền tố** mã hoặc khớp "chứa" với các cột: product `name`, warehouse `name`/`location`, supplier `name`/`phone`/`email`, category `name`/`description`
+- `from`, `to`: tính cả hai đầu, có thể chỉ gửi một đầu
 - Các filter text còn lại (`name`, `description`, `location`, `phone`, `email`, `address`): tìm "chứa"
 - Không phân biệt hoa thường và không phân biệt dấu (`ha noi` khớp `Hà Nội`): dựa vào collation mặc định của MySQL `utf8mb4_0900_ai_ci`, không dùng `lower()`
 - Ký tự `%` và `_` trong giá trị filter được hiểu đúng nghĩa đen, không phải wildcard
 
 | Endpoint | Filter | Sort mặc định |
 |---|---|---|
-| `/categories` | `name`, `description` | `createdAt,desc` |
-| `/products` | `name`, `productCode`, `categoryId`, `priceFrom`, `priceTo` | `createdAt,desc` |
-| `/warehouses` | `warehouseCode`, `name`, `location` | `createdAt,desc` |
-| `/suppliers` | `name`, `phone`, `email`, `address` | `createdAt,desc` |
-| `/purchase-orders` | `status` (`PENDING`, `RECEIVING`, `RECEIVED`), `supplierId`, `warehouseId` | `createdAt,desc` |
+| `/categories` | `search`, `name`, `description` | `createdAt,desc` |
+| `/products` | `search`, `name`, `productCode`, `categoryId`, `priceFrom`, `priceTo` | `createdAt,desc` |
+| `/warehouses` | `search`, `warehouseCode`, `name`, `location` | `createdAt,desc` |
+| `/suppliers` | `search`, `name`, `phone`, `email`, `address` | `createdAt,desc` |
+| `/purchase-orders` | `status` (`PENDING`, `RECEIVING`, `RECEIVED`), `supplierId`, `warehouseId`, `from`, `to` (ngày tạo đơn) | `createdAt,desc` |
 | `/inventory` | `warehouseId`, `productId` | `updatedAt,desc` |
 | `/inventory-lots` | `warehouseId`, `productId`, `lotNumber` (tiền tố), `expiryBefore` | `expiryDate,asc` rồi `id,asc` (lô không có hạn xếp cuối) |
-| `/stock-movements` | `warehouseId`, `productId`, `lotId`, `movementType` (`IN`, `OUT`) | `createdAt,desc` |
+| `/stock-movements` | `warehouseId`, `productId`, `lotId`, `movementType` (`IN`, `OUT`), `from`, `to` | `createdAt,desc` |
 
 Giá trị enum sai (vd `status=FOO`) trả về 400 với `detail` chỉ ra field.
 
@@ -430,7 +432,7 @@ Response có thêm `createdAt`, `createdBy`.
 
 | Method | Endpoint | Mô tả |
 |---|---|---|
-| GET | `/purchase-orders?status=&supplierId=&warehouseId=` | Danh sách đơn nhập, có phân trang |
+| GET | `/purchase-orders?status=&supplierId=&warehouseId=&from=&to=` | Danh sách đơn nhập, có phân trang |
 | GET | `/purchase-orders/{id}` | Chi tiết đơn nhập |
 | POST | `/purchase-orders` | Tạo đơn nhập (có thể kèm items) |
 | POST | `/purchase-orders/{id}/items` | Thêm item vào đơn |

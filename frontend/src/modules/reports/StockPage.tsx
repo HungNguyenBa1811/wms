@@ -1,6 +1,5 @@
 import { useLoaderData } from 'react-router'
-import { RecordFilters, RecordLink, warehouses } from '~/modules/catalog'
-import { productFilter } from './filters'
+import { catalogPath, productFilter, RecordFilters, warehouses } from '~/modules/catalog'
 import { count, share, sum } from './numbers'
 import { ReportHeading } from './ReportHeading'
 import type { stockRoute } from './routes'
@@ -23,7 +22,8 @@ export function StockPage() {
         figures={['Quantity', 'Products', 'Lots', 'Share']}
         rows={data.map((row) => ({
           id: row.warehouseId,
-          name: <RecordLink resource={warehouses} id={row.warehouseId} names={names} />,
+          name: names[row.warehouseId],
+          to: catalogPath(warehouses, row.warehouseId),
           figures: [
             count(row.totalQuantity),
             count(row.productCount),

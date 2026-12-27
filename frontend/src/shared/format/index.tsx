@@ -1,1 +1,1 @@
-export { formatDate, formatDateTime, formatMoney, localDay } from './format'
+export { dayOf, formatDate, formatDateTime, formatMoney, localDay } from './format'

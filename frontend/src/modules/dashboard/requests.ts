@@ -28,7 +28,7 @@ export async function loadDashboard(request: Request): Promise<DashboardData> {
   ])
   const [productNames, supplierNames] = await Promise.all([
     lookupLabels(products, [...dueSoonLots.rows, ...movements.rows].map((row) => row.productId), request),
-    lookupLabels(suppliers, pending.rows.map((order) => order.supplierId), request),
+    lookupLabels(suppliers, [...pending.rows, ...receiving.rows].map((order) => order.supplierId), request),
   ])
   const names = { ...productNames, ...supplierNames }
   return { pending, receiving, expired: expiredLots, dueSoon: dueSoonLots, movements, inbound, stockExpiry, names }

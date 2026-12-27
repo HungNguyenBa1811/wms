@@ -1,6 +1,6 @@
 export { RecordFilters } from './RecordFilters'
 export { RecordLink } from './RecordLink'
 export { loadNames, lookupLabels } from './requests'
-export { products, suppliers, warehouses } from './resources'
+export { catalogPath, productFilter, products, supplierFilter, suppliers, warehouseFilter, warehouses } from './resources'
 export { catalogLinks, catalogRoute } from './routes'
-export type { CatalogField, Names } from './types'
+export type { Filter, Names } from './types'

@@ -9,7 +9,7 @@ import lombok.Setter;
 @Getter
 @Setter
 public class ProductSearchRequest {
-    private String name, productCode, categoryId;
+    private String search, name, productCode, categoryId;
 
     @PositiveOrZero(message = "priceFrom must be greater than or equal to 0")
     private BigDecimal priceFrom;

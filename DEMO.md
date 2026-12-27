@@ -73,7 +73,7 @@ Inventory cần khởi động xong trước lần gửi thứ ba. Nếu máy ch
 
 ## 6. Báo cáo ngày
 
-`ADMIN` gọi `POST /reports/daily-inbound?date=<hôm nay>`, rồi `GET` cùng đường dẫn và lọc theo kho. Kết quả có một dòng, tổng 121 từ năm biến động. Bình thường Quartz tạo báo cáo của hôm trước lúc 01:00.
+`ADMIN` gọi `POST /reports/daily-inbound?date=<hôm nay>`, rồi `GET /reports/daily-inbound?from=<hôm nay>&to=<hôm nay>` và lọc theo kho. Kết quả có một dòng, tổng 121 từ năm biến động. Bình thường Quartz tạo báo cáo của hôm trước lúc 01:00.
 
 ## Câu hỏi cho mentor
 

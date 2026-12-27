@@ -13,6 +13,10 @@ public class SupplierSpecification {
     public static Specification<SupplierEntity> search(SupplierSearchRequest request) {
         return Specification.allOf(
                 notDeleted(),
+                Specification.anyOf(
+                        contains("name", request.getSearch()),
+                        contains("phone", request.getSearch()),
+                        contains("email", request.getSearch())),
                 contains("name", request.getName()),
                 contains("phone", request.getPhone()),
                 contains("email", request.getEmail()),

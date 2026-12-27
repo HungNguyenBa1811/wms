@@ -1,10 +1,11 @@
 import { redirect } from 'react-router'
-import { loadNames } from '~/modules/catalog'
+import { loadNames, productFilter, warehouseFilter } from '~/modules/catalog'
 import type { StockMovement } from '~/modules/inventory'
 import { api, ApiError, apiText, loadPage } from '~/shared/api'
+import type { Period } from '~/shared/filters'
 import { fieldFailure, toFormFailure, type FormFailure } from '~/shared/forms'
-import { eachDay, productFilter, readPeriod, recentPeriod, warehouseFilter } from './filters'
-import type { DailyInbound, ExpirySummary, InboundSummary, Period, StockSummary, SupplierPerformance } from './types'
+import { eachDay, readPeriod, recentPeriod } from './filters'
+import type { DailyInbound, ExpirySummary, InboundSummary, StockSummary, SupplierPerformance } from './types'
 
 const references = [warehouseFilter, productFilter]
 
@@ -23,7 +24,7 @@ export async function generateDailyInbound(path: string, request: Request): Prom
   } catch (error) {
     return toFormFailure(error, 'The report may have been generated. Generating it again is safe.')
   }
-  return redirect(`${path}?${query}`)
+  return redirect(`${path}?${new URLSearchParams({ from: date, to: date })}`)
 }
 
 const summarize = (query: Record<string, string>, request: Request) =>

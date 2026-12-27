@@ -1,7 +1,7 @@
 import { useLoaderData } from 'react-router'
-import { products, RecordFilters, RecordLink, warehouses } from '~/modules/catalog'
+import { catalogPath, productFilter, products, RecordFilters, warehouseFilter, warehouses } from '~/modules/catalog'
 import { formatDate } from '~/shared/format'
-import { checkPeriod, periodFilters, productFilter, warehouseFilter } from './filters'
+import { periodFilter } from './filters'
 import { InboundChart } from './InboundChart'
 import { count, share, sum } from './numbers'
 import { ReportHeading } from './ReportHeading'
@@ -9,7 +9,7 @@ import type { inboundRoute } from './routes'
 import { SummaryTable } from './SummaryTable'
 import type { InboundSummary } from './types'
 
-const filters = [...periodFilters, warehouseFilter, productFilter]
+const filters = [periodFilter, warehouseFilter, productFilter]
 const columns = ['Quantity', 'Receipt lines', 'Share']
 const empty = 'Nothing was received in this period'
 
@@ -28,7 +28,7 @@ export function InboundPage() {
       <ReportHeading title="Inbound trend">
         {`${count(total)} units in ${count(lines)} receipt lines, ${formatDate(period.from)} to ${formatDate(period.to)}.`}
       </ReportHeading>
-      <RecordFilters filters={filters} check={checkPeriod} names={names} defaults={period} />
+      <RecordFilters filters={filters} names={names} defaultPeriod={period} />
       <InboundChart days={data.byDay} />
       <details className="mt-4">
         <summary className="w-fit cursor-pointer rounded-sm text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
@@ -55,7 +55,8 @@ export function InboundPage() {
             figures={columns}
             rows={data.byWarehouse.map((row) => ({
               id: row.key,
-              name: <RecordLink resource={warehouses} id={row.key} names={names} />,
+              name: names[row.key],
+              to: catalogPath(warehouses, row.key),
               figures: figures(row),
             }))}
             empty={empty}
@@ -69,7 +70,8 @@ export function InboundPage() {
             figures={columns}
             rows={data.byProduct.map((row) => ({
               id: row.key,
-              name: <RecordLink resource={products} id={row.key} names={names} />,
+              name: names[row.key],
+              to: catalogPath(products, row.key),
               figures: figures(row),
             }))}
             empty={empty}

@@ -3,14 +3,11 @@ import { dueSoon, expired, formatExpiry, inventoryLotsRoute, lotsPath, Quantity 
 import { ordersPath, purchaseOrdersRoute } from '~/modules/purchase-orders'
 import { ExpiryChart, expiryRoute, InboundChart, inboundRoute, movementsRoute } from '~/modules/reports'
 import { formatDateTime } from '~/shared/format'
-import { TextLink } from '~/shared/navigation'
-import { TableCell, TableRow } from '~/shared/ui'
 import { AttentionList } from './AttentionList'
 import { DashboardCard } from './DashboardCard'
 import { PanelCard } from './PanelCard'
 import type { dashboardRoute } from './routes'
 
-const wrap = 'min-w-28 py-2 wrap-anywhere whitespace-normal'
 const orderPath = (id: string) => `${purchaseOrdersRoute.path}/${id}`
 const lotPath = (id: string) => `${inventoryLotsRoute.path}/${id}`
 
@@ -53,65 +50,63 @@ export function DashboardPage() {
           title="Lots to use first"
           viewAll={dueSoonPath}
           panel={data.dueSoon}
-          columns={['Lot', 'Product', 'Expiry date', 'Quantity']}
+          name="Product and lot"
+          columns={[{ label: 'Expiry date' }, { label: 'Quantity', numeric: true }]}
           empty="No lots are due in the next 30 days"
-        >
-          {(lot) => (
-            <TableRow key={lot.id}>
-              <TableCell className={wrap}><TextLink to={lotPath(lot.id)}>{lot.lotNumber}</TextLink></TableCell>
-              <TableCell className={wrap}>{names[lot.productId]}</TableCell>
-              <TableCell>{formatExpiry(lot.expiryDate)}</TableCell>
-              <TableCell className="text-right">{lot.quantity.toLocaleString('en-GB')}</TableCell>
-            </TableRow>
-          )}
-        </PanelCard>
+          itemOf={(lot) => ({
+            id: lot.id,
+            title: names[lot.productId],
+            note: `Lot ${lot.lotNumber}`,
+            to: lotPath(lot.id),
+            cells: [formatExpiry(lot.expiryDate), lot.quantity.toLocaleString('en-GB')],
+          })}
+        />
         <PanelCard
           title="Oldest pending orders"
           viewAll={pendingPath}
           panel={data.pending}
-          columns={['Order ID', 'Supplier', 'Created']}
+          name="Supplier and order"
+          columns={[{ label: 'Created' }]}
           empty="No pending orders"
-        >
-          {(order) => (
-            <TableRow key={order.id}>
-              <TableCell className={wrap}><TextLink to={orderPath(order.id)}>{order.id}</TextLink></TableCell>
-              <TableCell className={wrap}>{names[order.supplierId]}</TableCell>
-              <TableCell>{formatDateTime(order.createdAt)}</TableCell>
-            </TableRow>
-          )}
-        </PanelCard>
+          itemOf={(order) => ({
+            id: order.id,
+            title: names[order.supplierId],
+            note: order.id,
+            to: orderPath(order.id),
+            cells: [formatDateTime(order.createdAt)],
+          })}
+        />
         <PanelCard
           title="Unconfirmed receipts"
           viewAll={receivingPath}
           panel={data.receiving}
-          columns={['Order ID', 'Next retry', 'Last error']}
+          name="Supplier and order"
+          columns={[{ label: 'Next retry' }, { label: 'Last error' }]}
           empty="Every receipt is confirmed"
-        >
-          {(order) => (
-            <TableRow key={order.id}>
-              <TableCell className={wrap}><TextLink to={orderPath(order.id)}>{order.id}</TextLink></TableCell>
-              <TableCell>{order.nextRetryAt ? formatDateTime(order.nextRetryAt) : 'Needs an admin'}</TableCell>
-              <TableCell className={wrap}>{order.lastError ?? '—'}</TableCell>
-            </TableRow>
-          )}
-        </PanelCard>
+          itemOf={(order) => ({
+            id: order.id,
+            title: names[order.supplierId],
+            note: order.id,
+            to: orderPath(order.id),
+            cells: [order.nextRetryAt ? formatDateTime(order.nextRetryAt) : 'Needs an admin', order.lastError ?? '—'],
+          })}
+        />
         <PanelCard
           title="Latest stock movements"
           className="@4xl:col-span-2"
           viewAll={movementsRoute.path}
           panel={data.movements}
-          columns={['Lot', 'Product', 'Date', 'Quantity']}
+          name="Product and lot"
+          columns={[{ label: 'Date' }, { label: 'Quantity', numeric: true }]}
           empty="No stock movements yet"
-        >
-          {(movement) => (
-            <TableRow key={movement.id}>
-              <TableCell className={wrap}><TextLink to={lotPath(movement.lotId)}>{movement.lotNumber}</TextLink></TableCell>
-              <TableCell className={wrap}>{names[movement.productId]}</TableCell>
-              <TableCell>{formatDateTime(movement.createdAt)}</TableCell>
-              <TableCell className="text-right"><Quantity movement={movement} /></TableCell>
-            </TableRow>
-          )}
-        </PanelCard>
+          itemOf={(movement) => ({
+            id: movement.id,
+            title: names[movement.productId],
+            note: `Lot ${movement.lotNumber}`,
+            to: lotPath(movement.lotId),
+            cells: [formatDateTime(movement.createdAt), <Quantity key="quantity" movement={movement} />],
+          })}
+        />
       </div>
     </div>
   )

@@ -1,9 +1,7 @@
 import { useLoaderData } from 'react-router'
-import { RecordFilters } from '~/modules/catalog'
+import { RecordFilters, warehouseFilter } from '~/modules/catalog'
 import { expired, lotsPath } from '~/modules/inventory'
-import { TextLink } from '~/shared/navigation'
 import { ExpiryChart } from './ExpiryChart'
-import { warehouseFilter } from './filters'
 import { bucketLabels, count, share, sum } from './numbers'
 import { ReportHeading } from './ReportHeading'
 import type { expiryRoute } from './routes'
@@ -13,6 +11,7 @@ const filters = [warehouseFilter]
 
 export function ExpiryPage() {
   const { data, warehouseId, names } = useLoaderData<typeof expiryRoute.loader>()
+  const expiredPath = lotsPath(expired()) + (warehouseId && `&warehouseId=${warehouseId}`)
   const quantity = sum(data, (row) => row.totalQuantity)
   const lots = sum(data, (row) => row.lotCount)
 
@@ -30,12 +29,8 @@ export function ExpiryPage() {
           figures={['Quantity', 'Lots', 'Share']}
           rows={data.map((row) => ({
             id: row.bucket,
-            name:
-              row.bucket === 'EXPIRED' && row.lotCount > 0 && !warehouseId ? (
-                <TextLink to={lotsPath(expired())}>{bucketLabels[row.bucket]}</TextLink>
-              ) : (
-                bucketLabels[row.bucket]
-              ),
+            name: bucketLabels[row.bucket],
+            to: row.bucket === 'EXPIRED' && row.lotCount > 0 ? expiredPath : undefined,
             figures: [count(row.totalQuantity), count(row.lotCount), share(row.totalQuantity, quantity)],
           }))}
           total={[count(quantity), count(lots), '']}
