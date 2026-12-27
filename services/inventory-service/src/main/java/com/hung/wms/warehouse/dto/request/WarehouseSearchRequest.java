@@ -6,5 +6,5 @@ import lombok.Setter;
 @Getter
 @Setter
 public class WarehouseSearchRequest {
-    private String warehouseCode, name, location;
+    private String search, warehouseCode, name, location;
 }

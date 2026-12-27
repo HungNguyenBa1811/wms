@@ -9,6 +9,6 @@ import org.springframework.format.annotation.DateTimeFormat;
 @Setter
 public class DailyInboundReportSearchRequest {
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-    private LocalDate date;
+    private LocalDate from, to;
     private String warehouseId, productId;
 }

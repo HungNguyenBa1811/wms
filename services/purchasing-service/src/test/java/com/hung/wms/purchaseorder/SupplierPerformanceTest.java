@@ -49,6 +49,30 @@ class SupplierPerformanceTest {
                 .andExpect(jsonPath("$[1].averageLeadTimeHours").value(15.0));
     }
 
+    @Test
+    void ordersCanBeLimitedToTheDaysTheyWereCreated() throws Exception {
+        supplier("s-1", "Small");
+        order("o-1", "s-1", LocalDateTime.of(2026, 12, 19, 23, 59, 59), null, 1);
+        order("o-2", "s-1", LocalDateTime.of(2026, 12, 20, 0, 0), null, 1);
+        order("o-3", "s-1", LocalDateTime.of(2026, 12, 21, 23, 59, 59), null, 1);
+        order("o-4", "s-1", LocalDateTime.of(2026, 12, 22, 0, 0), null, 1);
+
+        mockMvc.perform(get("/api/purchase-orders").param("supplierId", "s-1").param("from", "2026-12-20").param("to", "2026-12-21"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].id", contains("o-3", "o-2")));
+    }
+
+    @Test
+    void oneSearchLooksAtTheNamePhoneAndEmailOfASupplier() throws Exception {
+        supplier("s-1", "Acme");
+        supplier("s-2", "Other");
+        jdbc.update("UPDATE suppliers SET phone = '0901234567', email = 'sales@acme.test' WHERE id = 's-1'");
+
+        for (String search : new String[]{"cme", "123456", "sales@"})
+            mockMvc.perform(get("/api/suppliers").param("search", search)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content[*].id", contains("s-1")));
+    }
+
     private void supplier(String id, String name) {
         jdbc.update("INSERT INTO suppliers (id, name, is_deleted, created_at) VALUES (?, ?, FALSE, NOW())", id, name);
     }

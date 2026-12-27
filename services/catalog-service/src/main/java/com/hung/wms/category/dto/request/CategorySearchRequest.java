@@ -6,5 +6,5 @@ import lombok.Setter;
 @Getter
 @Setter
 public class CategorySearchRequest {
-    private String name, description;
+    private String search, name, description;
 }

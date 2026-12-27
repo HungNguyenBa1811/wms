@@ -2,6 +2,7 @@ package com.hung.wms.common.repository.specification;
 
 import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Root;
+import java.time.LocalDate;
 import org.springframework.data.jpa.domain.Specification;
 
 /** A null or blank value means no filter. */
@@ -41,6 +42,13 @@ public final class SpecificationUtils {
     public static <T, Y extends Comparable<? super Y>> Specification<T> lessThan(String field, Y value) {
         if (value == null) return Specification.unrestricted();
         return (root, query, cb) -> cb.lessThan(path(root, field), value);
+    }
+
+    /** Both days are included. */
+    public static <T> Specification<T> betweenDays(String field, LocalDate from, LocalDate to) {
+        return Specification.allOf(
+                range(field, from == null ? null : from.atStartOfDay(), null),
+                lessThan(field, to == null ? null : to.plusDays(1).atStartOfDay()));
     }
 
     private static boolean isBlank(String value) {

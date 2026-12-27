@@ -16,6 +16,9 @@ public class ProductSpecification {
     public static Specification<ProductEntity> search(ProductSearchRequest request) {
         return Specification.allOf(
                 notDeleted(),
+                Specification.anyOf(
+                        startsWith("productCode", request.getSearch()),
+                        contains("name", request.getSearch())),
                 contains("name", request.getName()),
                 startsWith("productCode", request.getProductCode()),
                 equal("category.id", request.getCategoryId()),

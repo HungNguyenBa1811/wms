@@ -14,6 +14,10 @@ public class WarehouseSpecification {
     public static Specification<WarehouseEntity> search(WarehouseSearchRequest request) {
         return Specification.allOf(
                 notDeleted(),
+                Specification.anyOf(
+                        startsWith("warehouseCode", request.getSearch()),
+                        contains("name", request.getSearch()),
+                        contains("location", request.getSearch())),
                 startsWith("warehouseCode", request.getWarehouseCode()),
                 contains("name", request.getName()),
                 contains("location", request.getLocation())

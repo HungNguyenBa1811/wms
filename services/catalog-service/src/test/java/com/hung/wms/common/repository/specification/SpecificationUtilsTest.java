@@ -2,8 +2,10 @@ package com.hung.wms.common.repository.specification;
 
 import com.hung.wms.category.entity.CategoryEntity;
 import com.hung.wms.category.repository.CategoryRepository;
+import com.hung.wms.product.dto.request.ProductSearchRequest;
 import com.hung.wms.product.entity.ProductEntity;
 import com.hung.wms.product.repository.ProductRepository;
+import com.hung.wms.product.repository.specification.ProductSpecification;
 import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,6 +52,25 @@ class SpecificationUtilsTest {
                 SpecificationUtils.range("price", null, null),
                 SpecificationUtils.lessThan("price", null))))
                 .containsExactlyInAnyOrder("SPEC-001", "SPEC-002", "XSPEC-003");
+    }
+
+    @Test
+    @DisplayName("search: đầu mã hoặc một phần tên, vẫn kết hợp với filter khác và bỏ dòng đã xóa")
+    void searchMatchesCodeOrName() {
+        assertThat(codes(ProductSpecification.search(search("SPEC-00")))).containsExactlyInAnyOrder("SPEC-001", "SPEC-002");
+        assertThat(codes(ProductSpecification.search(search("milk")))).containsExactly("SPEC-001");
+        assertThat(codes(ProductSpecification.search(search("001")))).isEmpty();
+
+        ProductSearchRequest other = search("SPEC-00");
+        other.setPriceFrom(new BigDecimal("15"));
+        assertThat(codes(ProductSpecification.search(other))).containsExactly("SPEC-002");
+    }
+
+    private ProductSearchRequest search(String text) {
+        ProductSearchRequest request = new ProductSearchRequest();
+        request.setSearch(text);
+        request.setCategoryId(category.getId());
+        return request;
     }
 
     @Test

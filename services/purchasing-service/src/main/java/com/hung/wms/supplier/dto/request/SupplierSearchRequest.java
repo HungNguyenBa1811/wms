@@ -6,5 +6,5 @@ import lombok.Setter;
 @Getter
 @Setter
 public class SupplierSearchRequest {
-    private String name, phone, email, address;
+    private String search, name, phone, email, address;
 }
