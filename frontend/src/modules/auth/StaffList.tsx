@@ -12,7 +12,7 @@ export function StaffList({ staff, error }: { staff?: Page<User>; error?: string
     <section className="min-w-0">
       <h2 className="mt-0 mb-1 text-lg font-semibold">Staff accounts</h2>
       <p className="mt-0 mb-4 text-sm text-muted-foreground">
-        A locked account cannot sign in. Someone who is already signed in stays signed in until their session expires.
+        A locked account cannot sign in, but anyone already signed in stays so until their session expires.
       </p>
       {error && (
         <p role="alert">

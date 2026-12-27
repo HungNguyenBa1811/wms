@@ -52,7 +52,7 @@ export const products: Resource = {
       'Change every field later, including the code',
       'Delete a product once it has no stock and no open order',
     ],
-    cannot: ['Reuse a product code, even from a deleted product', 'Set stock here: it comes in by receiving an order'],
+    cannot: ['Reuse a product code, even from a deleted product', 'Set stock directly, because it only comes in by receiving an order'],
   },
   labelOf: (record) => `${record.name} (${record.productCode})`,
 }
@@ -90,7 +90,7 @@ export const suppliers: Resource = {
     {
       name: 'phone',
       label: 'Phone',
-      hint: '8-15 digits, optionally starting with +',
+      hint: 'Use 8-15 digits, optionally starting with +',
       permanent: true,
       input: { type: 'tel' },
       check: (value) => (/^\+?[0-9]{8,15}$/.test(value) ? undefined : 'Use 8-15 digits, optionally starting with +'),

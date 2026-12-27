@@ -1,6 +1,6 @@
 import { createMemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { setToken } from '~/shared/api'
+import { setToken } from '~/shared/token'
 import { fresh, makeToken, pageOf, stubApi, stubStorage, type Reply } from '~/test/browser'
 import { catalogRoute } from './routes'
 
@@ -111,10 +111,10 @@ test('deletes and returns to the filtered list, or shows why it cannot', async (
     'GET /categories': [200, pageOf([])],
   }
   stubApi(replies)
-  const router = await open('/catalog/categories/c1?name=To')
+  const router = await open('/catalog/categories/c1?name=To&back=/inventory-lots/l1')
   await submit(router, 'delete')
   expect(failure(router).message).toContain('still has products')
-  expect(address(router)).toBe('/catalog/categories/c1?name=To')
+  expect(address(router)).toBe('/catalog/categories/c1?name=To&back=/inventory-lots/l1')
 
   replies['DELETE /categories/c1'] = [204]
   await submit(router, 'delete')

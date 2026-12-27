@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { stubFetch, stubStorage } from '~/test/browser'
-import { api, getToken, loadPage, setToken } from './client'
+import { makeToken, pageOf, stubFetch, stubStorage } from '~/test/browser'
+import { getToken, setToken } from '~/shared/token'
+import { api, loadPage } from './client'
 import { ApiError } from './errors'
 
 const failure = (promise: Promise<unknown>) => promise.then(() => expect.unreachable(), (error) => error)
@@ -77,4 +78,13 @@ test('reports an offline request but lets a cancelled one through', async () => 
   })
   expect(await failure(api('/things'))).toMatchObject({ status: 0, outcomeUnknown: true })
   expect(await failure(api('/things', { signal: AbortSignal.abort() }))).toBeInstanceOf(TypeError)
+})
+
+test('asks for the chosen number of rows and leaves a page that no longer exists', async () => {
+  setToken(makeToken({ sub: 'an' }))
+  localStorage.setItem('wms.settings.an', '{"pageSize":50}')
+  const fetch = stubFetch(200, pageOf([], 3, 2))
+  const response = await failure(loadPage('/things', new Request('http://app/things?name=a&page=3')))
+  expect(fetch.mock.calls[0][0]).toBe('/api/things?name=a&page=3&size=50')
+  expect(response.headers.get('Location')).toBe('/things?name=a&page=1')
 })

@@ -3,17 +3,18 @@ import { dueSoon, expired, formatExpiry, inventoryLotsRoute, lotsPath, Quantity 
 import { ordersPath, purchaseOrdersRoute } from '~/modules/purchase-orders'
 import { ExpiryChart, expiryRoute, InboundChart, inboundRoute, movementsRoute } from '~/modules/reports'
 import { formatDateTime } from '~/shared/format'
+import { useLinkFromHere } from '~/shared/navigation'
 import { AttentionList } from './AttentionList'
 import { DashboardCard } from './DashboardCard'
 import { PanelCard } from './PanelCard'
 import type { dashboardRoute } from './routes'
 
-const orderPath = (id: string) => `${purchaseOrdersRoute.path}/${id}`
-const lotPath = (id: string) => `${inventoryLotsRoute.path}/${id}`
-
 export function DashboardPage() {
   const data = useLoaderData<typeof dashboardRoute.loader>()
   const { names } = data
+  const linkFromHere = useLinkFromHere()
+  const orderPath = (id: string) => linkFromHere(`${purchaseOrdersRoute.path}/${id}`)
+  const lotPath = (id: string) => linkFromHere(`${inventoryLotsRoute.path}/${id}`)
   const pendingPath = ordersPath('PENDING')
   const receivingPath = ordersPath('RECEIVING')
   const expiredPath = lotsPath(expired())

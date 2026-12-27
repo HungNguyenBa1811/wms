@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from 'vitest'
-import { setToken } from '~/shared/api'
+import { setToken } from '~/shared/token'
 import { makeToken, stubStorage } from '~/test/browser'
 import { findCurrent, getSections } from './navigation'
 

@@ -2,6 +2,7 @@ import { redirect } from 'react-router'
 import { isAdmin } from '~/modules/auth'
 import { api, ApiError, loadPage, type Page } from '~/shared/api'
 import { fieldFailure, toFormFailure, type FormFailure, type OptionPage } from '~/shared/forms'
+import { withoutBack } from '~/shared/navigation'
 import { catalogPath, checkField } from './resources'
 import type { CatalogField, CatalogRecord, ListData, Names, RecordData, Resource } from './types'
 
@@ -9,13 +10,7 @@ const OPTIONS_PER_PAGE = 20
 
 export async function loadList(resource: Resource, request: Request): Promise<ListData> {
   const page = await loadPage<CatalogRecord>(resource.path, request)
-  const url = new URL(request.url)
-  const lastPage = Math.max(page.totalPages - 1, 0)
-  if (page.page > lastPage) {
-    url.searchParams.set('page', String(lastPage))
-    throw redirect(url.pathname + url.search)
-  }
-  const filters = Object.fromEntries(url.searchParams)
+  const filters = Object.fromEntries(new URL(request.url).searchParams)
   const names = {
     ...(await loadNames(resource.fields, page.content, request)),
     ...(await loadNames(resource.filters, [filters], request)),
@@ -97,7 +92,7 @@ export async function deleteRecord(resource: Resource, request: Request, id: str
   } catch (error) {
     return toFormFailure(error, `The ${resource.singular} may have been deleted. Check the list before trying again.`)
   }
-  return redirect(catalogPath(resource) + new URL(request.url).search)
+  return redirect(catalogPath(resource) + withoutBack(new URL(request.url).search))
 }
 
 const recordPath = (resource: Resource, id: string) => `${resource.path}/${encodeURIComponent(id)}`

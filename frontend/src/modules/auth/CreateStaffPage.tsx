@@ -37,7 +37,7 @@ function CreateStaffForm() {
         label="Username"
         name="username"
         autoComplete="off"
-        hint="3-50 letters, digits, dots, underscores or hyphens"
+        hint="Use 3-50 letters, digits, dots, underscores or hyphens"
         error={failure?.fields.username}
       />
       <Field label="Email" name="email" type="email" autoComplete="off" error={failure?.fields.email} />
@@ -46,7 +46,7 @@ function CreateStaffForm() {
         name="password"
         type="password"
         autoComplete="new-password"
-        hint="At least 8 characters. Staff can change it after signing in."
+        hint="Use at least 8 characters, which staff can change after signing in"
         error={failure?.fields.password}
       />
       <Field

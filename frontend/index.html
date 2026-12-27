@@ -6,7 +6,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>WMS</title>
     <script>
-      if (localStorage.getItem('wms.theme') === 'light') document.documentElement.classList.remove('dark')
+      const theme = localStorage.getItem('wms.theme')
+      if (theme === 'light' || (theme === 'system' && !matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.classList.remove('dark')
+      }
     </script>
   </head>
   <body>

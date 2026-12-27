@@ -21,3 +21,12 @@ export { LinkButton } from './link-button'
 export { Popover, PopoverContent, PopoverTrigger } from './popover'
 export { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select'
 export { Table, TableBody, TableCaption, TableCell, TableFooter, TableHead, TableHeader, TableRow } from './table'
+export {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLink,
+  DropdownMenuTrigger,
+} from './dropdown-menu'
+export { SegmentedControl } from './segmented-control'
+export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './tooltip'

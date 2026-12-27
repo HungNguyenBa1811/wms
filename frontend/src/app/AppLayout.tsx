@@ -1,8 +1,10 @@
 import { cn } from 'cn'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Outlet, useLoaderData, useLocation, useNavigate } from 'react-router'
 import { loginRoute, signOut, type requireAuth } from '~/modules/auth'
 import { dashboardRoute } from '~/modules/dashboard'
+import { applySettings } from '~/shared/settings'
+import { TooltipProvider } from '~/shared/ui'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 
@@ -18,6 +20,13 @@ export function AppLayout() {
   const [openOn, setOpenOn] = useState(() => ({ dashboard: isWide(), other: false }))
   const area = pathname === dashboardRoute.path ? 'dashboard' : 'other'
   const open = openOn[area]
+
+  useLayoutEffect(() => {
+    applySettings()
+    const device = matchMedia('(prefers-color-scheme: dark)')
+    device.addEventListener('change', applySettings)
+    return () => device.removeEventListener('change', applySettings)
+  }, [username])
 
   useEffect(() => {
     main.current?.scrollTo(0, 0)
@@ -38,24 +47,32 @@ export function AppLayout() {
   }
 
   return (
-    <div className="flex h-dvh flex-col bg-sidebar">
-      <Topbar username={username} sidebarId={sidebarId} sidebarOpen={open} onToggle={() => setOpen(!open)} />
-      <div className="relative flex min-h-0 flex-1">
-        <Sidebar id={sidebarId} open={open} onNavigate={closeOverlay} onSignOut={logout} />
-        <div
-          className={cn(
-            'absolute inset-0 z-10 bg-black/60 transition-opacity duration-250 motion-reduce:transition-none md:hidden',
-            !open && 'pointer-events-none opacity-0',
-          )}
-          onClick={() => setOpen(false)}
+    <TooltipProvider delay={200}>
+      <div className="flex h-dvh flex-col bg-sidebar">
+        <Topbar
+          username={username}
+          sidebarId={sidebarId}
+          sidebarOpen={open}
+          onToggle={() => setOpen(!open)}
+          onSignOut={logout}
         />
-        <main
-          ref={main}
-          className="min-w-0 flex-1 overflow-y-auto rounded-tl-3xl bg-background px-4 py-7 tabular-nums md:p-[clamp(2rem,3.5vw,4.25rem)]"
-        >
-          <Outlet />
-        </main>
+        <div className="relative flex min-h-0 flex-1">
+          <Sidebar id={sidebarId} open={open} onNavigate={closeOverlay} />
+          <div
+            className={cn(
+              'absolute inset-0 z-10 bg-black/60 transition-opacity duration-250 motion-reduce:transition-none md:hidden',
+              !open && 'pointer-events-none opacity-0',
+            )}
+            onClick={() => setOpen(false)}
+          />
+          <main
+            ref={main}
+            className="min-w-0 flex-1 overflow-y-auto rounded-tl-3xl bg-background px-4 py-7 tabular-nums md:p-[clamp(2rem,3.5vw,4.25rem)]"
+          >
+            <Outlet />
+          </main>
+        </div>
       </div>
-    </div>
+    </TooltipProvider>
   )
 }

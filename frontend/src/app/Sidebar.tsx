@@ -1,13 +1,12 @@
 import { cn } from 'cn'
 import { Link, NavLink, useLocation } from 'react-router'
-import { Button } from '~/shared/ui'
+import { Tooltip, TooltipContent, TooltipTrigger } from '~/shared/ui'
 import { findCurrent, getSections } from './navigation'
 
 interface SidebarProps {
   id: string
   open: boolean
   onNavigate: () => void
-  onSignOut: () => void
 }
 
 const motion = 'duration-250 ease-out motion-reduce:transition-none'
@@ -27,11 +26,10 @@ function SidebarIcon({ path }: { path: string }) {
   )
 }
 
-export function Sidebar({ id, open, onNavigate, onSignOut }: SidebarProps) {
+export function Sidebar({ id, open, onNavigate }: SidebarProps) {
   const location = useLocation()
   const itemStyle = `flex h-10 w-full items-center justify-start gap-4 overflow-hidden px-3 text-sm ${linkStyle}`
   const labelStyle = cn('whitespace-nowrap transition-opacity', motion, !open && 'opacity-0')
-  const tooltip = (label: string) => (open ? undefined : label)
 
   return (
     // On a narrow screen only the inner panel grows, so it covers the page instead of moving it
@@ -46,20 +44,26 @@ export function Sidebar({ id, open, onNavigate, onSignOut }: SidebarProps) {
       >
         <nav
           aria-label="Main navigation"
-          className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-x-hidden overflow-y-auto px-3 py-2 [scrollbar-color:var(--sidebar-accent)_transparent] [scrollbar-width:thin]"
+          className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-x-hidden overflow-y-auto px-3 pt-2 pb-4 [scrollbar-color:var(--sidebar-accent)_transparent] [scrollbar-width:thin]"
         >
           {getSections().map(({ to, icon, label, children }) => (
             <div key={to}>
-              <NavLink
-                to={to}
-                aria-current={open && children ? 'false' : 'page'}
-                className={itemStyle}
-                title={tooltip(label)}
-                onClick={onNavigate}
-              >
-                <SidebarIcon path={icon} />
-                <span className={labelStyle}>{label}</span>
-              </NavLink>
+              <Tooltip disabled={open}>
+                <TooltipTrigger
+                  render={
+                    <NavLink
+                      to={to}
+                      aria-current={open && children ? 'false' : 'page'}
+                      className={itemStyle}
+                      onClick={onNavigate}
+                    />
+                  }
+                >
+                  <SidebarIcon path={icon} />
+                  <span className={labelStyle}>{label}</span>
+                </TooltipTrigger>
+                <TooltipContent side="right">{label}</TooltipContent>
+              </Tooltip>
               {children && (
                 <div
                   role="group"
@@ -91,18 +95,6 @@ export function Sidebar({ id, open, onNavigate, onSignOut }: SidebarProps) {
             </div>
           ))}
         </nav>
-        <div className="px-3 pt-2 pb-4">
-          <Button
-            type="button"
-            variant="ghost"
-            title={tooltip('Sign out')}
-            className={cn(itemStyle, 'cursor-pointer border-0 dark:hover:bg-sidebar-accent/60')}
-            onClick={onSignOut}
-          >
-            <SidebarIcon path="M14 4h-9a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h9M10 12h12m-5-5 5 5-5 5" />
-            <span className={labelStyle}>Sign out</span>
-          </Button>
-        </div>
       </aside>
     </div>
   )

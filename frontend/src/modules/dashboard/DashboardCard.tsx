@@ -15,7 +15,7 @@ export function DashboardCard({ title, viewAll, error, className, children }: Da
     <Card className={className}>
       <CardHeader>
         <CardTitle><h2 className="m-0 text-base font-semibold">{title}</h2></CardTitle>
-        {viewAll && <CardAction><TextLink to={viewAll} aria-label={`View all: ${title}`}>View all</TextLink></CardAction>}
+        {viewAll && <CardAction><TextLink to={viewAll} aria-label={`View all ${title}`}>View all</TextLink></CardAction>}
       </CardHeader>
       <CardContent>
         {error ? (

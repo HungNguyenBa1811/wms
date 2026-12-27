@@ -29,7 +29,7 @@ Each row is a reviewable milestone. Counts track distinct HTTP method and path p
 | 6 | Reports and the movement export | 4 and a received order for verification | 7 | 7 |
 | **Total** | | | **45** | **38** |
 
-Keep the sidebar short. Use **Dashboard**, **Orders**, **Lots**, **Catalog**, **Reports** and **Account**, with related pages on the second level of each section. Keep the existing URLs for purchase orders and lots. Place **Sign out** at the bottom. Preserve list filters and page numbers when opening a detail page and returning.
+Keep the sidebar short. Use **Dashboard**, **Orders**, **Lots**, **Catalog**, **Reports** and **Account**, with related pages on the second level of each section. Keep the existing URLs for purchase orders and lots. Keep **Change password**, **Settings** and **Sign out** in the account menu of the topbar. Preserve list filters and page numbers when opening a detail page and returning.
 
 ## 1. Session and shared request handling
 

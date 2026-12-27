@@ -5,6 +5,7 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant compact (&:is([data-density=compact] *));
 
 @theme inline {
     --font-heading: var(--font-sans);

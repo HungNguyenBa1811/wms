@@ -28,18 +28,21 @@ Open the URL printed by Vite, usually `http://localhost:5173`. [vite.config.ts](
 
 | Directory | Responsibility |
 | --- | --- |
-| [src/app](src/app) | Route composition, topbar, sidebar, navigation links and error boundaries |
+| [src/app](src/app) | Route composition, topbar, sidebar, navigation links and the error page |
 | [src/modules/dashboard](src/modules/dashboard) | Charts, counts and short lists that link to the other modules |
 | [src/modules/auth](src/modules/auth) | Login, session, route guards and the account screens |
 | [src/modules/catalog](src/modules/catalog) | Products, categories, warehouses and suppliers, built from one set of pages |
 | [src/modules/purchase-orders](src/modules/purchase-orders) | Order list and detail, status display, loaders and order types |
 | [src/modules/inventory](src/modules/inventory) | Inventory lots, lot detail with its movements, expiry rules, loaders and types |
 | [src/modules/reports](src/modules/reports) | Report pages, the quantity chart, period rules and the CSV export |
-| [src/shared/api](src/shared/api) | Gateway client, typed errors, access token storage, paginated requests and the page envelope |
+| [src/modules/settings](src/modules/settings) | The settings page |
+| [src/shared/api](src/shared/api) | Gateway client, typed errors, paginated requests and the page envelope |
 | [src/shared/filters](src/shared/filters) | Search box, choice list and period picker of a filter bar, and the period presets |
 | [src/shared/forms](src/shared/forms) | Labelled fields, the two-column form layout, the searchable record selector, form errors and the mapping from server errors to fields |
 | [src/shared/lists](src/shared/lists) | List heading, the item table, pagination, empty rows and the label and value list of a detail page |
-| [src/shared/navigation](src/shared/navigation) | Text and back links |
+| [src/shared/navigation](src/shared/navigation) | Text links, and back links that return to the page a record was opened from |
+| [src/shared/settings](src/shared/settings) | Theme, rows per page and row height, stored in the browser per account |
+| [src/shared/token](src/shared/token) | Access token storage and the claims in it |
 | [src/shared/format](src/shared/format) | British date, time and money formats |
 | [src/shared/ui](src/shared/ui) | Local shadcn components and their public exports |
 
@@ -72,6 +75,10 @@ Keep barrels small and explicit. Export routes, types and components that caller
 - To filter another page, pass `Filter` entries to `RecordFilters`. A filter is a search box, a record, a choice or a period. Each change applies at once, goes back to the first page and stays in the URL. A period without `empty` is required and shows `defaultPeriod` until the user picks one. Follow [PurchaseOrdersPage.tsx](src/modules/purchase-orders/PurchaseOrdersPage.tsx).
 - Draw a list with `ItemTable`. Lead with the name people recognise and put the code or ID in `note`. A click anywhere on the row opens `to`, so do not add other links to the cells. In a narrow container the same rows become a list.
 - Show a column for each record that a list can be filtered by, so that the result can be checked.
+- When a page outside the list opens a record, wrap the path in `useLinkFromHere`. `RecordLink` already does. `BackLink` on the record then leads back to that page, and otherwise to the list with its filters. A new kind of page needs a name in [back.ts](src/shared/navigation/back.ts).
+- Write a hint or note as one complete sentence without a colon.
+- `loadPage` adds the chosen number of rows and moves to the last page when the requested one no longer exists.
+- An error thrown by a loader opens [ErrorPage](src/app/ErrorPage.tsx) next to the sidebar. Its texts per status are in [errors.ts](src/app/errors.ts).
 - To show the name behind an ID, load it with `lookupLabels` and render `RecordLink`. It falls back to the ID.
 
 ## Use shadcn/ui
