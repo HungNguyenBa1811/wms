@@ -1,6 +1,6 @@
 # WMS frontend
 
-The warehouse UI, in English and Vietnamese, supports a dashboard, sign-in, password changes, staff account creation, master data management, purchase orders and inventory lots with details, and reports. It uses React, React Router, strict TypeScript, Vite, Tailwind CSS, Recharts, React DayPicker, i18next and shadcn/ui with Base UI.
+The warehouse UI, in English and Vietnamese, supports a dashboard, sign-in, password changes, staff account management, master data management, purchase orders and inventory lots with details, and reports. It uses React, React Router, strict TypeScript, Vite, Tailwind CSS, Recharts, React DayPicker, i18next and shadcn/ui with Base UI.
 
 ## Run locally
 
@@ -32,8 +32,8 @@ Open the URL printed by Vite, usually `http://localhost:5173`. [vite.config.ts](
 | [src/modules/dashboard](src/modules/dashboard) | Charts, counts and short lists that link to the other modules |
 | [src/modules/auth](src/modules/auth) | Login, session, route guards and the account screens |
 | [src/modules/catalog](src/modules/catalog) | Products, categories, warehouses and suppliers, built from one set of pages |
-| [src/modules/purchase-orders](src/modules/purchase-orders) | Order list and detail, status display, loaders and order types |
-| [src/modules/inventory](src/modules/inventory) | Inventory lots, lot detail with its movements, expiry rules, loaders and types |
+| [src/modules/purchase-orders](src/modules/purchase-orders) | Order list, detail and forms, receipt recovery, status display and order types |
+| [src/modules/inventory](src/modules/inventory) | Inventory lots, lot and movement details, expiry rules, loaders and types |
 | [src/modules/reports](src/modules/reports) | Report pages, the quantity chart, period rules and the CSV export |
 | [src/modules/settings](src/modules/settings) | The settings page |
 | [src/shared/api](src/shared/api) | Gateway client, typed errors, paginated requests and the page envelope |
@@ -82,6 +82,12 @@ Every text lives in [en.ts](src/shared/i18n/en.ts) and [vi.ts](src/shared/i18n/v
 
 - To pick a record in another form, use `RecordSelect` with a route that returns an `OptionPage`. Each resource already serves one at `/catalog/<resource>/options`.
 - On update the API ignores missing fields and accepts blank ones. The form therefore checks required fields itself and sends a cleared optional field as an empty string. Mark a field `permanent` when the API rejects an empty string.
+
+## Build a form with lines
+
+Follow [lines.ts](src/modules/purchase-orders/lines.ts). Each line has a hidden `line` input with its key, and `lineField` names its other inputs. `toLinesFailure` moves a server error from the position of a line to its key.
+
+## Build a list or detail page
 
 - To filter another page, pass `Filter` entries to `RecordFilters`. A filter is a search box, a record, a choice or a period. Each change applies at once, goes back to the first page and stays in the URL. A period without `empty` is required and shows `defaultPeriod` until the user picks one. Follow [PurchaseOrdersPage.tsx](src/modules/purchase-orders/PurchaseOrdersPage.tsx).
 - Draw a list with `ItemTable`. Lead with the name people recognise and put the code or ID in `note`. A click anywhere on the row opens `to`, so do not add other links to the cells. In a narrow container the same rows become a list. Wrap a paginated one in `ListPage`, which fills the screen, scrolls the rows inside it and keeps the heading, filters and pager in view.

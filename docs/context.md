@@ -1,8 +1,17 @@
 # WMS - Kiến trúc và quá trình tách dịch vụ
 
-*Cập nhật ngày 25/12/2026.*
+*Cập nhật ngày 27/12/2026.*
 
 WMS chạy bốn service nghiệp vụ sau API Gateway. [Sơ đồ hiện tại](db/schema-current.dbml) thể hiện quyền sở hữu dữ liệu. [Hướng dẫn chạy dự án](../README.md) có các cổng và cấu hình local.
+
+## Bổ sung ngày 26-27/12
+
+- **Dữ liệu khi khởi động lại.** Mặc định giữ nguyên, chỉ profile `seed` tạo lại bảng.
+- **Đối soát.** Purchasing gửi cả phiếu sang Inventory để so toàn bộ nội dung, nên một phiếu cũ đến muộn không thể xác nhận nhầm lô khác.
+- **Báo cáo.** Nhập kho, tồn theo kho, tồn theo hạn và nhà cung cấp được tính khi gọi. Biến động kho xuất được ra CSV.
+- **Tài khoản nhân viên.** `ADMIN` khóa, mở khóa và đặt lại mật khẩu.
+- **Frontend.** Giao diện React gọi API qua Gateway, dùng được cho dữ liệu nền, tài khoản, đơn mua hàng, nhận hàng, tồn kho và báo cáo.
+- **Ngôn ngữ.** Mỗi service tự dịch message theo header `Accept-Language`, có tiếng Anh và tiếng Việt. `lastError` của PO được lưu dưới dạng key và tham số để mỗi người đọc nhận đúng ngôn ngữ của mình.
 
 ## Bổ sung ngày 24-25/12
 
@@ -110,6 +119,7 @@ Nếu Inventory xác nhận lô trùng số nhưng khác hạn sử dụng, giao
 | Sau khi tách Catalog, ngày 17/12 | 149 đạt | 26 đạt | 120 request, 198 assertion, 0 lỗi |
 | Sau khi tách Inventory, ngày 17/12 | 153 đạt | 29 đạt | 120 request, 198 assertion, 0 lỗi |
 | Sau khi tách Purchasing, ngày 18/12 | 154 đạt | 30 đạt | 120 request, 198 assertion, 0 lỗi |
+| Sau khi thêm đa ngôn ngữ, ngày 27/12 | 236 đạt | 37 đạt | Chưa chạy lại |
 
 Ở cuối Mốc 3, `clean verify` thành công trên cả 9 module Maven. Các bài test đồng thời dùng MySQL thật và mô phỏng lời gọi sang service khác. Bộ [Postman](../postman/wms.postman_collection.json) chạy riêng với năm tiến trình thật, Gateway thử nghiệm tại cổng `18080` và các schema tạm. Đã dừng các tiến trình thử nghiệm và dọn các schema này sau khi kiểm tra.
 

@@ -1,6 +1,6 @@
 # Kịch bản demo WMS
 
-Đã chạy thử toàn bộ qua Gateway ngày 25/12/2026, khoảng 5 phút kể cả thời gian khởi động. Các số lượng bên dưới là kết quả thật của lần chạy đó.
+Phần 1 đến 6 đã chạy thử qua Gateway ngày 25/12/2026, khoảng 5 phút kể cả thời gian khởi động. Các số lượng ở đó là kết quả thật của lần chạy. Phần 7 thêm ngày 27/12, cần chạy thử một lượt trước buổi demo.
 
 ## Chuẩn bị
 
@@ -74,6 +74,29 @@ Inventory cần khởi động xong trước lần gửi thứ ba. Nếu máy ch
 ## 6. Báo cáo ngày
 
 `ADMIN` gọi `POST /reports/daily-inbound?date=<hôm nay>`, rồi `GET /reports/daily-inbound?from=<hôm nay>&to=<hôm nay>` và lọc theo kho. Kết quả có một dòng, tổng 121 từ năm biến động. Bình thường Quartz tạo báo cáo của hôm trước lúc 01:00.
+
+## 7. Giao diện web và ngôn ngữ
+
+Tạo đơn, nhận hàng, gửi lại và đối soát cũng làm được trên giao diện. Chạy giao diện ở một terminal khác, rồi mở `http://localhost:5173` và đăng nhập bằng `admin`.
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+1. **Dashboard**: biểu đồ nhập hàng 30 ngày, tồn theo hạn và các đơn cần chú ý.
+2. **Orders**: mở PO 5, xem dòng hàng, người nhận và thời điểm nhận.
+3. Chọn **New purchase order**, tạo đơn cho kho `WH-001`, rồi chọn **Receive order**, nhập số lô và nhận hàng.
+4. **Reports**, trang **Stock by product**: số lượng của sản phẩm vừa nhận đã tăng. Chọn dòng đó để xem lô.
+5. **Reports**, trang **Stock by warehouse**: `WH-DEMO` có 121 đơn vị, khớp với phần 5.
+6. **Reports**, trang **Stock movements**: lọc theo `WH-DEMO`, còn năm dòng, rồi xuất CSV.
+7. Mở menu tên tài khoản, vào **Settings** và chọn **Tiếng Việt**. Giao diện, ngày, số và thông báo lỗi từ API đổi theo. Xuất lại CSV để thấy tiêu đề cột tiếng Việt.
+8. Gọi thẳng API để thấy ngôn ngữ đi theo header. Không gửi header thì nhận tiếng Anh.
+
+   ```bash
+   curl -H "Accept-Language: vi" http://localhost:8080/api/products
+   ```
 
 ## Câu hỏi cho mentor
 

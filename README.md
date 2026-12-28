@@ -1,6 +1,6 @@
 # WMS - Warehouse Management System
 
-Backend quản lý kho viết bằng Spring Boot. Project tập trung vào business logic nhập hàng, tính nhất quán của tồn kho, transaction và xử lý concurrency, không chỉ dừng ở CRUD.
+Hệ thống quản lý kho gồm backend Spring Boot và giao diện web React. Project tập trung vào business logic nhập hàng, tính nhất quán của tồn kho, transaction và xử lý concurrency, không chỉ dừng ở CRUD.
 
 ## Tính năng
 
@@ -10,22 +10,28 @@ Backend quản lý kho viết bằng Spring Boot. Project tập trung vào busin
 - Quản lý theo lô: số lô và hạn sử dụng nhập lúc nhận hàng, xem tồn theo lô sắp xếp FEFO (hết hạn trước lên trước)
 - Upsert nguyên tử theo kho, sản phẩm và số lô khi nhiều PO nhập đồng thời
 - Xem tồn kho theo kho / sản phẩm / lô
-- Xem lịch sử biến động kho (audit trail)
+- Xem lịch sử biến động kho (audit trail), xuất CSV
+- Tự gửi lại phiếu nhận hàng chưa được xác nhận, `ADMIN` đối soát khi quá hạn
+- Báo cáo nhập kho, tồn theo kho, tồn theo hạn sử dụng và nhà cung cấp
+- Message của API, tiêu đề CSV và giao diện web có tiếng Anh (mặc định) và tiếng Việt
 - Xử lý exception tập trung, trả về HTTP status đúng ngữ nghĩa
 - Bean Validation cho mọi request body và query param
-- Đăng nhập bằng JWT, phân quyền 2 role: `ADMIN` tạo tài khoản và ghi dữ liệu nền, `STAFF` chỉ đọc và chạy luồng nhập hàng
+- Đăng nhập bằng JWT, phân quyền 2 role: `ADMIN` quản lý tài khoản nhân viên và ghi dữ liệu nền, `STAFF` chỉ đọc và chạy luồng nhập hàng
 - Swagger UI tại `/swagger-ui.html`
 
 ## Công nghệ
 
 - Java 17
 - Spring Boot 4.1.1 (Web, Data JPA, Security, Validation)
+- Spring Cloud Gateway, Eureka và LoadBalancer
+- Quartz (báo cáo hằng ngày, gửi lại phiếu nhận hàng)
 - JWT (jjwt 0.12)
 - springdoc-openapi (Swagger UI)
 - MySQL
 - Lombok
 - ModelMapper
 - Maven (có sẵn Maven Wrapper)
+- Frontend dùng React, TypeScript, Vite và Tailwind CSS, xem [frontend/README.md](frontend/README.md)
 
 ## Quy ước cấu hình Spring
 
@@ -164,7 +170,7 @@ Lịch của Inventory và Purchasing nằm trong các bảng `QRTZ_*` của sch
 
 ### Frontend
 
-The [React frontend](frontend/README.md) supports a dashboard, sign-in, password changes, staff accounts, master data, purchase orders, inventory lots and reports. Start the backend first, then run these commands with Node.js 22.12 or later.
+The [React frontend](frontend/README.md) supports a dashboard, sign-in, password changes, staff accounts, master data, purchase orders, inventory lots and reports, in English and Vietnamese. Every public operation of the API is available there. Start the backend first, then run these commands with Node.js 22.12 or later.
 
 ```bash
 cd frontend
@@ -272,7 +278,7 @@ Ba tài khoản có sẵn để thử (chỉ dùng cho môi trường dev):
 ./mvnw test
 ```
 
-- Chạy test của mọi module: `common-web` (verify JWT), `purchasing-service`, `catalog-service`, `inventory-service`, `identity-service` (auth, ký token), `api-gateway` (route + chặn 401, dùng 4 service giả bằng JDK `HttpServer`)
+- Chạy test của mọi module: `common-web` (verify JWT, chọn ngôn ngữ), `purchasing-service`, `catalog-service`, `inventory-service`, `identity-service` (auth, ký token), `api-gateway` (route + chặn 401, dùng 4 service giả bằng JDK `HttpServer`)
 - Mặc định dùng profile `test` (H2 in-memory, MySQL mode), không cần MySQL và không cần `application-uat.yaml`
 - Test concurrency gắn `@Tag("mysql")` chạy riêng trên MySQL. Cần cấu hình UAT của Purchasing, Catalog và Inventory. Test tự bật `seed`, bảng trong schema test được tạo lại mỗi lần chạy. Mặc định dùng `wms_purchasing_test`, `wms_catalog_test` và `wms_inventory_test`. Các bộ test mô phỏng lời gọi REST sang service khác.
 
@@ -291,6 +297,7 @@ Import file `postman/wms.postman_collection.json` vào Postman. `baseUrl` là ga
 - Auth: register bằng `ADMIN` (không token -> 401, `STAFF` -> 403), login, đổi mật khẩu, token sai / thiếu / sửa chữ ký -> 401, login kèm token hỏng vẫn 200, `STAFF` ghi dữ liệu nền -> 403, password quá 72 byte -> 400
 - Folder `JWT expiry`: chạy riêng khi server dùng token ngắn hạn, ví dụ `mvnw.cmd spring-boot:run -pl services/identity-service -Dspring-boot.run.arguments=--jwt.expiration=10s`; token hết hạn -> 401. Với `jwt.expiration: 10d` mặc định thì test này được skip
 - Purchase order flow: tạo PO, thêm item, các lỗi receive (không body, thiếu lô, product ngoài PO, hạn đã qua, trùng product), receive, receive lần hai, kiểm tra inventory, lô (FEFO, `expiryBefore`, tổng lô = tồn kho), stock movement có lô, PO thứ hai cùng số lô khác hạn (409) rồi cùng hạn (cộng vào lô)
+- Collection chưa có request cho báo cáo, xuất CSV, tài khoản nhân viên và message tiếng Việt
 - Collection giả định DB vừa được làm mới bằng profile `seed`: chạy lại lần hai trên cùng DB thì folder Category fail vì tên `Toys` đã tồn tại
 
 ## Xác thực và phân quyền
@@ -305,13 +312,15 @@ Token được kiểm tra 2 lớp: gateway verify chữ ký và hạn, sai thì 
 | POST | `/auth/login` | Trả `{ accessToken, tokenType: "Bearer" }` |
 | PUT | `/auth/password` | User đang đăng nhập đổi mật khẩu của chính mình: `{ currentPassword, newPassword }`, trả 204. Sai mật khẩu cũ trả 400. Mật khẩu mới theo quy tắc của register |
 
+Các API quản lý nhân viên nằm ở mục [Tài khoản nhân viên](#tài-khoản-nhân-viên).
+
 Có 2 role, lưu trong cột `role` của bảng `users` (schema `wms_identity`, chỉ identity-service đọc / ghi):
 
 | Chức năng | `ADMIN` | `STAFF` |
 |---|---|---|
 | Đọc category / product / warehouse / supplier, inventory, stock movement | x | x |
 | Tạo / sửa / xóa category, product, warehouse, supplier | x | - |
-| Tạo tài khoản | x | - |
+| Tạo, khóa tài khoản nhân viên và đặt lại mật khẩu | x | - |
 | Tạo purchase order, thêm item, receive | x | x |
 | Đối soát PO quá hạn, tạo lại báo cáo ngày | x | - |
 
@@ -482,6 +491,12 @@ POST /api/purchase-orders/{id}/receive
 - Người nhận (`receivedBy`) là user đang đăng nhập, lấy từ token, client không tự gửi được
 - Giới hạn: 1 item nhận vào đúng 1 lô, chưa hỗ trợ tách 1 item thành nhiều lô
 
+`items` trong response giữ đúng thứ tự lúc nhập, item thêm sau nằm cuối. DB đang giữ dữ liệu cần thêm cột trước khi chạy bản này. Item đã có từ trước được xếp theo thời điểm tạo, item tạo cùng lúc thì không xác định được thứ tự nhập.
+
+```sql
+ALTER TABLE wms_purchasing.purchase_order_items ADD COLUMN line_number INT NOT NULL DEFAULT 0;
+```
+
 ### Inventory
 
 | Method | Endpoint | Mô tả |
@@ -507,7 +522,8 @@ Tồn tổng là kết quả chỉ đọc từ `SUM(quantity) GROUP BY warehouse
 
 | Method | Endpoint | Mô tả |
 |---|---|---|
-| GET | `/stock-movements?warehouseId=&productId=&lotId=&movementType=` | Lịch sử biến động, có phân trang, mới nhất trước |
+| GET | `/stock-movements?warehouseId=&productId=&lotId=&movementType=&from=&to=` | Lịch sử biến động, có phân trang, mới nhất trước |
+| GET | `/stock-movements/export` | Xuất CSV với cùng bộ lọc, quá 10.000 dòng trả 400 |
 | GET | `/stock-movements/{id}` | Chi tiết một biến động |
 
 `stock_movements.inventory_id` tham chiếu `inventory.id`. Khi ghi, service lấy cả `product_id` và `warehouse_id` từ lô để lọc lịch sử trực tiếp. Mỗi stock movement gắn với lô đã nhận (`lotId`, `lotNumber`, `expiryDate` trong response).
@@ -586,6 +602,8 @@ Mọi lỗi nghiệp vụ là `AppException` (mang `HttpStatus`, key của messa
 - `data`: chỉ có khi exception mang dữ liệu (hiện tại: 409 khi thêm item / receive PO không còn `PENDING` trả status hiện tại; 409 khi receive vào lô đã có với hạn khác trả cả 2 hạn), không có thì field này không xuất hiện trong JSON
 - 5 exception bên dưới là lớp con mỏng của `AppException`, chỉ cố định status, nên service viết `throw new ResourceNotFoundException("product.notFound", id)`. Case mới cùng status không cần class mới: `throw new AppException(HttpStatus.XXX, "key", tham số...)`
 
+| Exception | Status | Khi nào |
+|---|---|---|
 | `ResourceNotFoundException` | 404 | Resource được tham chiếu không tồn tại (kể cả sản phẩm hoặc kho đã xóa mềm) |
 | `BadRequestException` | 400 | Dữ liệu đúng định dạng nhưng sai quy tắc cần dữ liệu DB (vd receive PO rỗng, receive thiếu lô cho 1 item) |
 | `InvalidStateException` | 409 | Trạng thái hiện tại không cho phép thao tác: PO không còn `PENDING` (`data` có status), lô đã có với hạn khác (`data` có 2 hạn) |
@@ -594,6 +612,7 @@ Mọi lỗi nghiệp vụ là `AppException` (mang `HttpStatus`, key của messa
 | `ResourceInUseException` | 409 | Xóa resource đang được dùng (category còn product, product / warehouse còn tồn kho, supplier / product trong PO `PENDING`) |
 | `BadCredentialsException` | 401 | Login sai username hoặc password, message luôn là `Invalid username or password` |
 | Thiếu / sai token | 401 | Trả bởi `SecurityErrorHandler` trước khi vào controller, message `Authentication is required` |
+| Tài khoản bị khóa | 403 | Đăng nhập đúng mật khẩu nhưng tài khoản đã bị `ADMIN` khóa |
 | Không đủ quyền | 403 | `STAFF` gọi endpoint chỉ dành cho `ADMIN`, message `You do not have permission to access this resource` |
 | `AccessDeniedException` | 403 | Bị từ chối bên trong controller / service (vd `@PreAuthorize` sau này), cùng message như trên thay vì rơi vào 500 |
 | Lỗi khác | 500 | Lỗi không lường trước, có ghi log |
@@ -607,6 +626,7 @@ curl -H "Accept-Language: vi" http://localhost:8080/api/products
 # "message": "Bạn cần đăng nhập"
 ```
 
+- Giao diện web gửi header này theo ngôn ngữ chọn trong **Settings**. Cách thêm chữ cho giao diện nằm trong [frontend/README.md](frontend/README.md#add-or-change-a-text).
 - Được dịch: `message`, `detail`, `lastError` của PO và tiêu đề cột của file CSV. Tên field, `error`, `code`, enum và dữ liệu đã lưu (gồm cột `reason` của biến động kho) giữ nguyên.
 - Mỗi service có `i18n/messages.properties` và `i18n/messages_vi.properties`. Message dùng chung nằm ở `i18n/common*.properties` trong `libs/common-web`.
 - Thêm message mới: thêm key vào cả hai file, rồi dùng `throw new BadRequestException("key", tham số...)` hoặc `@NotBlank(message = "{key}")`. `MessageFilesTest` báo lỗi khi hai file lệch key hoặc tham số.
@@ -620,7 +640,7 @@ Build toàn bộ 8 module từ thư mục gốc bằng `./mvnw clean verify`.
 ```text
 pom.xml                    Parent + aggregator: version Spring Boot / Spring Cloud / thư viện, danh sách module
 frontend/                  Giao diện web, cổng 5173 khi chạy dev
-libs/common-web/           JWT, xử lý lỗi, phân trang và REST client
+libs/common-web/           JWT, xử lý lỗi, ngôn ngữ, phân trang và REST client
 |   `-- com/hung/wms/common/
 |       |-- dto/response/  ErrorResponse, PageResponse
 |       |-- exception/     AppException + 5 lớp con, GlobalExceptionHandler
@@ -648,8 +668,7 @@ services/purchasing-service/src/main/java/com/hung/wms/
 |-- supplier/
 |-- purchaseorder/    PO, item, receive, validation trùng product
 `-- common/
-    |-- config/       OpenAPI
-    `-- security/     WebSecurityConfig (quy tắc ADMIN / STAFF)
+    `-- config/       WebSecurityConfig (quy tắc ADMIN / STAFF), OpenAPI, Quartz, các record cấu hình
 
 services/purchasing-service/src/main/java/com/hung/wms/<feature>/
 |-- controller/
@@ -663,7 +682,7 @@ services/purchasing-service/src/main/java/com/hung/wms/<feature>/
 |   |-- request/
 |   `-- response/
 |-- mapper/
-`-- config/, enums/, validation/ khi feature sử dụng
+`-- client/, enums/, job/, validation/ khi feature sử dụng
 ```
 
 Luồng xử lý: `Controller -> Service -> Repository -> Entity`. Business rule nằm ở Service, Controller nhận request và trả response. Mỗi feature chỉ truy cập repository của mình; feature khác gọi qua service. Các service tra cứu và kiểm tra sử dụng được tách khỏi service CRUD để tránh vòng phụ thuộc bean.
@@ -672,7 +691,8 @@ ModelMapper giữ cấu hình STRICT và skip null; từng feature đăng ký ma
 
 ## Chưa có
 
-- API quản lý user và đổi role
+- Đổi role và xóa user qua API
+- Tạo đơn, thêm item và nhận hàng trên giao diện web, hiện làm qua API
 - Nhận hàng từng phần, một item chia nhiều lô, hàng hỏng hoặc bị từ chối
 - Thông báo khi PO quá hạn, hiện chỉ có log và trường trong API
 - Swagger gộp qua gateway

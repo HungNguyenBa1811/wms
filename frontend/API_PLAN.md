@@ -1,10 +1,10 @@
 # WMS frontend API integration plan
 
-Target the **45 public operations** exposed through the gateway. The frontend at `feat/frontend-scaffold` calls 38 of them. The other 7 need UI integration. Keep all UI copy in English and retain the charcoal theme and the two-mode sidebar.
+Target the **45 public operations** exposed through the gateway. The frontend calls all of them. Write every UI text in English and Vietnamese, with English as the default, and retain the charcoal theme and the two-mode sidebar.
 
 ## Backend baseline
 
-The frontend branch now includes the target backend. A backend older than `f80e690` exposes 34 operations and differs in availability and permissions.
+The frontend and the target backend are both on `master`. A backend older than `f80e690` exposes 34 operations and differs in availability and permissions.
 
 | Area | Older backend | Target on master |
 | --- | --- | --- |
@@ -23,11 +23,11 @@ Each row is a reviewable milestone. Counts track distinct HTTP method and path p
 | --- | --- | --- | ---: | ---: |
 | 1 | Shared API client, sign-in, password and staff accounts | Target backend | 6 | 6 |
 | 2 | Categories, products, warehouses and suppliers | 1 | 20 | 20 |
-| 3 | Purchase order search, detail, creation and line items | 2 | 4 | 2 |
-| 4 | Stock balances, lots and movement history | 1 and lookup controls from 2 | 5 | 3 |
-| 5 | Receive, retry and reconcile orders | 3 and 4 | 3 | 0 |
+| 3 | Purchase order search, detail, creation and line items | 2 | 4 | 4 |
+| 4 | Stock balances, lots and movement history | 1 and lookup controls from 2 | 5 | 5 |
+| 5 | Receive, retry and reconcile orders | 3 and 4 | 3 | 3 |
 | 6 | Reports and the movement export | 4 and a received order for verification | 7 | 7 |
-| **Total** | | | **45** | **38** |
+| **Total** | | | **45** | **45** |
 
 Keep the sidebar short. Use **Dashboard**, **Orders**, **Lots**, **Catalog**, **Reports** and **Account**, with related pages on the second level of each section. Keep the existing URLs for purchase orders and lots. Keep **Change password**, **Settings** and **Sign out** in the account menu of the topbar. Preserve list filters and page numbers when opening a detail page and returning.
 
@@ -44,7 +44,7 @@ Keep the sidebar short. Use **Dashboard**, **Orders**, **Lots**, **Catalog**, **
 
 - Extend the [shared API client](src/shared/api/client.ts) with typed errors containing HTTP status, message, detail, code and data. Handle empty 204 responses, malformed gateway responses and offline failures. Keep forwarding the router's abort signal to reads. Never automatically replay writes after an uncertain response.
 - Define loaders and actions in [feature modules](src/modules) and compose their routes in the [app router](src/app/router.tsx). Use the Vite proxy and the existing page envelope with content, page, size, totalElements and totalPages. Keep zero-based page, size, repeated sort keys and filters in the URL. Reset page to zero when filters change. The backend defaults to 20 rows.
-- Read the token's role and expiry for navigation. Enforce permissions on the server. Redirect expired sessions on 401, keep invalid login feedback on the sign-in page and show a permission message on 403. Clear session-specific data on sign-out. There is no refresh, logout or user-list operation in this contract.
+- Read the token's role and expiry for navigation. Enforce permissions on the server. Redirect expired sessions on 401, keep invalid login feedback on the sign-in page and show a permission message on 403. Clear session-specific data on sign-out. There is no refresh or logout operation in this contract, and only staff accounts can be listed.
 - Validate account names against the server's 3–50 character rule and allowed letters, digits, dots, underscores and hyphens. Require a valid email and a password of at least 8 characters and at most 72 UTF-8 bytes for new credentials. Handle duplicate names and emails on 409.
 
 **Acceptance.** Staff cannot open an admin action by entering its URL. An admin can register a staff member without switching accounts. A changed password works on a fresh sign-in. Failed writes keep editable input visible.
@@ -77,10 +77,10 @@ Use searchable, paginated selectors that display names and codes while sending I
 
 | Gateway operation | UI and result for staff and admins |
 | --- | --- |
-| `GET /api/purchase-orders` | Wired. Filters by status, supplierId, warehouseId, from and to, where the dates refer to creation. Links to details. Add sorting. |
+| `GET /api/purchase-orders` | Wired. Filters by status, supplierId, warehouseId, from and to, where the dates refer to creation, and sorts by oldest or newest first. Links to details. |
 | `GET /api/purchase-orders/{id}` | Wired. Shows supplier, warehouse, items, quantities, costs, creator, receipt state and receiver when available. |
-| `POST /api/purchase-orders` | Create an order from supplierId, warehouseId and a non-empty items array. Open the returned order. |
-| `POST /api/purchase-orders/{id}/items` | Add a single product to a pending order and render the returned order. |
+| `POST /api/purchase-orders` | Wired. Creates an order from supplierId, warehouseId and a non-empty items array, then opens it. |
+| `POST /api/purchase-orders/{id}/items` | Wired. Adds a single product to a pending order, then opens the order. |
 
 Each item carries productId, a positive integer quantity and a non-negative unitCost with at most 13 integer digits and two decimal places. Reject duplicate products. Map indexed validation details to the affected row. The API has no edit-line, remove-line or cancel operation.
 
@@ -90,11 +90,11 @@ Each item carries productId, a positive integer quantity and a non-negative unit
 
 | Gateway operation | Filters | UI and result for staff and admins |
 | --- | --- | --- |
-| `GET /api/inventory` | warehouseId, productId | Show quantity by warehouse and product. Link to the matching lots and movements. |
+| `GET /api/inventory` | warehouseId, productId | Wired in Reports → Stock by product. A row opens the matching lots, which link to their movements. |
 | `GET /api/inventory-lots` | warehouseId, productId, lotNumber, expiryBefore | Wired, with all filters. Preserve server ordering by earliest expiry, with undated lots last. |
 | `GET /api/inventory-lots/{id}` | Path ID | Wired. Shows the lot, its product and warehouse, and its movements. |
 | `GET /api/stock-movements` | warehouseId, productId, lotId, movementType, from, to | Wired in Reports → Stock movements, the lot detail and the dashboard. |
-| `GET /api/stock-movements/{id}` | Path ID | Show movement details, reason and available audit fields. |
+| `GET /api/stock-movements/{id}` | Path ID | Wired. Opens from the movement list, the lot detail and the dashboard. |
 
 Keep calendar dates as YYYY-MM-DD in requests. The expiry cutoff is exclusive. Use the server's page order across identical expiry dates. Display a readable fallback ID for unavailable historical references.
 
@@ -104,11 +104,11 @@ Keep calendar dates as YYYY-MM-DD in requests. The expiry cutoff is exclusive. U
 
 | Gateway operation | Access | Request |
 | --- | --- | --- |
-| `POST /api/purchase-orders/{id}/receive` | Staff or admin | Send items with productId, lotNumber and optional expiryDate for every order line exactly once. |
-| `POST /api/purchase-orders/{id}/receive/retry` | Original receiver | No body. Resend the stored receipt. |
-| `POST /api/purchase-orders/{id}/receive/reconcile` | Admin | No body. Check the unresolved receipt against inventory after automatic attempts stop. |
+| `POST /api/purchase-orders/{id}/receive` | Staff or admin | Wired. Send items with productId, lotNumber and optional expiryDate for every order line exactly once. |
+| `POST /api/purchase-orders/{id}/receive/retry` | Original receiver | Wired. No body. Resend the stored receipt. |
+| `POST /api/purchase-orders/{id}/receive/reconcile` | Admin | Wired. No body. Check the unresolved receipt against inventory after automatic attempts stop. |
 
-Use the order detail response as the source of truth. Include retryCount, nextRetryAt and lastError in the target type. After a timeout, unexpected response or conflict, reload the detail before allowing another submission. If the read fails, offer **Check status** and keep writes disabled until the outcome is known.
+Use the order detail response as the source of truth. Include retryCount, nextRetryAt and lastError in the target type. After a timeout, unexpected response or conflict, reload the detail before allowing another submission. If the read fails, the error page replaces the form and **Try again** checks the state, so no write is possible until the outcome is known.
 
 | Server state | Available actions |
 | --- | --- |
@@ -136,6 +136,6 @@ Use the order detail response as the source of truth. Include retryCount, nextRe
 ## Verification and release
 
 - [ ] Add request tests for every operation above, covering method, URL, permissions, payload and response shape. Include 400 field errors, 401, 403, 404, 409, 5xx, network failures and 204 responses.
-- [ ] Run browser flows for both roles with mocked failures, then repeat successful workflows against the gateway with isolated test data. Verify keyboard navigation, phone widths, long identifiers and English labels, dates and counts.
-- [ ] Run `npm run build` and `npm run lint` in `frontend/`. Record the backend revision and test evidence for each milestone.
-- [ ] Recheck the operation inventory against the merged controllers. Keep all seven internal operations server-side. They cover product validation, product usage and stock checks, warehouse activity and usage checks, receipt posting and receipt status. The browser must never send the internal receipt key.
+- [ ] Run browser flows for both roles with mocked failures, then repeat successful workflows against the gateway with isolated test data. Verify keyboard navigation, phone widths, long identifiers, and labels, dates and counts in both languages.
+- [x] Run `npm run build` and `npm run lint` in `frontend/`. Record the backend revision and test evidence for each milestone.
+- [x] Recheck the operation inventory against the merged controllers. Keep all seven internal operations server-side. They cover product validation, product usage and stock checks, warehouse activity and usage checks, receipt posting and receipt status. The browser must never send the internal receipt key.
