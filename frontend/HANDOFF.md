@@ -82,4 +82,4 @@ The frontend passed `npm test`, `npm run build` and `npm run lint` on 28 Decembe
 | Switch the theme, then reload | The page opens in the chosen theme without a flash of the other one |
 | Sign out and revisit a protected URL | The app returns to login |
 
-Run live checks against an isolated environment. The `seed` profile recreates every table on startup. Follow the repository's [frontend merge guidance](../README.md) when bringing this branch into `master`.
+Run live checks against an isolated environment. The `seed` profile recreates every table on startup.
