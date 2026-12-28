@@ -1,5 +1,5 @@
 import type { RouteObject } from 'react-router'
-import { loadNames, lookupLabels, productFilter, products, warehouseFilter, warehouses } from '~/modules/catalog'
+import { loadNames, productFilter, warehouseFilter } from '~/modules/catalog'
 import { api, loadPage, type Page } from '~/shared/api'
 import { t } from '~/shared/i18n'
 import { dueSoon, expired } from './expiry'
@@ -28,6 +28,14 @@ export const inventoryLotRoute = {
   loader: ({ request, params }) => loadLot(params.id!, request),
 } satisfies RouteObject
 
+export const movementsPath = '/reports/movements'
+
+export const stockMovementRoute = {
+  path: `${movementsPath}/:id`,
+  lazy: { Component: async () => (await import('./StockMovementPage')).StockMovementPage },
+  loader: ({ request, params }) => loadMovement(params.id!, request),
+} satisfies RouteObject
+
 async function loadLots(request: Request) {
   const data = await loadPage<InventoryLot>('/inventory-lots', request)
   const chosen = Object.fromEntries(new URL(request.url).searchParams)
@@ -41,9 +49,13 @@ async function loadLot(id: string, request: Request) {
     api<InventoryLot>(`/inventory-lots/${encodeURIComponent(id)}`, options),
     api<Page<StockMovement>>(`/stock-movements?${movementQuery}`, options),
   ])
-  const names = await Promise.all([
-    lookupLabels(products, [lot.productId], request),
-    lookupLabels(warehouses, [lot.warehouseId], request),
-  ])
-  return { lot, movements, names: Object.assign({}, ...names) as Record<string, string> }
+  return { lot, movements, names: await loadNames([productFilter, warehouseFilter], [lot], request) }
+}
+
+async function loadMovement(id: string, request: Request) {
+  const movement = await api<StockMovement>(`/stock-movements/${encodeURIComponent(id)}`, {
+    signal: request.signal,
+    returnTo: request.url,
+  })
+  return { movement, names: await loadNames([productFilter, warehouseFilter], [movement], request) }
 }

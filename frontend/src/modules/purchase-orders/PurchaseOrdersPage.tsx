@@ -3,8 +3,9 @@ import { RecordFilters, supplierFilter, warehouseFilter, type Filter } from '~/m
 import { formatDateTime } from '~/shared/format'
 import { t, useTranslation } from '~/shared/i18n'
 import { ItemTable, ListHeading, ListPage } from '~/shared/lists'
+import { LinkButton } from '~/shared/ui'
 import { OrderStatus } from './OrderStatus'
-import type { purchaseOrdersRoute } from './routes'
+import { newOrderRoute, type purchaseOrdersRoute } from './routes'
 import { statusNames } from './statuses'
 import type { PurchaseOrderStatus } from './types'
 
@@ -19,6 +20,13 @@ const filters = (): Filter[] => [
   supplierFilter,
   warehouseFilter,
   { type: 'period', name: 'period', label: 'fields.created', empty: 'orders.createdAnyTime' },
+  {
+    type: 'choice',
+    name: 'sort',
+    label: 'orders.order',
+    empty: 'orders.newestFirst',
+    choices: [{ value: 'createdAt,asc', label: t('orders.oldestFirst') }],
+  },
 ]
 const columns = () => [
   { label: t('fields.status') },
@@ -41,7 +49,12 @@ export function PurchaseOrdersPage() {
       data={data}
       header={
         <>
-          <ListHeading title={title} count={t('orders.count', { count: data.totalElements })} />
+          <ListHeading title={title} count={t('orders.count', { count: data.totalElements })}>
+            <LinkButton className="h-10 px-4" to={newOrderRoute.path + search}>
+              <i className="fas fa-plus" aria-hidden />
+              {t('orders.new')}
+            </LinkButton>
+          </ListHeading>
           <RecordFilters filters={filters()} names={names} />
         </>
       }

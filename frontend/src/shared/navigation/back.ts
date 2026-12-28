@@ -7,6 +7,7 @@ const places = [
   ['/dashboard', 'places.dashboard'],
   ['/purchase-orders/', 'places.order'],
   ['/inventory-lots/', 'places.lot'],
+  ['/reports/movements/', 'places.movement'],
   ['/reports/', 'places.report'],
 ] as const
 

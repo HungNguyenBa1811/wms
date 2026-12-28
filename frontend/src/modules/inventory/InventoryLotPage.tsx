@@ -3,15 +3,16 @@ import { products, RecordLink, warehouses } from '~/modules/catalog'
 import { formatDateTime, formatNumber } from '~/shared/format'
 import { useTranslation } from '~/shared/i18n'
 import { Detail, DetailList, EmptyRow } from '~/shared/lists'
-import { BackLink } from '~/shared/navigation'
+import { BackLink, TextLink, useLinkFromHere } from '~/shared/navigation'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/shared/ui'
 import { formatExpiry } from './expiry'
 import { Quantity } from './Quantity'
-import { inventoryLotsRoute, type inventoryLotRoute } from './routes'
+import { inventoryLotsRoute, movementsPath, type inventoryLotRoute } from './routes'
 
 export function InventoryLotPage() {
   const { t } = useTranslation()
   const { lot, movements, names } = useLoaderData<typeof inventoryLotRoute.loader>()
+  const linkFromHere = useLinkFromHere()
 
   return (
     <div className="max-w-4xl">
@@ -56,7 +57,9 @@ export function InventoryLotPage() {
           {movements.content.length === 0 && <EmptyRow columns={4}>{t('reports.movementsEmpty')}</EmptyRow>}
           {movements.content.map((movement) => (
             <TableRow key={movement.id}>
-              <TableCell>{formatDateTime(movement.createdAt)}</TableCell>
+              <TableCell>
+                <TextLink to={linkFromHere(`${movementsPath}/${movement.id}`)}>{formatDateTime(movement.createdAt)}</TextLink>
+              </TableCell>
               <TableCell className="text-right"><Quantity movement={movement} /></TableCell>
               <TableCell className="min-w-48 wrap-anywhere whitespace-normal">{movement.reason}</TableCell>
               <TableCell>{movement.createdBy ?? '—'}</TableCell>

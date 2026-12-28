@@ -1,9 +1,8 @@
 import type { RouteObject } from 'react-router'
-import { loadNames, lookupLabels, products, supplierFilter, suppliers, warehouseFilter, warehouses } from '~/modules/catalog'
-import { api, loadPage } from '~/shared/api'
 import { t } from '~/shared/i18n'
+import { addItem, createOrder, loadOrder, loadOrders, loadPendingOrder, receiveOrder, settleReceipt } from './requests'
 import { statusNames } from './statuses'
-import type { PurchaseOrder, PurchaseOrderStatus } from './types'
+import type { PurchaseOrderStatus } from './types'
 
 export const purchaseOrdersRoute = {
   path: '/purchase-orders',
@@ -18,27 +17,31 @@ export const orderLinks = () => [
   ...statusNames.map((status) => ({ to: ordersPath(status), label: t(`orders.status.${status}`) })),
 ]
 
+export const newOrderRoute = {
+  path: '/purchase-orders/new',
+  lazy: { Component: async () => (await import('./NewOrderPage')).NewOrderPage },
+  action: ({ request }) => createOrder(request),
+} satisfies RouteObject
+
 export const purchaseOrderRoute = {
   path: '/purchase-orders/:id',
   lazy: { Component: async () => (await import('./PurchaseOrderPage')).PurchaseOrderPage },
   loader: ({ request, params }) => loadOrder(params.id!, request),
+  action: ({ request, params }) => settleReceipt(params.id!, request),
 } satisfies RouteObject
 
-async function loadOrders(request: Request) {
-  const data = await loadPage<PurchaseOrder>('/purchase-orders', request)
-  const chosen = Object.fromEntries(new URL(request.url).searchParams)
-  return { data, names: await loadNames([supplierFilter, warehouseFilter], [...data.content, chosen], request) }
-}
+export const addItemRoute = {
+  path: '/purchase-orders/:id/add-product',
+  lazy: { Component: async () => (await import('./AddItemPage')).AddItemPage },
+  loader: ({ request, params }) => loadPendingOrder(params.id!, request),
+  action: ({ request, params }) => addItem(params.id!, request),
+} satisfies RouteObject
 
-async function loadOrder(id: string, request: Request) {
-  const order = await api<PurchaseOrder>(`/purchase-orders/${encodeURIComponent(id)}`, {
-    signal: request.signal,
-    returnTo: request.url,
-  })
-  const names = await Promise.all([
-    lookupLabels(suppliers, [order.supplierId], request),
-    lookupLabels(warehouses, [order.warehouseId], request),
-    lookupLabels(products, order.items.map((item) => item.productId), request),
-  ])
-  return { order, names: Object.assign({}, ...names) as Record<string, string> }
-}
+export const receiveOrderRoute = {
+  path: '/purchase-orders/:id/receive',
+  lazy: { Component: async () => (await import('./ReceiveOrderPage')).ReceiveOrderPage },
+  loader: ({ request, params }) => loadPendingOrder(params.id!, request),
+  action: ({ request, params }) => receiveOrder(params.id!, request),
+} satisfies RouteObject
+
+export const orderRoutes = [purchaseOrdersRoute, newOrderRoute, purchaseOrderRoute, addItemRoute, receiveOrderRoute]

@@ -119,7 +119,7 @@ export function DashboardPage() {
             id: movement.id,
             title: names[movement.productId],
             note: t('lots.lot', { number: movement.lotNumber }),
-            to: lotPath(movement.lotId),
+            to: linkFromHere(`${movementsRoute.path}/${movement.id}`),
             cells: [formatDateTime(movement.createdAt), <Quantity key="quantity" movement={movement} />],
           })}
         />

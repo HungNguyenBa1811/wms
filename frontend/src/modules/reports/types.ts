@@ -35,3 +35,12 @@ export interface SupplierPerformance {
   orderValue: number
   averageLeadTimeHours: number | null
 }
+
+/** Stock of one product in one warehouse, over all its lots */
+export interface Balance {
+  id: string
+  warehouseId: string
+  productId: string
+  quantity: number
+  updatedAt: string
+}

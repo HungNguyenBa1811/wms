@@ -6,7 +6,7 @@ import type { Period } from '~/shared/filters'
 import { fieldFailure, toFormFailure, type FormFailure } from '~/shared/forms'
 import { t } from '~/shared/i18n'
 import { eachDay, readPeriod, recentPeriod } from './filters'
-import type { DailyInbound, ExpirySummary, InboundSummary, StockSummary, SupplierPerformance } from './types'
+import type { Balance, DailyInbound, ExpirySummary, InboundSummary, StockSummary, SupplierPerformance } from './types'
 
 const references = [warehouseFilter, productFilter]
 
@@ -72,6 +72,11 @@ export async function loadStock(request: Request) {
   const { productId = '' } = filtersOf(request)
   const data = await api<StockSummary[]>(`/reports/stock-summary?${new URLSearchParams({ productId })}`, optionsOf(request))
   return { data, names: await loadNames(references, [...data, { productId }], request) }
+}
+
+export async function loadBalances(request: Request) {
+  const data = await loadPage<Balance>('/inventory', request)
+  return { data, names: await loadNames(references, [...data.content, filtersOf(request)], request) }
 }
 
 export async function loadSuppliers(request: Request) {

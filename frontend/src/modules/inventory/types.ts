@@ -16,6 +16,7 @@ export interface StockMovement {
   productId: string
   lotId: string
   lotNumber: string
+  expiryDate: string | null
   movementType: 'IN' | 'OUT'
   quantity: number
   reason: string

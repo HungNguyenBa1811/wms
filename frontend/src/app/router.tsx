@@ -3,7 +3,7 @@ import { accountRoute, loginRoute, requireAuth } from '~/modules/auth'
 import { catalogRoute } from '~/modules/catalog'
 import { dashboardRoute } from '~/modules/dashboard'
 import { inventoryLotRoute, inventoryLotsRoute } from '~/modules/inventory'
-import { purchaseOrderRoute, purchaseOrdersRoute } from '~/modules/purchase-orders'
+import { orderRoutes } from '~/modules/purchase-orders'
 import { reportsRoute } from '~/modules/reports'
 import { settingsRoute } from '~/modules/settings'
 import { AppLayout } from './AppLayout'
@@ -24,8 +24,7 @@ export const router = createBrowserRouter([
         ErrorBoundary: ErrorPage,
         children: [
           dashboardRoute,
-          purchaseOrdersRoute,
-          purchaseOrderRoute,
+          ...orderRoutes,
           inventoryLotsRoute,
           inventoryLotRoute,
           catalogRoute,

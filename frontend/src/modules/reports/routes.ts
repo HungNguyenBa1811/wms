@@ -1,8 +1,10 @@
 import { redirect, type RouteObject } from 'react-router'
 import { requireAdmin } from '~/modules/auth'
+import { movementsPath, stockMovementRoute } from '~/modules/inventory'
 import { t } from '~/shared/i18n'
 import {
   generateDailyInbound,
+  loadBalances,
   loadDailyInbound,
   loadExpiry,
   loadInbound,
@@ -40,6 +42,12 @@ export const stockRoute = {
   loader: ({ request }) => loadStock(request),
 } satisfies RouteObject
 
+export const balancesRoute = {
+  path: '/reports/balances',
+  lazy: { Component: async () => (await import('./BalancesPage')).BalancesPage },
+  loader: ({ request }) => loadBalances(request),
+} satisfies RouteObject
+
 export const suppliersRoute = {
   path: '/reports/suppliers',
   lazy: { Component: async () => (await import('./SuppliersPage')).SuppliersPage },
@@ -47,7 +55,7 @@ export const suppliersRoute = {
 } satisfies RouteObject
 
 export const movementsRoute = {
-  path: '/reports/movements',
+  path: movementsPath,
   lazy: { Component: async () => (await import('./MovementsPage')).MovementsPage },
   loader: ({ request }) => loadMovements(request),
 } satisfies RouteObject
@@ -66,9 +74,11 @@ export const reportsRoute = {
     inboundRoute,
     expiryRoute,
     stockRoute,
+    balancesRoute,
     suppliersRoute,
     movementsRoute,
     movementsCsvRoute,
+    stockMovementRoute,
   ],
 } satisfies RouteObject
 
@@ -77,6 +87,7 @@ export const reportLinks = () => [
   { to: inboundRoute.path, label: t('reports.inbound') },
   { to: expiryRoute.path, label: t('reports.expiry') },
   { to: stockRoute.path, label: t('reports.stock') },
+  { to: balancesRoute.path, label: t('reports.balances') },
   { to: suppliersRoute.path, label: t('nav.suppliers') },
   { to: movementsRoute.path, label: t('reports.movements') },
 ]

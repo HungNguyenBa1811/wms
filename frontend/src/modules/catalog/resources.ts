@@ -1,4 +1,5 @@
 import { formatNumber } from '~/shared/format'
+import { checkAmount } from '~/shared/forms'
 import { t } from '~/shared/i18n'
 import type { CatalogField, CatalogRecord, Filter, Resource } from './types'
 
@@ -9,9 +10,7 @@ const description: CatalogField = { name: 'description' }
 const priceInput = { inputMode: 'decimal' } as const
 
 function checkPrice(value: string) {
-  if (!/^\d+(\.\d+)?$/.test(value)) return t('validation.priceFormat')
-  if (!/^\d{1,13}(\.\d{1,2})?$/.test(value)) return t('validation.priceDigits')
-  if (Number(value) === 0) return t('validation.pricePositive')
+  return checkAmount(value) ?? (Number(value) === 0 ? t('validation.pricePositive') : undefined)
 }
 
 export const categories: Resource = {

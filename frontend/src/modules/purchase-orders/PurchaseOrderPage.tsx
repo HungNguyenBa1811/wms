@@ -1,13 +1,15 @@
-import { useLoaderData } from 'react-router'
+import { useLoaderData, useLocation } from 'react-router'
 import { products, RecordLink, suppliers, warehouses } from '~/modules/catalog'
 import { formatDateTime, formatMoney, formatNumber } from '~/shared/format'
 import { t, useTranslation } from '~/shared/i18n'
 import { Detail, DetailList } from '~/shared/lists'
 import { BackLink } from '~/shared/navigation'
-import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '~/shared/ui'
+import { LinkButton, Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '~/shared/ui'
 import { OrderStatus } from './OrderStatus'
 import { ReceiptNotice } from './ReceiptNotice'
+import { orderPath } from './requests'
 import { purchaseOrdersRoute, type purchaseOrderRoute } from './routes'
+import { useReceiptUpdates } from './useReceiptUpdates'
 
 const event = (at: string, by?: string | null) =>
   by ? t('common.atBy', { time: formatDateTime(at), user: by }) : formatDateTime(at)
@@ -15,6 +17,9 @@ const event = (at: string, by?: string | null) =>
 export function PurchaseOrderPage() {
   const { t } = useTranslation()
   const { order, names } = useLoaderData<typeof purchaseOrderRoute.loader>()
+  const { search } = useLocation()
+  useReceiptUpdates(order)
+  const pending = order.status === 'PENDING'
   const total = order.items.reduce((sum, item) => sum + item.quantity * item.unitCost, 0)
 
   return (
@@ -23,6 +28,11 @@ export function PurchaseOrderPage() {
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1 className="m-0 text-2xl font-bold tracking-tight md:text-[2rem] md:leading-10">{t('orders.one')}</h1>
         <OrderStatus status={order.status} />
+        {pending && (
+          <LinkButton className="ml-auto h-10 px-4" to={orderPath(order.id, 'receive') + search}>
+            {t('orders.receive')}
+          </LinkButton>
+        )}
       </div>
       <ReceiptNotice order={order} />
       <DetailList>
@@ -38,13 +48,21 @@ export function PurchaseOrderPage() {
           {order.receivedAt ? event(order.receivedAt, order.receivedBy?.username) : '—'}
         </Detail>
       </DetailList>
-      <h2 className="mt-8 mb-4 text-lg font-semibold">{t('fields.lineItems')}</h2>
+      <div className="mt-8 mb-4 flex flex-wrap items-center gap-3">
+        <h2 className="m-0 text-lg font-semibold">{t('fields.lineItems')}</h2>
+        {pending && (
+          <LinkButton variant="outline" className="ml-auto h-10 px-4" to={orderPath(order.id, 'add-product') + search}>
+            <i className="fas fa-plus" aria-hidden />
+            {t('orders.addProduct')}
+          </LinkButton>
+        )}
+      </div>
       <Table aria-label={t('fields.lineItems')}>
         <TableHeader>
           <TableRow>
             <TableHead>{t('fields.productId')}</TableHead>
             <TableHead className="text-right">{t('fields.quantity')}</TableHead>
-            <TableHead className="text-right">{t('orders.unitCost')}</TableHead>
+            <TableHead className="text-right">{t('fields.unitCost')}</TableHead>
             <TableHead className="text-right">{t('orders.lineTotal')}</TableHead>
           </TableRow>
         </TableHeader>
