@@ -318,12 +318,15 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         if (requests.isEmpty()) return;
         Set<String> ids = requests.stream().map(PurchaseOrderItemRequest::getProductId).collect(Collectors.toSet());
         Set<String> active = catalog.activeIds(ids);
+        List<PurchaseOrderItemEntity> items = order.getPurchaseOrderItems();
+        int lineNumber = items.isEmpty() ? 0 : items.get(items.size() - 1).getLineNumber();
         for (PurchaseOrderItemRequest request : requests) {
             if (!active.contains(request.getProductId()))
                 throw new ResourceNotFoundException("product.notFound", request.getProductId());
             PurchaseOrderItemEntity item = purchaseOrderMapper.toItemEntity(request);
             item.setPurchaseOrder(order);
-            order.getPurchaseOrderItems().add(item);
+            item.setLineNumber(++lineNumber);
+            items.add(item);
         }
     }
 

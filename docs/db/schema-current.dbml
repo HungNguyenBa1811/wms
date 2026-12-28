@@ -106,7 +106,7 @@ Table wms_purchasing.purchase_orders {
   pending_receipt longtext
   retry_count int [not null, default: 0]
   next_retry_at datetime [note: 'null khi RECEIVING: het luot tu gui lai']
-  last_error text
+  last_error text [note: 'JSON gom key message va tham so, dich khi doc']
   status wms_purchasing.purchase_order_status [not null]
   received_at datetime
   received_by_id varchar(255) [note: 'id user (wms_identity.users), chep tu JWT, khong FK']
@@ -126,6 +126,7 @@ Table wms_purchasing.purchase_orders {
 Table wms_purchasing.purchase_order_items {
   id varchar(255) [pk]
   purchase_order_id varchar(255) [not null]
+  line_number int [not null, default: 0, note: 'Thứ tự nhập trong đơn, 0 là item có trước khi thêm cột']
   product_id varchar(255) [not null, note: 'ID sản phẩm trong wms_catalog.products']
   quantity int [not null]
   unit_cost decimal(15,2) [not null]
@@ -198,6 +199,9 @@ Table wms_inventory.stock_movements {
     created_at [name: 'idx_stock_movement_created']
   }
 }
+
+// Cac bang QRTZ_* cua Quartz trong wms_inventory va wms_purchasing khong ve o day,
+// xem libs/common-jpa/src/main/resources/quartz-tables-mysql.sql
 
 // Quartz ghi moi ngay luc 01:00 tu stock_movements
 Table wms_inventory.daily_inbound_reports {

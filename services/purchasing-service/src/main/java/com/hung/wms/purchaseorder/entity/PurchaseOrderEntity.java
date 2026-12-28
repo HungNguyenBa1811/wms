@@ -59,5 +59,6 @@ public class PurchaseOrderEntity extends BaseEntity {
     private String receivedByUsername;
 
     @OneToMany(mappedBy = "purchaseOrder", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("lineNumber, createdAt, id")
     private List<PurchaseOrderItemEntity> purchaseOrderItems = new ArrayList<>();
 }
