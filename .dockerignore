@@ -1,0 +1,8 @@
+.git
+.idea
+**/target
+**/node_modules
+**/dist
+**/.env
+# Private local configuration must not end up in an image
+**/application-*.yaml

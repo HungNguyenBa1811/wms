@@ -1,0 +1,113 @@
+# The whole system on one machine, see "Chạy bằng Docker" in README.md
+name: wms
+
+x-app: &app
+  mem_limit: 512m
+  # Eureka needs a few seconds to take a stopping instance off its list
+  stop_grace_period: 30s
+  healthcheck:
+    test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/'$$PORT"]
+    interval: 5s
+    timeout: 3s
+    retries: 30
+
+x-client-env: &client-env
+  TZ: Asia/Ho_Chi_Minh
+  JWT_SECRET: ${JWT_SECRET:?see README.md}
+  EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-server:8761/eureka/
+  EUREKA_INSTANCE_PREFERIPADDRESS: "true"
+
+x-service-env: &service-env
+  <<: *client-env
+  SPRING_DATASOURCE_USERNAME: wms
+  SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?see README.md}
+
+x-service-needs: &service-needs
+  mysql:
+    condition: service_healthy
+  discovery-server:
+    condition: service_healthy
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_USER: wms
+      MYSQL_PASSWORD: ${DB_PASSWORD:?see README.md}
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./infra/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h 127.0.0.1 -uwms -e 'SELECT 1'"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  discovery-server:
+    <<: *app
+    build: { context: ., args: { MODULE: discovery-server } }
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      PORT: 8761
+
+  identity-service:
+    <<: *app
+    build: { context: ., args: { MODULE: identity-service } }
+    environment:
+      <<: *service-env
+      PORT: 8081
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/wms_identity?createDatabaseIfNotExist=true
+    depends_on: *service-needs
+
+  catalog-service:
+    <<: *app
+    build: { context: ., args: { MODULE: catalog-service } }
+    environment:
+      <<: *service-env
+      PORT: 8082
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/wms_catalog?createDatabaseIfNotExist=true
+    depends_on: *service-needs
+
+  inventory-service:
+    <<: *app
+    build: { context: ., args: { MODULE: inventory-service } }
+    environment:
+      <<: *service-env
+      PORT: 8083
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/wms_inventory?createDatabaseIfNotExist=true&rewriteBatchedStatements=true
+      WMS_RECEIPTKEY: ${RECEIPT_KEY:?see README.md}
+    depends_on: *service-needs
+
+  purchasing-service:
+    <<: *app
+    build: { context: ., args: { MODULE: purchasing-service } }
+    environment:
+      <<: *service-env
+      PORT: 8084
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/wms_purchasing?createDatabaseIfNotExist=true&rewriteBatchedStatements=true
+      WMS_RECEIPTKEY: ${RECEIPT_KEY:?see README.md}
+    depends_on: *service-needs
+
+  api-gateway:
+    <<: *app
+    build: { context: ., args: { MODULE: api-gateway } }
+    environment:
+      <<: *client-env
+      PORT: 8080
+    depends_on:
+      discovery-server:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    # This machine only: the sample accounts have public passwords
+    ports:
+      - "127.0.0.1:8088:80"
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+
+volumes:
+  mysql-data:

@@ -52,6 +52,8 @@ Sau khi merge, kiểm tra README còn mục hướng dẫn chạy frontend. Nế
 - JDK 17 trở lên
 - MySQL 8 đang chạy ở local, hoặc Docker để chạy MySQL bằng `infra/docker-compose.yml` kèm theo
 
+Nếu chỉ cần chạy cả hệ thống để xem hoặc demo thì chỉ cần Docker, xem [Chạy bằng Docker](#chạy-bằng-docker).
+
 ## Cài đặt và chạy
 
 Gateway giữ nguyên URL của client trong suốt quá trình tách dịch vụ theo Strangler Fig. Cả bốn nhóm nghiệp vụ đã chạy độc lập. Hệ thống gồm 6 tiến trình.
@@ -246,6 +248,53 @@ Open the URL printed by Vite, normally `http://localhost:5173`. The dev server p
    ```
 
    Hoặc chạy 6 class `DiscoveryServerApplication`, `InventoryServiceApplication`, `IdentityServiceApplication`, `CatalogServiceApplication`, `PurchasingServiceApplication`, `ApiGatewayApplication` trong IntelliJ. Nên chạy Eureka trước. Service lên trước sẽ tự đăng ký lại sau vài giây. Request tới service chưa đăng ký trả 503.
+
+### Chạy bằng Docker
+
+[compose.yaml](compose.yaml) dựng cả hệ thống trên một máy: MySQL, Eureka, bốn service, Gateway và frontend. Không cần cài JDK, Node.js hay MySQL. Cần khoảng 2,5 GB RAM trống và 8 GB ổ đĩa. Nó không đụng tới MySQL và các tiến trình đang chạy ở local.
+
+1. Tạo file `.env` ở thư mục gốc, chạy một lần trong Git Bash. File này đã nằm trong `.gitignore`. `tr` bỏ ký tự xuống dòng mà `openssl` trên Windows chèn vào, thiếu bước này các service không đọc được khóa.
+
+   ```bash
+   {
+     echo "JWT_SECRET=$(openssl rand -base64 64 | tr -d '\r\n')"
+     echo "RECEIPT_KEY=$(openssl rand -hex 32 | tr -d '\r\n')"
+     echo "DB_PASSWORD=$(openssl rand -hex 16 | tr -d '\r\n')"
+   } > .env
+   ```
+
+   Giữ nguyên `DB_PASSWORD` sau lần chạy đầu, vì MySQL chỉ nhận mật khẩu lúc tạo volume.
+
+2. Nạp dữ liệu mẫu. Lệnh build image, tạo bảng rồi tự kết thúc khi cả bốn service báo `exited with code 0`. Lần đầu mất vài phút để tải và build.
+
+   ```bash
+   docker compose -f compose.yaml -f compose.seed.yaml up --build identity-service catalog-service inventory-service purchasing-service
+   ```
+
+   **Mỗi lần chạy lệnh này, mọi dữ liệu trong Docker bị xóa và nạp lại từ đầu.**
+
+3. Chạy hệ thống, rồi mở `http://localhost:8088` và đăng nhập bằng [tài khoản mẫu](#lưu-ý-về-dữ-liệu).
+
+   ```bash
+   docker compose up -d --build --wait
+   ```
+
+| Việc | Lệnh |
+|---|---|
+| Dừng, giữ dữ liệu | `docker compose down` |
+| Cập nhật sau khi sửa code | `docker compose up -d --build --wait` |
+| Xem log một service | `docker compose logs -f purchasing-service` |
+| Chạy hai instance Catalog | `docker compose up -d --wait --scale catalog-service=2` |
+| Xóa cả dữ liệu | `docker compose down -v` |
+
+- Chỉ cổng 8088 được mở, và chỉ máy này truy cập được. Frontend và API dùng chung cổng đó, nên Postman đặt `baseUrl` là `http://localhost:8088`. Swagger UI và Eureka dashboard không mở ra ngoài.
+- Bảng được đối chiếu với entity như khi chạy local. Sau khi thêm cột, chạy lệnh SQL đi kèm hoặc nạp lại dữ liệu mẫu.
+
+  ```bash
+  docker compose exec mysql sh -c 'mysql -uwms -p$MYSQL_PASSWORD'
+  ```
+
+- [.dockerignore](.dockerignore) loại các file `application-*.yaml`, nên cấu hình riêng ở local không nằm trong image.
 
 ### Lưu ý về dữ liệu
 
@@ -655,6 +704,7 @@ services/
 |-- inventory-service/     Cổng 8083, schema wms_inventory, quản lý warehouse/, inventory/, stockmovement/ và báo cáo ngày
 `-- purchasing-service/    Cổng 8084, schema wms_purchasing, quản lý supplier/ và purchaseorder/
 infra/docker-compose.yml   MySQL cho local
+compose.yaml, Dockerfile   Chạy cả hệ thống bằng Docker
 docs/                      Kiến trúc, luồng nhận hàng, sơ đồ DB, báo cáo kiểm thử và đo query
 DEMO.md                    Kịch bản demo
 postman/                   Collection chạy qua gateway

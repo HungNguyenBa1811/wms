@@ -1,0 +1,11 @@
+# Recreates every table with the sample data, then each service exits. See "Chạy bằng Docker" in README.md
+x-seed: &seed
+  environment:
+    SPRING_PROFILES_ACTIVE: uat,seed
+    JAVA_TOOL_OPTIONS: -Dspring.context.exit=onRefresh
+
+services:
+  identity-service: *seed
+  catalog-service: *seed
+  inventory-service: *seed
+  purchasing-service: *seed
