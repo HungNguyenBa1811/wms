@@ -10,8 +10,8 @@ export function LoginPage() {
   const submitting = useNavigation().state !== 'idle'
 
   return (
-    <main className="login grid min-h-dvh place-items-center bg-background p-4 text-foreground sm:p-8">
-      <div className="grid w-full max-w-md rounded-2xl bg-card p-3 shadow-2xl lg:min-h-[min(44rem,calc(100dvh-4rem))] lg:max-w-6xl lg:grid-cols-2">
+    <main className="grid min-h-dvh place-items-center bg-sidebar p-4 sm:p-8">
+      <div className="grid w-full max-w-md rounded-2xl bg-background p-3 shadow-2xl lg:min-h-[min(44rem,calc(100dvh-4rem))] lg:max-w-6xl lg:grid-cols-2">
         <div className="relative flex h-40 flex-col justify-between overflow-hidden rounded-xl p-5 text-white lg:h-auto lg:p-7">
           <img src={dunes} alt="" className="absolute inset-0 size-full object-cover object-[50%_35%]" />
           <div className="relative flex items-center gap-2.5 text-lg font-bold tracking-wide">
@@ -19,7 +19,7 @@ export function LoginPage() {
             WMS
           </div>
           <p className="relative mx-auto mb-6 max-w-sm text-center text-3xl leading-snug text-balance max-lg:hidden">
-            {t('auth.tagline')}
+            Order in motion
           </p>
         </div>
         <div className="mx-auto flex w-full max-w-md flex-col justify-center px-3 py-8 sm:px-6">

@@ -189,7 +189,6 @@ export const en = {
     signIn: 'Sign in',
     signingIn: 'Signing in…',
     signedInAs: 'Signed in as {{username}} ({{role}})',
-    tagline: 'Every lot in its place, every expiry date in sight',
     password: 'Password',
     showPassword: 'Show password',
     changePassword: 'Change password',

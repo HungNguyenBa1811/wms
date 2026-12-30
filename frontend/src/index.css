@@ -120,29 +120,6 @@
     --sidebar-ring: var(--ring);
 }
 
-/* The login page takes its colours from the photo */
-.login {
-    --background: #d5d0e3;
-    --foreground: #2c2638;
-    --card: #fbfaff;
-    --primary: #6e54b5;
-    --primary-foreground: #fff;
-    --muted: #ebe7f5;
-    --muted-foreground: #635c78;
-    --input: #8b84a3;
-    --ring: #6e54b5;
-}
-
-.dark .login {
-    --background: #686277;
-    --foreground: #fff;
-    --card: #2c2638;
-    --muted: #4a4360;
-    --muted-foreground: #b8b1c9;
-    --input: #7d7698;
-    --ring: #b7a2ec;
-}
-
 @layer base {
   * {
     @apply border-border outline-ring/50;

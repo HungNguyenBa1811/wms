@@ -191,7 +191,6 @@ export const vi: Translation = {
     signIn: 'Đăng nhập',
     signingIn: 'Đang đăng nhập…',
     signedInAs: 'Đang đăng nhập với tên {{username}} ({{role}})',
-    tagline: 'Đúng từng lô hàng, rõ từng hạn dùng',
     password: 'Mật khẩu',
     showPassword: 'Hiện mật khẩu',
     changePassword: 'Đổi mật khẩu',
