@@ -18,6 +18,7 @@ export { Combobox, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxList, C
 export { Input } from './input'
 export { Label } from './label'
 export { LinkButton } from './link-button'
+export { Logo } from './logo'
 export { Popover, PopoverContent, PopoverTrigger } from './popover'
 export { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select'
 export { Table, TableBody, TableCaption, TableCell, TableFooter, TableHead, TableHeader, TableRow } from './table'

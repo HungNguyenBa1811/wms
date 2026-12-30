@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { dashboardRoute } from '~/modules/dashboard'
 import { useTranslation } from '~/shared/i18n'
+import { Logo } from '~/shared/ui'
 import { AccountMenu } from './AccountMenu'
 import { ThemeToggle } from './ThemeToggle'
 import { TopbarButton } from './TopbarButton'
@@ -30,9 +31,7 @@ export function Topbar({ username, sidebarId, sidebarOpen, onToggle, onSignOut }
         </TopbarButton>
       </div>
       <Link to={dashboardRoute.path} className={`${linkStyle} font-bold tracking-wide text-sidebar-primary`}>
-        <svg aria-hidden="true" className="w-7" viewBox="0 0 36 32" fill="currentColor">
-          <path d="M1 7 8 3l10 5.5L28 3l7 4-17 9L1 7Zm0 3 7 3.7v6.4l6.2 3.4v-6.6l3.8 2v12L1 22zm34 0-7 3.7v6.4l-6.2 3.4v-6.6L18 19v12l17-9z" />
-        </svg>
+        <Logo />
         WMS
       </Link>
       <div className="ml-auto shrink-0"><ThemeToggle /></div>

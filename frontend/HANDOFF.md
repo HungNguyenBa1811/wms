@@ -6,7 +6,7 @@ Work continues on `master`. See [README.md](README.md) for setup and module conv
 
 | Browser route | Gateway operation | Behaviour |
 | --- | --- | --- |
-| `/login` | `POST /api/auth/login` | Shows invalid credentials inline, then returns to the requested page or opens the dashboard |
+| `/login` | `POST /api/auth/login` | Can show the typed password. Shows invalid credentials inline, then returns to the requested page or opens the dashboard |
 | `/dashboard` | `GET /api/reports/inbound`, `/api/reports/expiry`, `/api/purchase-orders`, `/api/inventory-lots` and `/api/stock-movements` | Charts of the last 30 days of receipts and of stock by expiry, counts that need attention, and the first rows of pending orders, unconfirmed receipts, lots to use first and recent movements. A failing service only affects its own cards |
 | `/account/password` | `PUT /api/auth/password` | Changes the signed-in user's own password. Shows the role, the end of the session and what the role can do |
 | `/account/staff/new` | `POST /api/auth/register`, `GET /api/auth/staff`, `PUT /api/auth/staff/{id}/lock` and `/password` | Lets an admin create, lock and unlock staff accounts and reset their passwords |
