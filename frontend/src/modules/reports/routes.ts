@@ -1,5 +1,5 @@
 import { redirect, type RouteObject } from 'react-router'
-import { requireAdmin } from '~/modules/auth'
+import { requirePermission } from '~/modules/auth'
 import { movementsPath, stockMovementRoute } from '~/modules/inventory'
 import { t } from '~/shared/i18n'
 import {
@@ -19,7 +19,7 @@ export const dailyInboundRoute = {
   lazy: { Component: async () => (await import('./DailyInboundPage')).DailyInboundPage },
   loader: ({ request }) => loadDailyInbound(request),
   action(args) {
-    requireAdmin(args)
+    requirePermission(args, 'manage')
     return generateDailyInbound('/reports/daily-inbound', args.request)
   },
 } satisfies RouteObject

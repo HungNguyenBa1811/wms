@@ -25,7 +25,7 @@ export function stubFetch(status: number, body?: unknown) {
 }
 
 export function makeToken(claims: object = {}) {
-  const payload = { sub: 'an.nguyen', role: 'STAFF', uid: 'u1', exp: Date.now() / 1000 + 60, ...claims }
+  const payload = { sub: 'an.nguyen', role: 'WAREHOUSE_STAFF', uid: 'u1', exp: Date.now() / 1000 + 60, ...claims }
   const encoded = btoa(JSON.stringify(payload)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '')
   return `header.${encoded}.signature`
 }

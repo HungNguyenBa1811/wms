@@ -4,7 +4,7 @@ import { toFormFailure } from '~/shared/forms'
 import { t } from '~/shared/i18n'
 import { clearToken } from '~/shared/token'
 import { changePassword, createStaff } from './account'
-import { getSession, isAdmin, signIn } from './session'
+import { can, getSession, signIn, type Permission } from './session'
 import { loadStaff, updateStaff } from './staff'
 
 export const loginRoute = {
@@ -31,15 +31,21 @@ export const createStaffRoute = {
   path: '/account/staff/new',
   lazy: { Component: async () => (await import('./CreateStaffPage')).CreateStaffPage },
   loader(args) {
-    requireAdmin(args)
+    requirePermission(args, 'accounts')
     return loadStaff(args.request)
   },
-  action: ({ request }) => createStaff(request),
+  action(args) {
+    requirePermission(args, 'accounts')
+    return createStaff(args.request)
+  },
 } satisfies RouteObject
 
 export const staffRoute = {
   path: '/account/staff/:id',
-  action: ({ request, params }) => updateStaff(params.id!, request),
+  action(args) {
+    requirePermission(args, 'accounts')
+    return updateStaff(args.params.id!, args.request)
+  },
 } satisfies RouteObject
 
 export const accountRoute = {
@@ -56,7 +62,7 @@ export const accountRoute = {
 
 export const accountLinks = () => [
   { to: changePasswordRoute.path, label: t('auth.changePassword') },
-  ...(isAdmin() ? [{ to: createStaffRoute.path, label: t('staff.title') }] : []),
+  ...(can('accounts') ? [{ to: createStaffRoute.path, label: t('staff.title') }] : []),
 ]
 
 export function requireAuth({ request }: { request: Request }) {
@@ -66,9 +72,9 @@ export function requireAuth({ request }: { request: Request }) {
   throw redirect(loginPath(request.url))
 }
 
-export function requireAdmin(args: { request: Request }) {
+export function requirePermission(args: { request: Request }, permission: Permission) {
   const session = requireAuth(args)
-  if (session.role !== 'ADMIN') throw data(null, { status: 403 })
+  if (!can(permission, session)) throw data(null, { status: 403 })
   return session
 }
 

@@ -15,6 +15,15 @@ export async function loadStaff(request: Request): Promise<{ staff?: Page<User>;
 
 export async function updateStaff(id: string, request: Request): Promise<SaveResult<string>> {
   const form = await request.formData()
+  const role = form.get('role')
+  if (role !== null) {
+    try {
+      await put(`${id}/role`, { role })
+      return { saved: t('staff.roleChanged') }
+    } catch (error) {
+      return { failure: toFormFailure(error, t('staff.lockUnknown')) }
+    }
+  }
   const locked = form.get('locked')
   return locked === null ? resetPassword(id, form) : lock(id, locked === 'true')
 }

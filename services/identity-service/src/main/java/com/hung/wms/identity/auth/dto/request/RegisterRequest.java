@@ -1,6 +1,7 @@
 package com.hung.wms.identity.auth.dto.request;
 
 import com.hung.wms.common.validation.MaxBytes;
+import com.hung.wms.identity.user.enums.Role;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -8,7 +9,6 @@ import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
-// No role field: never trust a role sent by the client
 @Getter
 @Setter
 public class RegisterRequest {
@@ -26,4 +26,7 @@ public class RegisterRequest {
     @Size(min = 8, message = "{password.tooShort}")
     @MaxBytes(value = 72, message = "{password.tooLong}")
     private String password;
+
+    // Older clients omit the role when registering staff.
+    private String role = Role.WAREHOUSE_STAFF.name();
 }

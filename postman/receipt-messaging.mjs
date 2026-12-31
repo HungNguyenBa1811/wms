@@ -53,7 +53,7 @@ const publish = (type, id, payload) => rabbit('exchanges/%2F/wms.messages/publis
 // ---------- API ----------
 
 const tokens = {};
-async function api(path, { body, as = 'staff', expected = 200 } = {}) {
+async function api(path, { body, as = 'warehouse', expected = 200 } = {}) {
     const response = await fetch(gateway + path, {
         method: body ? 'POST' : 'GET',
         headers: { 'Content-Type': 'application/json', ...(tokens[as] && { Authorization: 'Bearer ' + tokens[as] }) },
@@ -71,11 +71,14 @@ const line = (lotNumber, expiryDate = null) => ({ items: [{ productId, lotNumber
 const receive = (id, lot, options = {}) =>
     api(`purchase-orders/${id}/receive`, { body: line(lot, options.expiryDate), expected: 202, ...options });
 const retry = (id, options) => api(`purchase-orders/${id}/receive/retry`, { body: {}, expected: 202, ...options });
-const reconcile = (id, options) => api(`purchase-orders/${id}/receive/reconcile`, { body: {}, as: 'admin', ...options });
+const reconcile = (id, options) => api(`purchase-orders/${id}/receive/reconcile`, { body: {}, as: 'manager', ...options });
 const newLot = name => `${name}-${randomUUID().slice(0, 8)}`.toUpperCase();
 
 async function newOrder() {
-    const order = await api('purchase-orders', { body: { warehouseId, supplierId, items: [{ productId, quantity, unitCost: 100 }] } });
+    const order = await api('purchase-orders', {
+        as: 'purchasing',
+        body: { warehouseId, supplierId, items: [{ productId, quantity, unitCost: 100 }] }
+    });
     return order.id;
 }
 
@@ -96,7 +99,7 @@ const becomes = (id, status, seconds) => until(`${id} to be ${status}`, async ()
 
 async function assertReceived(id, seconds) {
     const order = await becomes(id, 'RECEIVED', seconds);
-    assert.equal(order.receivedBy.username, 'staff');
+    assert.equal(order.receivedBy.username, 'warehouse');
     received.push(id);
     return order;
 }
@@ -119,6 +122,8 @@ const scenarios = {
     async 'happy path'() {
         const id = await newOrder();
         const lot = newLot('ok');
+        await receive(id, lot, { as: 'purchasing', expected: 403 });
+        assert.equal((await find(id)).status, 'PENDING');
         const from = Date.now();
         assert.equal((await receive(id, lot)).status, 'RECEIVING');
         await assertReceived(id, 10);
@@ -263,7 +268,7 @@ const scenarios = {
         await assertReceived(resent);
         await assertPosted(resent, lots[0]);
 
-        await reconcile(reopened, { as: 'staff', expected: 403 });
+        await reconcile(reopened, { as: 'warehouse', expected: 403 });
         assert.equal((await reconcile(reopened)).status, 'PENDING');
         return [reopened, lots[1]];
     },
@@ -359,7 +364,7 @@ async function check(name, work) {
 
 const { stdout: password } = await compose('exec', '-T', 'rabbitmq', 'printenv', 'RABBITMQ_DEFAULT_PASS');
 brokerAuth = 'Basic ' + Buffer.from('wms:' + password.trim()).toString('base64');
-for (const [user, secret] of [['staff', 'staff'], ['admin', '12345678']])
+for (const [user, secret] of [['purchasing', 'staff'], ['warehouse', 'staff'], ['manager', 'staff'], ['admin', '12345678']])
     tokens[user] = (await until('login', () => api('auth/login', { body: { username: user, password: secret }, as: null }))).accessToken;
 await until('Purchasing and Inventory', newOrder);
 for (const name of chosen.length ? chosen : Object.keys(scenarios)) await check(name, scenarios[name]);

@@ -2,7 +2,7 @@
   "info": {
     "name": "WMS API",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Run through the gateway with the identity, catalog, inventory and purchasing seed data (UAT recreates tables on startup). Every endpoint except /api/auth/login needs a JWT: the collection sends `Authorization: Bearer {{accessToken}}`. Run the whole collection in order from a fresh start: the Auth folder runs first and ends with Login as admin, which saves `accessToken`. If you run a single request and `accessToken` is empty, the collection pre-request script logs in as admin first. Create product saves `productId`, Create purchase order saves `purchaseOrderId`, and Soft delete - in use needs the stock added by the Purchase order flow."
+    "description": "Run through the gateway with the identity, catalog, inventory and purchasing seed data (UAT recreates tables on startup). Every endpoint except /api/auth/login needs a JWT: the collection sends `Authorization: Bearer {{accessToken}}`. Run the whole collection in order from a fresh start: the Auth folder runs first and ends with Login as admin, which saves `accessToken`. Run Auth before the purchase order flow to obtain the staff, purchasing and manager tokens. If you run a single admin request and `accessToken` is empty, the collection pre-request script logs in as admin first. Create product saves `productId`, Create purchase order saves `purchaseOrderId`, and Soft delete - in use needs the stock added by the Purchase order flow."
   },
   "variable": [
     {
@@ -39,6 +39,18 @@
     },
     {
       "key": "staffToken",
+      "value": ""
+    },
+    {
+      "key": "staffId",
+      "value": ""
+    },
+    {
+      "key": "purchasingToken",
+      "value": ""
+    },
+    {
+      "key": "managerToken",
       "value": ""
     },
     {
@@ -113,7 +125,7 @@
   "item": [
     {
       "name": "Auth",
-      "description": "Runs first. /api/auth/** is public, so these requests send no token. Ends with Login as admin, which saves `accessToken` for the rest of the collection.",
+      "description": "Only login is public. Test registration and role changes as admin, then obtain separate tokens for warehouse, purchasing and manager actions. End with the admin token for the other folders.",
       "auth": {
         "type": "noauth"
       },
@@ -150,7 +162,7 @@
           }
         },
         {
-          "name": "Register new user",
+          "name": "Register new purchasing employee",
           "event": [
             {
               "listen": "prerequest",
@@ -171,14 +183,15 @@
                 "exec": [
                   "pm.test('status is 201', () => pm.response.to.have.status(201));",
                   "const body = pm.response.json();",
-                  "pm.test('returns the new user as STAFF', () => {",
+                  "pm.test('returns the new user as PURCHASING_STAFF', () => {",
                   "  pm.expect(body.id).to.be.a('string');",
                   "  pm.expect(body.username).to.eql(pm.collectionVariables.get('newUsername'));",
                   "  pm.expect(body.email).to.eql(pm.collectionVariables.get('newEmail'));",
-                  "  pm.expect(body.role).to.eql('STAFF');",
+                  "  pm.expect(body.role).to.eql('PURCHASING_STAFF');",
                   "});",
                   "pm.test('createdAt is set', () => pm.expect(body.createdAt).to.be.a('string'));",
-                  "pm.test('password is not returned', () => pm.expect(body).to.not.have.property('password'));"
+                  "pm.test('password is not returned', () => pm.expect(body).to.not.have.property('password'));",
+                  "pm.collectionVariables.set('staffId', body.id);"
                 ]
               }
             }
@@ -204,7 +217,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"{{newUsername}}\",\n  \"email\": \"{{newEmail}}\",\n  \"password\": \"{{newPassword}}\"\n}"
+              "raw": "{\n  \"username\": \"{{newUsername}}\",\n  \"email\": \"{{newEmail}}\",\n  \"password\": \"{{newPassword}}\",\n  \"role\": \"PURCHASING_STAFF\"\n}"
             }
           }
         },
@@ -366,7 +379,7 @@
           }
         },
         {
-          "name": "Register - role in body is ignored",
+          "name": "Register - cannot create another admin -> 400",
           "event": [
             {
               "listen": "prerequest",
@@ -382,8 +395,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
-                  "pm.test('role is still STAFF', () => pm.expect(pm.response.json().role).to.eql('STAFF'));"
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));"
                 ]
               }
             }
@@ -410,6 +422,119 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"username\": \"{{roleUsername}}\",\n  \"email\": \"{{roleUsername}}@example.com\",\n  \"password\": \"{{newPassword}}\",\n  \"role\": \"ADMIN\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Cannot promote staff to ADMIN -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/auth/staff/{{staffId}}/role",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"ADMIN\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Reassign purchasing employee to warehouse",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('updated the new employee', () => {",
+                  "  pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('staffId'));",
+                  "  pm.expect(pm.response.json().role).to.eql('WAREHOUSE_STAFF');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/auth/staff/{{staffId}}/role",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"WAREHOUSE_STAFF\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Filter employees by warehouse role",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('all returned employees work in the warehouse', () => {",
+                  "  const rows = pm.response.json().content;",
+                  "  pm.expect(rows).to.not.be.empty;",
+                  "  rows.forEach(row => pm.expect(row.role).to.eql('WAREHOUSE_STAFF'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/auth/staff?role=WAREHOUSE_STAFF",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -500,7 +625,7 @@
           }
         },
         {
-          "name": "Login as new user",
+          "name": "Login as reassigned warehouse employee",
           "event": [
             {
               "listen": "test",
@@ -817,7 +942,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('staffToken', pm.response.json().accessToken);"
                 ]
               }
             }
@@ -866,6 +992,98 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"username\": \"staff\",\n  \"password\": \"staff\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login as purchasing",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('purchasingToken', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"purchasing\",\n  \"password\": \"staff\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login as manager",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('managerToken', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"manager\",\n  \"password\": \"staff\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Manager cannot list employee accounts -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/auth/staff?role=WAREHOUSE_STAFF",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{managerToken}}",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -2457,6 +2675,44 @@
       "description": "Run in order. Create saves `purchaseOrderId`. Receive should add stock to inventory and create IN stock movements.",
       "item": [
         {
+          "name": "Warehouse cannot create an order -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/purchase-orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"supplierId\": \"{{supplierId}}\",\n  \"warehouseId\": \"{{warehouseId}}\",\n  \"items\": [\n    { \"productId\": \"{{seededProductId}}\", \"quantity\": 100, \"unitCost\": 12.00 }\n  ]\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{staffToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
           "name": "Create purchase order",
           "event": [
             {
@@ -2487,6 +2743,16 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"supplierId\": \"{{supplierId}}\",\n  \"warehouseId\": \"{{warehouseId}}\",\n  \"items\": [\n    { \"productId\": \"{{seededProductId}}\", \"quantity\": 100, \"unitCost\": 12.00 }\n  ]\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{purchasingToken}}",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -2549,6 +2815,16 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"productId\": \"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb\",\n  \"quantity\": 5,\n  \"unitCost\": 90.00\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{purchasingToken}}",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -2734,6 +3010,44 @@
           }
         },
         {
+          "name": "Purchasing cannot receive an order -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/purchase-orders/{{purchaseOrderId}}/receive",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    { \"productId\": \"{{seededProductId}}\", \"lotNumber\": \"{{lotNumber}}\", \"expiryDate\": \"{{lotExpiry}}\" },\n    { \"productId\": \"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb\", \"lotNumber\": \"{{lotNumber}}-B\" }\n  ]\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{purchasingToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
           "name": "Receive purchase order",
           "event": [
             {
@@ -2759,6 +3073,16 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"items\": [\n    { \"productId\": \"{{seededProductId}}\", \"lotNumber\": \"{{lotNumber}}\", \"expiryDate\": \"{{lotExpiry}}\" },\n    { \"productId\": \"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb\", \"lotNumber\": \"{{lotNumber}}-B\" }\n  ]\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{staffToken}}",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -2780,6 +3104,7 @@
                   "} else {",
                   "  pm.collectionVariables.unset('receiptTries');",
                   "  pm.test('is received', () => pm.expect(order.status).to.eql('RECEIVED'));",
+                  "  pm.test('warehouse employee received it', () => pm.expect(order.receivedBy.username).to.eql(pm.collectionVariables.get('newUsername')));",
                   "}"
                 ]
               }
@@ -2825,7 +3150,7 @@
           }
         },
         {
-          "name": "Reconcile a RECEIVED purchase order -> 409",
+          "name": "Manager reconciles a RECEIVED purchase order -> 409",
           "event": [
             {
               "listen": "test",
@@ -2840,7 +3165,17 @@
           "request": {
             "method": "POST",
             "header": [],
-            "url": "{{baseUrl}}/api/purchase-orders/{{purchaseOrderId}}/receive/reconcile"
+            "url": "{{baseUrl}}/api/purchase-orders/{{purchaseOrderId}}/receive/reconcile",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{managerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
           }
         },
         {
@@ -2971,7 +3306,7 @@
                   "  const lot = lots.find(l => l.lotNumber === pm.collectionVariables.get('lotNumber'));",
                   "  pm.expect(lot.expiryDate).to.eql(pm.collectionVariables.get('lotExpiry'));",
                   "  pm.expect(lot.quantity).to.eql(100);",
-                  "  pm.expect(lot.createdBy).to.eql(pm.collectionVariables.get('adminUsername'));",
+                  "  pm.expect(lot.createdBy).to.eql(pm.collectionVariables.get('newUsername'));",
                   "});",
                   "pm.test('ascending expiry, lots without expiry at the end', () => {",
                   "  const firstNull = lots.findIndex(l => l.expiryDate === null);",

@@ -38,9 +38,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// The whole PO flow only needs authenticated(), so STAFF is enough everywhere here
 @WebMvcTest(PurchaseOrderController.class)
-@WithMockUser(username = "staff", roles = "STAFF")
+@WithMockUser(username = "buyer", roles = "PURCHASING_STAFF")
 @DisplayName("PurchaseOrderController (@WebMvcTest)")
 class PurchaseOrderControllerTest extends ControllerSliceTestSupport {
     private static final String PO_ID = "po-1";
@@ -58,6 +57,23 @@ class PurchaseOrderControllerTest extends ControllerSliceTestSupport {
 
     @MockitoBean
     private PurchaseOrderReceiptService receiptService;
+
+    @Test
+    void purchasingCannotReceiveOrReconcile() throws Exception {
+        for (String suffix : new String[]{"", "/retry", "/reconcile"}) {
+            mockMvc.perform(post("/api/purchase-orders/po-1/receive" + suffix))
+                    .andExpect(status().isForbidden());
+        }
+        verifyNoInteractions(purchaseOrderService, receiptService);
+    }
+
+    @Test
+    @WithMockUser(roles = "WAREHOUSE_STAFF")
+    void warehouseCannotCreateOrEditOrders() throws Exception {
+        mockMvc.perform(post("/api/purchase-orders")).andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/purchase-orders/po-1/items")).andExpect(status().isForbidden());
+        verifyNoInteractions(purchaseOrderService, receiptService);
+    }
 
     @Test
     @DisplayName("POST /api/purchase-orders hợp lệ -> 200, body là PurchaseOrderResponse")
@@ -181,6 +197,7 @@ class PurchaseOrderControllerTest extends ControllerSliceTestSupport {
     }
 
     @Test
+    @WithMockUser(roles = "WAREHOUSE_STAFF")
     @DisplayName("POST /api/purchase-orders/{id}/receive -> 202 RECEIVING, service nhận user đăng nhập lấy từ token (id + username)")
     void receivePurchaseOrder() throws Exception {
         // given
@@ -188,10 +205,10 @@ class PurchaseOrderControllerTest extends ControllerSliceTestSupport {
 
         // when / then
         // principal as JwtAuthenticationFilter sets it: AuthenticatedUser read from the token claims
-        AuthenticatedUser staff = new AuthenticatedUser("user-2", "staff", "STAFF");
+        AuthenticatedUser staff = new AuthenticatedUser("user-2", "staff", "WAREHOUSE_STAFF");
         mockMvc.perform(post("/api/purchase-orders/{id}/receive", PO_ID).contentType(MediaType.APPLICATION_JSON).content(RECEIVE_BODY)
                         .with(authentication(UsernamePasswordAuthenticationToken.authenticated(
-                                staff, null, AuthorityUtils.createAuthorityList("ROLE_STAFF")))))
+                                staff, null, AuthorityUtils.createAuthorityList("ROLE_WAREHOUSE_STAFF")))))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.status").value("RECEIVING"));
         var command = ArgumentCaptor.forClass(ReceivePurchaseOrderCommand.class);
@@ -208,30 +225,33 @@ class PurchaseOrderControllerTest extends ControllerSliceTestSupport {
     @Test
     @DisplayName("POST /api/purchase-orders/{id}/receive/retry -> 202, gửi với user đăng nhập")
     void retryReceipt() throws Exception {
-        AuthenticatedUser staff = new AuthenticatedUser("user-2", "staff", "STAFF");
+        AuthenticatedUser staff = new AuthenticatedUser("user-2", "staff", "WAREHOUSE_STAFF");
         when(receiptService.retry(PO_ID, staff)).thenReturn(response("RECEIVING"));
 
         mockMvc.perform(post("/api/purchase-orders/{id}/receive/retry", PO_ID)
                         .with(authentication(UsernamePasswordAuthenticationToken.authenticated(
-                                staff, null, AuthorityUtils.createAuthorityList("ROLE_STAFF")))))
+                                staff, null, AuthorityUtils.createAuthorityList("ROLE_WAREHOUSE_STAFF")))))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.status").value("RECEIVING"));
     }
 
     @Test
-    @DisplayName("POST /api/purchase-orders/{id}/receive/reconcile: STAFF -> 403, ADMIN -> 200")
-    void reconcileNeedsAdmin() throws Exception {
+    @DisplayName("POST /api/purchase-orders/{id}/receive/reconcile: WAREHOUSE_STAFF -> 403, ADMIN -> 200")
+    void reconcileNeedsAdminOrManager() throws Exception {
         when(receiptService.reconcile(PO_ID)).thenReturn(response("PENDING"));
 
-        mockMvc.perform(post("/api/purchase-orders/{id}/receive/reconcile", PO_ID).with(user("staff").roles("STAFF")))
+        mockMvc.perform(post("/api/purchase-orders/{id}/receive/reconcile", PO_ID).with(user("staff").roles("WAREHOUSE_STAFF")))
                 .andExpect(status().isForbidden());
         verifyNoInteractions(purchaseOrderService, receiptService);
+        mockMvc.perform(post("/api/purchase-orders/{id}/receive/reconcile", PO_ID).with(user("manager").roles("MANAGER")))
+                .andExpect(status().isOk());
         mockMvc.perform(post("/api/purchase-orders/{id}/receive/reconcile", PO_ID).with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("PENDING"));
     }
 
     @Test
+    @WithMockUser(roles = "WAREHOUSE_STAFF")
     @DisplayName("POST /api/purchase-orders/{id}/receive không có body -> 400, không gọi service")
     void receiveWithoutBody() throws Exception {
         mockMvc.perform(post("/api/purchase-orders/{id}/receive", PO_ID))
@@ -240,6 +260,7 @@ class PurchaseOrderControllerTest extends ControllerSliceTestSupport {
     }
 
     @Test
+    @WithMockUser(roles = "WAREHOUSE_STAFF")
     @DisplayName("POST /api/purchase-orders/{id}/receive thiếu lotNumber, hạn đã qua, trùng product -> 400 Validation failed, không gọi service")
     void receiveWithInvalidLines() throws Exception {
         // given
@@ -259,6 +280,7 @@ class PurchaseOrderControllerTest extends ControllerSliceTestSupport {
     }
 
     @Test
+    @WithMockUser(roles = "WAREHOUSE_STAFF")
     @DisplayName("POST /api/purchase-orders/{id}/receive items rỗng -> 400 Validation failed")
     void receiveWithEmptyItems() throws Exception {
         mockMvc.perform(post("/api/purchase-orders/{id}/receive", PO_ID).contentType(MediaType.APPLICATION_JSON).content("{\"items\": []}"))
@@ -268,6 +290,7 @@ class PurchaseOrderControllerTest extends ControllerSliceTestSupport {
     }
 
     @Test
+    @WithMockUser(roles = "WAREHOUSE_STAFF")
     @DisplayName("POST /api/purchase-orders/{id}/receive lần hai -> 409, data có status hiện tại")
     void receiveTwice() throws Exception {
         // given
@@ -283,6 +306,7 @@ class PurchaseOrderControllerTest extends ControllerSliceTestSupport {
     }
 
     @Test
+    @WithMockUser(roles = "WAREHOUSE_STAFF")
     @DisplayName("POST /api/purchase-orders/{id}/receive PO rỗng -> 400")
     void receiveEmpty() throws Exception {
         // given

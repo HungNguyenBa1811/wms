@@ -2,6 +2,7 @@ package com.hung.wms.identity.user.service.impl;
 
 import com.hung.wms.common.dto.response.PageResponse;
 import com.hung.wms.common.exception.ResourceNotFoundException;
+import com.hung.wms.identity.user.dto.request.ChangeRoleRequest;
 import com.hung.wms.identity.user.dto.request.LockStaffRequest;
 import com.hung.wms.identity.user.dto.request.ResetPasswordRequest;
 import com.hung.wms.identity.user.dto.response.UserResponse;
@@ -29,8 +30,19 @@ public class StaffServiceImpl implements StaffService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<UserResponse> findAllStaff(Pageable pageable) {
-        return new PageResponse<>(userRepository.findAllByRole(Role.STAFF, pageable).map(userMapper::toResponse));
+    public PageResponse<UserResponse> findAllStaff(String role, Pageable pageable) {
+        var staff = role == null
+                ? userRepository.findAllByRoleNot(Role.ADMIN, pageable)
+                : userRepository.findAllByRole(Role.staffRole(role), pageable);
+        return new PageResponse<>(staff.map(userMapper::toResponse));
+    }
+
+    @Override
+    @Transactional
+    public UserResponse changeRole(String id, ChangeRoleRequest request) {
+        UserEntity staff = findStaff(id);
+        staff.setRole(Role.staffRole(request.role()));
+        return userMapper.toResponse(userRepository.save(staff));
     }
 
     @Override
@@ -52,7 +64,7 @@ public class StaffServiceImpl implements StaffService {
     // An admin account counts as not found, so admins cannot lock each other out
     private UserEntity findStaff(String id) {
         return userRepository.findById(id)
-                .filter(user -> user.getRole() == Role.STAFF)
+                .filter(user -> user.getRole() != Role.ADMIN)
                 .orElseThrow(() -> new ResourceNotFoundException("staff.notFound", id));
     }
 }

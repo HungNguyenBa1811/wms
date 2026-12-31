@@ -1,4 +1,5 @@
 import type { RouteObject } from 'react-router'
+import { requirePermission } from '~/modules/auth'
 import { t } from '~/shared/i18n'
 import { addItem, createOrder, loadOrder, loadOrders, loadPendingOrder, receiveOrder, settleReceipt } from './requests'
 import { statusNames } from './statuses'
@@ -20,7 +21,11 @@ export const orderLinks = () => [
 export const newOrderRoute = {
   path: '/purchase-orders/new',
   lazy: { Component: async () => (await import('./NewOrderPage')).NewOrderPage },
-  action: ({ request }) => createOrder(request),
+  loader: (args) => requirePermission(args, 'purchase'),
+  action(args) {
+    requirePermission(args, 'purchase')
+    return createOrder(args.request)
+  },
 } satisfies RouteObject
 
 export const purchaseOrderRoute = {
@@ -33,15 +38,27 @@ export const purchaseOrderRoute = {
 export const addItemRoute = {
   path: '/purchase-orders/:id/add-product',
   lazy: { Component: async () => (await import('./AddItemPage')).AddItemPage },
-  loader: ({ request, params }) => loadPendingOrder(params.id!, request),
-  action: ({ request, params }) => addItem(params.id!, request),
+  loader(args) {
+    requirePermission(args, 'purchase')
+    return loadPendingOrder(args.params.id!, args.request)
+  },
+  action(args) {
+    requirePermission(args, 'purchase')
+    return addItem(args.params.id!, args.request)
+  },
 } satisfies RouteObject
 
 export const receiveOrderRoute = {
   path: '/purchase-orders/:id/receive',
   lazy: { Component: async () => (await import('./ReceiveOrderPage')).ReceiveOrderPage },
-  loader: ({ request, params }) => loadPendingOrder(params.id!, request),
-  action: ({ request, params }) => receiveOrder(params.id!, request),
+  loader(args) {
+    requirePermission(args, 'receive')
+    return loadPendingOrder(args.params.id!, args.request)
+  },
+  action(args) {
+    requirePermission(args, 'receive')
+    return receiveOrder(args.params.id!, args.request)
+  },
 } satisfies RouteObject
 
 export const orderRoutes = [purchaseOrdersRoute, newOrderRoute, purchaseOrderRoute, addItemRoute, receiveOrderRoute]

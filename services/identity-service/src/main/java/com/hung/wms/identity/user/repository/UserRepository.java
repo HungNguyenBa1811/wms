@@ -16,6 +16,8 @@ public interface UserRepository extends BaseRepository<UserEntity, String> {
 
     Page<UserEntity> findAllByRole(Role role, Pageable pageable);
 
+    Page<UserEntity> findAllByRoleNot(Role role, Pageable pageable);
+
     boolean existsByUsername(String username);
 
     boolean existsByEmail(String email);

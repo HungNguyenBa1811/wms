@@ -58,7 +58,7 @@ Nếu lần đầu rollback thì dòng chống trùng cũng mất theo, nên l�
 |---|---|
 | `PENDING` | Nhận hàng. Nếu có `lastError` thì sửa lô theo lý do đó |
 | `RECEIVING`, chưa quá hạn | Chờ. Bấm nhận lại với cùng nội dung thì trả về đơn hiện tại, không gửi thêm. Khác nội dung hoặc khác người thì 409 |
-| `RECEIVING`, quá hạn | Người nhận ban đầu gửi lại bằng `POST .../receive/retry`, hoặc `ADMIN` đối soát bằng `POST .../receive/reconcile` |
+| `RECEIVING`, quá hạn | Người nhận ban đầu gửi lại bằng `POST .../receive/retry`, hoặc `ADMIN` hoặc `MANAGER` đối soát bằng `POST .../receive/reconcile` |
 | `RECEIVED` | Đơn đã xong, nhận tiếp trả 409. Nếu có `lastError` thì đọc và kiểm tra lại lô |
 
 Đối soát hỏi thẳng Inventory qua `GET /internal/receipts/{orderId}`. Đã có phiếu thì đơn thành `RECEIVED`, chưa có thì về `PENDING`.

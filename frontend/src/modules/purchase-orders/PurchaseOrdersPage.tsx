@@ -1,3 +1,4 @@
+import { can } from '~/modules/auth'
 import { useLoaderData, useLocation, useSearchParams } from 'react-router'
 import { RecordFilters, supplierFilter, warehouseFilter, type Filter } from '~/modules/catalog'
 import { formatDateTime } from '~/shared/format'
@@ -50,10 +51,12 @@ export function PurchaseOrdersPage() {
       header={
         <>
           <ListHeading title={title} count={t('orders.count', { count: data.totalElements })}>
-            <LinkButton className="h-10 px-4" to={newOrderRoute.path + search}>
-              <i className="fas fa-plus" aria-hidden />
-              {t('orders.new')}
-            </LinkButton>
+            {can('purchase') && (
+              <LinkButton className="h-10 px-4" to={newOrderRoute.path + search}>
+                <i className="fas fa-plus" aria-hidden />
+                {t('orders.new')}
+              </LinkButton>
+            )}
           </ListHeading>
           <RecordFilters filters={filters()} names={names} />
         </>

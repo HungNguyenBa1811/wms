@@ -11,12 +11,12 @@ Hệ thống quản lý kho gồm backend Spring Boot và giao diện web React.
 - Upsert nguyên tử theo kho, sản phẩm và số lô khi nhiều PO nhập đồng thời
 - Xem tồn kho theo kho / sản phẩm / lô
 - Xem lịch sử biến động kho (audit trail), xuất CSV
-- Purchasing và Inventory trao đổi phiếu nhận qua RabbitMQ với outbox và inbox, `ADMIN` đối soát khi quá hạn
+- Purchasing và Inventory trao đổi phiếu nhận qua RabbitMQ với outbox và inbox, `ADMIN` hoặc `MANAGER` đối soát khi quá hạn
 - Báo cáo nhập kho, tồn theo kho, tồn theo hạn sử dụng và nhà cung cấp
 - Message của API, tiêu đề CSV và giao diện web có tiếng Anh (mặc định) và tiếng Việt
 - Xử lý exception tập trung, trả về HTTP status đúng ngữ nghĩa
 - Bean Validation cho mọi request body và query param
-- Đăng nhập bằng JWT, phân quyền 2 role: `ADMIN` quản lý tài khoản nhân viên và ghi dữ liệu nền, `STAFF` chỉ đọc và chạy luồng nhập hàng
+- Đăng nhập bằng JWT, 4 role cố định cho quản trị, quản lý, thu mua và kho
 - Swagger UI tại `/swagger-ui.html`
 
 ## Công nghệ
@@ -92,12 +92,12 @@ Quartz trong Inventory chạy lúc 1 giờ sáng, cộng các biến động `IN
 | API | Quyền | Việc |
 |---|---|---|
 | `GET /api/reports/daily-inbound?from=2026-12-01&to=2026-12-24` | Đã đăng nhập | Xem báo cáo, `from` và `to` tính cả hai đầu và có thể bỏ trống. Lọc thêm được `warehouseId`, `productId` |
-| `POST /api/reports/daily-inbound?date=2026-12-24` | ADMIN | Tạo lại báo cáo của một ngày |
+| `POST /api/reports/daily-inbound?date=2026-12-24` | ADMIN, MANAGER | Tạo lại báo cáo của một ngày |
 
 - Mỗi lần chạy thay toàn bộ dòng của ngày đó nên chạy lại không bị cộng trùng.
 - Nếu mọi instance Inventory đều tắt lúc 1 giờ, lượt đó bị bỏ qua và cần gọi API tạo lại.
 
-Dữ liệu mẫu có sẵn báo cáo đến hết hôm qua. Báo cáo hôm nay chỉ có sau 1 giờ sáng mai, hoặc khi `ADMIN` bấm **Generate report** trên trang Daily inbound. Hàng nhận thêm sau lúc tạo chỉ được tính khi tạo lại.
+Dữ liệu mẫu có sẵn báo cáo đến hết hôm qua. Báo cáo hôm nay chỉ có sau 1 giờ sáng mai, hoặc khi `ADMIN` hay `MANAGER` bấm **Generate report** trên trang Daily inbound. Hàng nhận thêm sau lúc tạo chỉ được tính khi tạo lại.
 
 Muốn xem job chạy ngay, khởi động Inventory với `"--wms.report.daily-inbound-cron=0/30 * * * * ?"`.
 
@@ -117,7 +117,8 @@ Các báo cáo dưới đây đọc thẳng dữ liệu hiện tại, mọi tài
 
 | API (chỉ ADMIN) | Việc |
 |---|---|
-| `GET /api/auth/staff` | Danh sách tài khoản `STAFF`, có phân trang |
+| `GET /api/auth/staff` | Danh sách nhân viên có phân trang, lọc bằng `?role=MANAGER` |
+| `PUT /api/auth/staff/{id}/role` | Đổi vai trò bằng `{"role":"PURCHASING_STAFF"}`. Không cấp ADMIN |
 | `PUT /api/auth/staff/{id}/lock` | Khóa hoặc mở khóa bằng `{"locked": true}` |
 | `PUT /api/auth/staff/{id}/password` | Đặt lại mật khẩu bằng `{"newPassword": "..."}` |
 
@@ -154,7 +155,7 @@ CREATE TABLE wms_purchasing.create_requests (
 `POST /api/purchase-orders/{id}/receive` trả 202 với đơn ở `RECEIVING`. Purchasing gửi phiếu cho Inventory qua RabbitMQ, và đơn tự chuyển sang `RECEIVED` khi có câu trả lời, thường trong khoảng một giây. RabbitMQ hoặc Inventory tắt thì phiếu chờ và tự đi tiếp khi chạy lại.
 
 - Response của đơn có `receiptOverdue` và `lastError`. `receiptOverdue` là `true` khi quá 5 phút chưa có câu trả lời, hoặc khi Inventory thử nhiều lần vẫn lỗi.
-- Với đơn quá hạn, người nhận ban đầu gửi lại được, hoặc `ADMIN` đối soát với Inventory. Đã ghi kho thì đơn thành `RECEIVED`, chưa ghi thì về `PENDING`.
+- Với đơn quá hạn, người nhận ban đầu gửi lại được, hoặc quản lý (`ADMIN`, `MANAGER`) đối soát với Inventory. Đã ghi kho thì đơn thành `RECEIVED`, chưa ghi thì về `PENDING`.
 - Lô bị từ chối vì khác hạn thì đơn về `PENDING`, `lastError` ghi lý do.
 - Các bước, bảng dữ liệu và cách xem message nằm trong [Nhận hàng](docs/receive-po.md).
 
@@ -193,7 +194,7 @@ Open the URL printed by Vite, normally `http://localhost:5173`. The dev server p
 - Khi tạo PO, Purchasing kiểm tra kho qua Inventory và gửi danh sách sản phẩm tới Catalog. Chỉ ID được lưu bên ngoài schema sở hữu dữ liệu. ID thiếu hoặc đã xóa trả 404.
 - Khi xóa sản phẩm, Catalog khóa sản phẩm rồi hỏi Purchasing về các đơn đang mở. Nếu không có đơn đang mở, Catalog hỏi Inventory về tồn kho. Thứ tự này đảm bảo đơn đã nhận có tồn kho được ghi trước khi kiểm tra. Khi xóa kho, Inventory khóa kho, kiểm tra tồn và hỏi Purchasing về đơn đang mở.
 - Trước khi kiểm tra, `OrderReferenceService` ghi các ID đang dùng vào bảng `order_references` và xóa sau khi giao dịch tạo PO hoặc thêm item kết thúc. Mọi instance Purchasing đều đọc bảng này. Dòng còn sót do service chết giữa chừng hết hiệu lực sau 5 phút. Nếu thao tác xóa đã kiểm tra trước, truy vấn có khóa đọc bên Catalog hoặc Inventory sẽ chờ xóa xong.
-- API nội bộ không có route trên Gateway và yêu cầu JWT hợp lệ. Các endpoint kiểm tra sử dụng để xóa và `GET /internal/receipts/{orderId}` để đối soát yêu cầu ADMIN. Lệnh nhập hàng không đi qua REST mà qua RabbitMQ. Các URL nằm trong `wms.services`. Timeout kết nối là 1 giây, timeout đọc là 3 giây. Gateway chờ đọc tối đa 6 giây.
+- API nội bộ không có route trên Gateway và yêu cầu JWT hợp lệ. Các endpoint kiểm tra sử dụng để xóa và `GET /internal/receipts/{orderId}` để đối soát yêu cầu ADMIN hoặc MANAGER. Lệnh nhập hàng không đi qua REST mà qua RabbitMQ. Các URL nằm trong `wms.services`. Timeout kết nối là 1 giây, timeout đọc là 3 giây. Gateway chờ đọc tối đa 6 giây.
 
 ### Chạy trên máy local
 
@@ -319,7 +320,7 @@ Với file JAR, thêm `"--spring.profiles.active=uat,seed"`. Bật `seed` cho c�
 
 Dự án chưa có công cụ migration. Trên DB cần giữ dữ liệu, thay đổi entity phải đi kèm lệnh SQL chạy tay trước khi khởi động bản mới. DB thật mới tạo có thể dựng bảng bằng một lần chạy với `--spring.jpa.hibernate.ddl-auto=update`, rồi thêm tài khoản `ADMIN` đầu tiên bằng SQL. Không dùng `seed` ở đó vì mật khẩu mẫu là công khai.
 
-Dữ liệu mẫu có 17 sản phẩm, 3 kho, 5 nhà cung cấp và 52 đơn trong khoảng hai tháng gần nhất, tính từ lúc nạp. Có lô đã hết hạn và sắp hết hạn, và một đơn `RECEIVING` chờ `ADMIN` đối soát.
+Dữ liệu mẫu có 17 sản phẩm, 3 kho, 5 nhà cung cấp và 52 đơn trong khoảng hai tháng gần nhất, tính từ lúc nạp. Có lô đã hết hạn và sắp hết hạn, và một đơn `RECEIVING` chờ `ADMIN` hoặc `MANAGER` đối soát.
 
 Các tài khoản có sẵn để thử (chỉ dùng cho môi trường dev):
 
@@ -327,9 +328,10 @@ Các tài khoản có sẵn để thử (chỉ dùng cho môi trường dev):
 |---|---|---|
 | `admin` | `12345678` | `ADMIN` |
 | `string` | `stringst` | `ADMIN` |
-| `staff` | `staff` | `STAFF` |
-| `lan`, `minh` | `staff` | `STAFF` |
-| `former` | `staff` | `STAFF`, đang bị khóa |
+| `manager` | `staff` | `MANAGER` |
+| `purchasing`, `lan` | `staff` | `PURCHASING_STAFF` |
+| `warehouse`, `staff`, `minh` | `staff` | `WAREHOUSE_STAFF` |
+| `former` | `staff` | `WAREHOUSE_STAFF`, đang bị khóa |
 
 ## Chạy test
 
@@ -353,10 +355,10 @@ Import file `postman/wms.postman_collection.json` vào Postman. `baseUrl` là ga
 
 - Product API: các case thành công và edge case (trùng code, category không tồn tại, ...)
 - Category API: CRUD, filter / phân trang, trùng tên 409, xóa category còn product 409
-- Auth: register bằng `ADMIN` (không token -> 401, `STAFF` -> 403), login, đổi mật khẩu, token sai / thiếu / sửa chữ ký -> 401, login kèm token hỏng vẫn 200, `STAFF` ghi dữ liệu nền -> 403, password quá 72 byte -> 400
+- Auth: register bằng `ADMIN` (không token -> 401, nhân viên -> 403), login, đổi mật khẩu, token sai / thiếu / sửa chữ ký -> 401, login kèm token hỏng vẫn 200, nhân viên kho sửa sản phẩm -> 403, password quá 72 byte -> 400
 - Folder `JWT expiry`: chạy riêng khi server dùng token ngắn hạn, ví dụ `mvnw.cmd spring-boot:run -pl services/identity-service -Dspring-boot.run.arguments=--jwt.expiration=10s`; token hết hạn -> 401. Với `jwt.expiration: 10d` mặc định thì test này được skip
 - Purchase order flow: tạo PO, thêm item, các lỗi receive (không body, thiếu lô, product ngoài PO, hạn đã qua, trùng product), receive, receive lần hai, kiểm tra inventory, lô (FEFO, `expiryBefore`, tổng lô = tồn kho), stock movement có lô, PO thứ hai cùng số lô khác hạn (về `PENDING` kèm lý do) rồi cùng hạn (cộng vào lô)
-- Collection chưa có request cho báo cáo, xuất CSV, tài khoản nhân viên và message tiếng Việt
+- Collection chưa có request cho báo cáo, xuất CSV và message tiếng Việt
 - Collection giả định DB vừa được làm mới bằng profile `seed`: chạy lại lần hai trên cùng DB thì folder Category fail vì tên `Toys` đã tồn tại
 
 ## Xác thực và phân quyền
@@ -367,27 +369,31 @@ Token được kiểm tra 2 lớp: gateway verify chữ ký và hạn, sai thì 
 
 | Method | Endpoint | Mô tả |
 |---|---|---|
-| POST | `/auth/register` | Chỉ `ADMIN`: tạo tài khoản cho nhân viên, người ngoài không tự đăng ký được. Role luôn là `STAFF` (server không nhận `role` từ client). Username 3 đến 50 ký tự, password 8 ký tự trở lên và tối đa 72 byte UTF-8 |
+| POST | `/auth/register` | Chỉ `ADMIN`: tạo tài khoản cho nhân viên, người ngoài không tự đăng ký được. Truyền `role` là một trong ba role ngoài ADMIN. Bỏ qua trường này sẽ tạo WAREHOUSE_STAFF. Username 3 đến 50 ký tự, password 8 ký tự trở lên và tối đa 72 byte UTF-8 |
 | POST | `/auth/login` | Trả `{ accessToken, tokenType: "Bearer" }` |
 | PUT | `/auth/password` | User đang đăng nhập đổi mật khẩu của chính mình: `{ currentPassword, newPassword }`, trả 204. Sai mật khẩu cũ trả 400. Mật khẩu mới theo quy tắc của register |
 
 Các API quản lý nhân viên nằm ở mục [Tài khoản nhân viên](#tài-khoản-nhân-viên).
 
-Có 2 role, lưu trong cột `role` của bảng `users` (schema `wms_identity`, chỉ identity-service đọc / ghi):
+Mỗi tài khoản có một role cố định trong `wms_identity.users`. Tất cả đều xem được dữ liệu nghiệp vụ của mọi kho.
 
-| Chức năng | `ADMIN` | `STAFF` |
-|---|---|---|
-| Đọc category / product / warehouse / supplier, inventory, stock movement | x | x |
-| Tạo / sửa / xóa category, product, warehouse, supplier | x | - |
-| Tạo, khóa tài khoản nhân viên và đặt lại mật khẩu | x | - |
-| Tạo purchase order, thêm item, receive | x | x |
-| Đối soát PO quá hạn, tạo lại báo cáo ngày | x | - |
+| Thao tác | ADMIN | MANAGER | PURCHASING_STAFF | WAREHOUSE_STAFF |
+|---|:---:|:---:|:---:|:---:|
+| Quản lý tài khoản nhân viên | x | – | – | – |
+| Quản lý danh mục, sản phẩm và kho | x | x | – | – |
+| Thêm, sửa nhà cung cấp | x | x | x | – |
+| Xóa nhà cung cấp | x | x | – | – |
+| Tạo đơn, thêm sản phẩm vào đơn | x | x | x | – |
+| Nhận hàng và gửi lại phiếu của chính mình | x | x | – | x |
+| Đối soát đơn quá hạn, tạo lại báo cáo ngày | x | x | – | – |
 
-Quy tắc nằm trong `WebSecurityConfig` của từng service. POST / PUT / DELETE lên 4 nhóm dữ liệu nền yêu cầu `hasRole("ADMIN")`, các request còn lại chỉ cần đăng nhập. Muốn nâng một user lên `ADMIN` thì sửa trực tiếp cột `role` trong DB, chưa có API, rồi user đó phải đăng nhập lại (xem dưới).
+Mỗi service kiểm tra quyền trong `WebSecurityConfig`, kể cả khi gọi nội bộ. Quyền nhận hàng được kiểm tra trước khi lưu yêu cầu. Đổi role sau đó không hủy phiếu đang chờ. Nếu người nhận mất quyền gửi lại, Manager hoặc Admin có thể đối soát đơn quá hạn.
+
+**Nâng cấp từ hai role**. Sao lưu DB, dừng Identity, chạy [expand-roles.sql](docs/db/expand-roles.sql) một lần rồi khởi động bản mới. Tất cả `STAFF` cũ chuyển thành `WAREHOUSE_STAFF`. Admin phân công lại người phụ trách thu mua và quản lý. Script giữ tài khoản cũ và không tạo tài khoản mẫu. Đăng xuất và đăng nhập lại sau khi nâng cấp. Token `STAFF` cũ bị từ chối ở các API nghiệp vụ.
 
 User nằm trong token: khi login, identity ghi username (`sub`), role (claim `role`) và id user (claim `uid`) vào JWT. Mỗi request, `JwtAuthenticationFilter` (trong `common-web`, dùng chung cho gateway và các service) chỉ verify chữ ký + hạn của token rồi lấy user từ đó, **không query bảng `users`**. Đánh đổi:
 
-- Đổi role trong DB chỉ có hiệu lực khi user đăng nhập lại để lấy token mới. Token cũ vẫn mang role cũ cho tới khi hết hạn (`jwt.expiration`, mặc định 10 ngày)
+- Đổi role chỉ có hiệu lực khi user đăng nhập lại để lấy token mới. Token cũ vẫn mang role cũ cho tới khi hết hạn (`jwt.expiration`, mặc định 10 ngày)
 - Đổi mật khẩu không thu hồi token đã phát, token cũ vẫn dùng được tới khi hết hạn
 - Tương tự, user bị xóa khỏi DB vẫn dùng được token cũ tới khi hết hạn (hiện chưa có API xóa user)
 - Token phát ra trước khi có claim `role` / `uid` bị coi là không hợp lệ (401), chỉ cần đăng nhập lại
@@ -506,7 +512,7 @@ Response có thêm `createdAt`, `createdBy`.
 | POST | `/purchase-orders/{id}/items` | Thêm item vào đơn |
 | POST | `/purchase-orders/{id}/receive` | Nhận hàng vào lô. Trả 202, tồn kho cập nhật ngay sau đó |
 | POST | `/purchase-orders/{id}/receive/retry` | Người nhận ban đầu gửi lại phiếu quá hạn. Trả 202, không cần body |
-| POST | `/purchase-orders/{id}/receive/reconcile` | `ADMIN` đối soát PO quá hạn với Inventory. Không cần body |
+| POST | `/purchase-orders/{id}/receive/reconcile` | `ADMIN` hoặc `MANAGER` đối soát PO quá hạn với Inventory. Không cần body |
 
 Tạo đơn:
 
@@ -609,7 +615,7 @@ Response của category, product, warehouse, supplier, purchase order (và item)
 1. `PENDING` cho phép thêm item. Khi nhận, Purchasing khóa PO, kiểm tra lô, lấy số lượng từ đơn và lưu phiếu vào `pending_receipt` cùng trạng thái `RECEIVING`. Message cho Inventory được ghi vào `outbox_messages` trong cùng giao dịch này.
 2. Inventory dùng ID đơn làm mã phiếu vì mỗi PO chỉ nhận một lần. Khóa chính của `inventory_receipts` ngăn hai giao dịch cùng xử lý một mã. Ghi phiếu, cộng tổng, cộng lô và ghi biến động nằm trong cùng một giao dịch MySQL. Đơn đã có phiếu thì không cộng nữa, Inventory trả lời bằng phiếu đã ghi.
 3. Khi nhận `receipt.posted`, Purchasing khóa lại đơn, ghi `RECEIVED`, người nhận, thời điểm xác nhận và xóa phiếu tạm. Nếu Inventory từ chối vì lô cùng số có hạn khác, toàn bộ giao dịch kho rollback và PO về `PENDING` để sửa.
-4. Trong lúc chờ, đơn giữ `RECEIVING` và chặn sửa item. Quá 5 phút chưa có câu trả lời thì người nhận ban đầu gửi lại được, hoặc `ADMIN` đối soát. Xem [Nhận hàng qua RabbitMQ](#nhận-hàng-qua-rabbitmq).
+4. Trong lúc chờ, đơn giữ `RECEIVING` và chặn sửa item. Quá 5 phút chưa có câu trả lời thì người nhận ban đầu gửi lại được, hoặc quản lý (`ADMIN`, `MANAGER`) đối soát. Xem [Nhận hàng qua RabbitMQ](#nhận-hàng-qua-rabbitmq).
 
 - PO đã `RECEIVED` không thể thêm item hay receive lại (409).
 - PO phải có ít nhất một item mới được receive (400).
@@ -673,7 +679,7 @@ Mọi lỗi nghiệp vụ là `AppException` (mang `HttpStatus`, key của messa
 | `BadCredentialsException` | 401 | Login sai username hoặc password, message luôn là `Invalid username or password` |
 | Thiếu / sai token | 401 | Trả bởi `SecurityErrorHandler` trước khi vào controller, message `Authentication is required` |
 | Tài khoản bị khóa | 403 | Đăng nhập đúng mật khẩu nhưng tài khoản đã bị `ADMIN` khóa |
-| Không đủ quyền | 403 | `STAFF` gọi endpoint chỉ dành cho `ADMIN`, message `You do not have permission to access this resource` |
+| Không đủ quyền | 403 | `MANAGER` gọi endpoint chỉ dành cho `ADMIN`, message `You do not have permission to access this resource` |
 | `AccessDeniedException` | 403 | Bị từ chối bên trong controller / service (vd `@PreAuthorize` sau này), cùng message như trên thay vì rơi vào 500 |
 | Lỗi khác | 500 | Lỗi không lường trước, có ghi log |
 
@@ -731,7 +737,7 @@ services/purchasing-service/src/main/java/com/hung/wms/
 |-- supplier/
 |-- purchaseorder/    PO, item, receive, validation trùng product, listener/ nhận câu trả lời của Inventory
 `-- common/
-    `-- config/       WebSecurityConfig (quy tắc ADMIN / STAFF), OpenAPI, các record cấu hình
+    `-- config/       WebSecurityConfig (phân quyền theo role), OpenAPI, các record cấu hình
 
 services/purchasing-service/src/main/java/com/hung/wms/<feature>/
 |-- controller/

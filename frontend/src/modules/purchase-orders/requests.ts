@@ -1,3 +1,4 @@
+import { requirePermission } from '~/modules/auth'
 import { redirect, replace } from 'react-router'
 import { loadNames, lookupLabels, products, supplierFilter, suppliers, warehouseFilter, warehouses } from '~/modules/catalog'
 import { api, loadPage } from '~/shared/api'
@@ -96,6 +97,7 @@ export async function receiveOrder(id: string, request: Request): Promise<FormFa
 
 export async function settleReceipt(id: string, request: Request): Promise<SaveResult<string>> {
   const reconcile = (await request.formData()).get('intent') === 'reconcile'
+  requirePermission({ request }, reconcile ? 'manage' : 'receive')
   const path = `/${encodeURIComponent(id)}/receive/${reconcile ? 'reconcile' : 'retry'}`
   try {
     const order = await post(path, undefined, request)

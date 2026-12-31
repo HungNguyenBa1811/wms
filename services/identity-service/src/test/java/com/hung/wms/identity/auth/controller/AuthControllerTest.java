@@ -49,14 +49,14 @@ class AuthControllerTest extends ControllerSliceTestSupport {
         UserResponse user = new UserResponse();
         user.setId("user-1");
         user.setUsername("new.user");
-        user.setRole("STAFF");
+        user.setRole("WAREHOUSE_STAFF");
         when(authService.register(any(RegisterRequest.class))).thenReturn(user);
 
         // when / then
         mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(REGISTER_BODY))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.username").value("new.user"))
-                .andExpect(jsonPath("$.role").value("STAFF"))
+                .andExpect(jsonPath("$.role").value("WAREHOUSE_STAFF"))
                 .andExpect(jsonPath("$.password").doesNotExist());
     }
 
@@ -97,8 +97,8 @@ class AuthControllerTest extends ControllerSliceTestSupport {
     }
 
     @Test
-    @WithMockUser(roles = "STAFF")
-    @DisplayName("POST /api/auth/register bằng STAFF -> 403")
+    @WithMockUser(roles = "WAREHOUSE_STAFF")
+    @DisplayName("POST /api/auth/register bằng WAREHOUSE_STAFF -> 403")
     void registerAsStaff() throws Exception {
         mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(REGISTER_BODY))
                 .andExpect(errorResponse(403, "You do not have permission to access this resource", "/api/auth/register"));
@@ -148,8 +148,8 @@ class AuthControllerTest extends ControllerSliceTestSupport {
         mockMvc.perform(put("/api/auth/password").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"currentPassword\": \"staff\", \"newPassword\": \"password123\"}")
                         .with(authentication(UsernamePasswordAuthenticationToken.authenticated(
-                                new AuthenticatedUser("user-2", "staff", "STAFF"), null,
-                                AuthorityUtils.createAuthorityList("ROLE_STAFF")))))
+                                new AuthenticatedUser("user-2", "staff", "WAREHOUSE_STAFF"), null,
+                                AuthorityUtils.createAuthorityList("ROLE_WAREHOUSE_STAFF")))))
                 .andExpect(status().isNoContent());
         verify(authService).changePassword(eq("staff"), any(ChangePasswordRequest.class));
     }

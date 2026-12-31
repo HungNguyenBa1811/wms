@@ -42,7 +42,7 @@ class StaffAccountTest {
 
     @BeforeEach
     void accounts() {
-        staffId = account("lan", Role.STAFF);
+        staffId = account("lan", Role.WAREHOUSE_STAFF);
         adminId = account("boss", Role.ADMIN);
     }
 
@@ -52,6 +52,52 @@ class StaffAccountTest {
                 .andExpect(jsonPath("$.content[*].username", contains("lan")))
                 .andExpect(jsonPath("$.content[0].locked").value(false))
                 .andExpect(jsonPath("$.content[0].password").doesNotExist());
+    }
+
+    @Test
+    void registerChangeRoleAndFilterStaff() throws Exception {
+        send(post("/api/auth/register"), """
+                {"username":"buyer","email":"buyer@example.com","password":"password-1","role":"PURCHASING_STAFF"}
+                """).andExpect(status().isCreated()).andExpect(jsonPath("$.role").value("PURCHASING_STAFF"));
+        send(post("/api/auth/register"), """
+                {"username":"legacy","email":"legacy@example.com","password":"password-1"}
+                """).andExpect(status().isCreated()).andExpect(jsonPath("$.role").value("WAREHOUSE_STAFF"));
+        send(put("/api/auth/staff/" + staffId + "/role"), """
+                {"role":"MANAGER"}
+                """).andExpect(status().isOk()).andExpect(jsonPath("$.role").value("MANAGER"))
+                .andExpect(jsonPath("$.password").doesNotExist());
+        mockMvc.perform(get("/api/auth/staff").param("role", "MANAGER"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content[*].username", contains("lan")));
+        mockMvc.perform(get("/api/auth/staff")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].username", contains("buyer", "lan", "legacy")));
+    }
+
+    @Test
+    void rejectsAdminAndUnknownRoles() throws Exception {
+        for (String role : new String[]{"ADMIN", "STAFF", "OTHER"}) {
+            send(post("/api/auth/register"), """
+                    {"username":"invalid","email":"invalid@example.com","password":"password-1","role":"%s"}
+                    """.formatted(role)).andExpect(status().isBadRequest());
+            send(put("/api/auth/staff/" + staffId + "/role"), """
+                    {"role":"%s"}
+                    """.formatted(role)).andExpect(status().isBadRequest());
+            mockMvc.perform(get("/api/auth/staff").param("role", role)).andExpect(status().isBadRequest());
+        }
+        send(put("/api/auth/staff/" + adminId + "/role"), """
+                {"role":"MANAGER"}
+                """).andExpect(status().isNotFound());
+    }
+
+    @Test
+    @WithMockUser(roles = "MANAGER")
+    void managerCannotManageAccounts() throws Exception {
+        mockMvc.perform(get("/api/auth/staff")).andExpect(status().isForbidden());
+        send(put("/api/auth/staff/" + staffId + "/role"), """
+                {"role":"MANAGER"}
+                """).andExpect(status().isForbidden());
+        send(post("/api/auth/register"), """
+                {"username":"buyer","email":"buyer@example.com","password":"password-1","role":"PURCHASING_STAFF"}
+                """).andExpect(status().isForbidden());
     }
 
     @Test
@@ -79,7 +125,7 @@ class StaffAccountTest {
     }
 
     @Test
-    @WithMockUser(roles = "STAFF")
+    @WithMockUser(roles = "WAREHOUSE_STAFF")
     void staffCannotManageAccounts() throws Exception {
         mockMvc.perform(get("/api/auth/staff")).andExpect(status().isForbidden());
         send(put("/api/auth/staff/" + staffId + "/lock"), "{\"locked\":true}").andExpect(status().isForbidden());

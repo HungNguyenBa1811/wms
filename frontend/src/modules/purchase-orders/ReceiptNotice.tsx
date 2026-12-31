@@ -1,5 +1,5 @@
 import { Form, useActionData, useNavigation } from 'react-router'
-import { isAdmin } from '~/modules/auth'
+import { can } from '~/modules/auth'
 import type { SaveResult } from '~/shared/forms'
 import { useTranslation } from '~/shared/i18n'
 import { Button } from '~/shared/ui'
@@ -43,10 +43,10 @@ export function ReceiptNotice({ order, names }: Props) {
         {t(`orders.notice.${order.status}`)}
       </p>
       {order.lastError && <p className="mt-2 mb-0">{withNames(order.lastError, names)}</p>}
-      {order.receiptOverdue && (
+      {order.receiptOverdue && can('receive') && (
         <>
           {failure && <p role="alert" className="mt-2 mb-0 text-destructive">{failure.message}</p>}
-          <SettleReceipt canReconcile={isAdmin()} />
+          <SettleReceipt canReconcile={can('manage')} />
         </>
       )}
     </div>

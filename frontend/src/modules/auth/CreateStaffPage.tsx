@@ -4,6 +4,7 @@ import { Field, FormColumns, FormError, type SaveResult } from '~/shared/forms'
 import { useTranslation } from '~/shared/i18n'
 import { Button } from '~/shared/ui'
 import type { createStaffRoute } from './routes'
+import { RoleSelect } from './RoleSelect'
 import { StaffList } from './StaffList'
 import type { User } from './types'
 
@@ -49,6 +50,11 @@ function CreateStaffForm() {
         autoComplete="off"
         error={failure?.fields.email}
       />
+      <label className="grid gap-2 text-sm font-medium">
+        {t('auth.role')}
+        <RoleSelect />
+        {failure?.fields.role && <span role="alert" className="text-destructive">{failure.fields.role}</span>}
+      </label>
       <Field
         label={t('staff.initialPassword')}
         name="password"

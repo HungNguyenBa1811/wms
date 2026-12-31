@@ -30,7 +30,7 @@ Purchasing và Inventory còn có `outbox_messages`, `processed_messages` và c�
 | Inventory | Purchasing | Trước khi xóa kho: còn đơn mở không |
 
 - Gateway không có route tới `/internal/**`.
-- `GET /internal/receipts/{orderId}` chỉ dành cho `ADMIN`.
+- `GET /internal/receipts/{orderId}` dành cho `ADMIN` và `MANAGER`.
 - Các ID của service khác chỉ lưu dạng chuỗi, không có khóa ngoại xuyên schema.
 
 ## Gửi việc cho service khác qua RabbitMQ

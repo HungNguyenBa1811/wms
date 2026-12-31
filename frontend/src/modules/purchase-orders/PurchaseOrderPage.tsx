@@ -1,4 +1,5 @@
 import { useLoaderData, useLocation } from 'react-router'
+import { can } from '~/modules/auth'
 import { products, RecordLink, suppliers, warehouses } from '~/modules/catalog'
 import { formatDateTime, formatMoney, formatNumber } from '~/shared/format'
 import { t, useTranslation } from '~/shared/i18n'
@@ -28,7 +29,7 @@ export function PurchaseOrderPage() {
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1 className="m-0 text-2xl font-bold tracking-tight md:text-[2rem] md:leading-10">{t('orders.one')}</h1>
         <OrderStatus status={order.status} />
-        {pending && (
+        {pending && can('receive') && (
           <LinkButton className="ml-auto h-10 px-4" to={orderPath(order.id, 'receive') + search}>
             {t('orders.receive')}
           </LinkButton>
@@ -50,7 +51,7 @@ export function PurchaseOrderPage() {
       </DetailList>
       <div className="mt-8 mb-4 flex flex-wrap items-center gap-3">
         <h2 className="m-0 text-lg font-semibold">{t('fields.lineItems')}</h2>
-        {pending && (
+        {pending && can('purchase') && (
           <LinkButton variant="outline" className="ml-auto h-10 px-4" to={orderPath(order.id, 'add-product') + search}>
             <i className="fas fa-plus" aria-hidden />
             {t('orders.addProduct')}

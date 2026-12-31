@@ -70,7 +70,7 @@ class CategoryControllerTest extends ControllerSliceTestSupport {
     }
 
     @Test
-    @WithMockUser(roles = "STAFF")
+    @WithMockUser(roles = "WAREHOUSE_STAFF")
     void staffCannotDeleteCategory() throws Exception {
         mockMvc.perform(delete("/api/categories/c-1")).andExpect(status().isForbidden());
         verifyNoInteractions(categoryService);

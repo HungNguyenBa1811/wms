@@ -49,7 +49,7 @@ class ProductControllerTest extends ControllerSliceTestSupport {
     private ProductService productService;
 
     @Test
-    @WithMockUser(roles = "STAFF")
+    @WithMockUser(roles = "WAREHOUSE_STAFF")
     @DisplayName("GET /api/products -> 200 PageResponse, sort mặc định createdAt DESC, size 20")
     void listProducts() throws Exception {
         // given
@@ -70,7 +70,7 @@ class ProductControllerTest extends ControllerSliceTestSupport {
     }
 
     @Test
-    @WithMockUser(roles = "STAFF")
+    @WithMockUser(roles = "WAREHOUSE_STAFF")
     @DisplayName("GET /api/products?priceFrom=abc -> 400 detail chỉ ra field")
     void listWithInvalidQueryParam() throws Exception {
         mockMvc.perform(get("/api/products").param("priceFrom", "abc"))
@@ -80,7 +80,7 @@ class ProductControllerTest extends ControllerSliceTestSupport {
     }
 
     @Test
-    @WithMockUser(roles = "STAFF")
+    @WithMockUser(roles = "WAREHOUSE_STAFF")
     @DisplayName("GET /api/products/{id} không tồn tại -> 404 ErrorResponse")
     void getNotFound() throws Exception {
         // given
@@ -95,7 +95,7 @@ class ProductControllerTest extends ControllerSliceTestSupport {
     }
 
     @Test
-    @WithMockUser(roles = "STAFF")
+    @WithMockUser(roles = "WAREHOUSE_STAFF")
     @DisplayName("AccessDeniedException ném trong controller / service (vd @PreAuthorize) -> 403 ErrorResponse, không phải 500")
     void accessDeniedInsideControllerIs403() throws Exception {
         // given
@@ -244,9 +244,9 @@ class ProductControllerTest extends ControllerSliceTestSupport {
     @DisplayName("token hợp lệ: user / role lấy từ claim, service này không có bảng users")
     void validTokenUsesRoleClaim() throws Exception {
         // given
-        when(jwtService.extractUser("staff.token")).thenReturn(new AuthenticatedUser("user-2", "staff", "STAFF"));
+        when(jwtService.extractUser("staff.token")).thenReturn(new AuthenticatedUser("user-2", "staff", "WAREHOUSE_STAFF"));
 
-        // when / then: STAFF đọc được, ghi dữ liệu nền bị 403 theo role trong token
+        // when / then: WAREHOUSE_STAFF đọc được, ghi dữ liệu nền bị 403 theo role trong token
         mockMvc.perform(get("/api/products").header("Authorization", "Bearer staff.token"))
                 .andExpect(status().isOk());
         mockMvc.perform(post("/api/products").header("Authorization", "Bearer staff.token")
@@ -268,8 +268,8 @@ class ProductControllerTest extends ControllerSliceTestSupport {
     }
 
     @Test
-    @WithMockUser(roles = "STAFF")
-    @DisplayName("STAFF ghi dữ liệu nền -> 403 ErrorResponse")
+    @WithMockUser(roles = "WAREHOUSE_STAFF")
+    @DisplayName("WAREHOUSE_STAFF ghi dữ liệu nền -> 403 ErrorResponse")
     void staffCannotCreate() throws Exception {
         mockMvc.perform(post("/api/products").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
                 .andExpect(status().isForbidden())
@@ -281,8 +281,8 @@ class ProductControllerTest extends ControllerSliceTestSupport {
     }
 
     @Test
-    @WithMockUser(roles = "STAFF")
-    @DisplayName("STAFF xóa product -> 403")
+    @WithMockUser(roles = "WAREHOUSE_STAFF")
+    @DisplayName("WAREHOUSE_STAFF xóa product -> 403")
     void staffCannotDelete() throws Exception {
         mockMvc.perform(delete("/api/products/product-1"))
                 .andExpect(status().isForbidden());

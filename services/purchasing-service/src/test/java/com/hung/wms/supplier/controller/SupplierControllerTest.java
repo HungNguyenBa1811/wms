@@ -55,6 +55,7 @@ class SupplierControllerTest extends ControllerSliceTestSupport {
     }
 
     @Test
+    @WithMockUser(roles = "PURCHASING_STAFF")
     @DisplayName("POST /api/suppliers email / phone sai -> 400")
     void createSupplierInvalidContact() throws Exception {
         mockMvc.perform(post("/api/suppliers").contentType(MediaType.APPLICATION_JSON)
@@ -80,8 +81,14 @@ class SupplierControllerTest extends ControllerSliceTestSupport {
     }
 
     @Test
-    @WithMockUser(roles = "STAFF")
-    @DisplayName("STAFF đọc dữ liệu nền -> 200, ghi -> 403")
+    @WithMockUser(roles = "PURCHASING_STAFF")
+    void purchasingCannotDeleteSuppliers() throws Exception {
+        mockMvc.perform(delete("/api/suppliers/s-1")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "WAREHOUSE_STAFF")
+    @DisplayName("WAREHOUSE_STAFF đọc dữ liệu nền -> 200, ghi -> 403")
     void staffReadsButCannotWrite() throws Exception {
         // given
         when(supplierService.findAllSuppliers(any(), any()))

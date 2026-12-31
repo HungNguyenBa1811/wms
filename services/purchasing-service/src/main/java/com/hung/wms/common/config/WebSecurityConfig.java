@@ -16,7 +16,7 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration
 @EnableWebSecurity
 public class WebSecurityConfig {
-    private static final String[] MASTER_DATA = {
+    private static final String[] SUPPLIERS = {
             "/api/suppliers/**"
     };
 
@@ -32,12 +32,18 @@ public class WebSecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
-                        .requestMatchers("/internal/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/api/purchase-orders/*/receive/reconcile").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.POST, MASTER_DATA).hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.PUT, MASTER_DATA).hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, MASTER_DATA).hasRole("ADMIN")
-                        .anyRequest().authenticated()
+                        .requestMatchers("/internal/**").hasAnyRole("ADMIN", "MANAGER")
+                        .requestMatchers(HttpMethod.POST, "/api/purchase-orders/*/receive/reconcile")
+                            .hasAnyRole("ADMIN", "MANAGER")
+                        .requestMatchers(HttpMethod.POST, "/api/purchase-orders/*/receive", "/api/purchase-orders/*/receive/retry")
+                            .hasAnyRole("ADMIN", "MANAGER", "WAREHOUSE_STAFF")
+                        .requestMatchers(HttpMethod.POST, "/api/purchase-orders", "/api/purchase-orders/*/items")
+                            .hasAnyRole("ADMIN", "MANAGER", "PURCHASING_STAFF")
+                        .requestMatchers(HttpMethod.POST, SUPPLIERS).hasAnyRole("ADMIN", "MANAGER", "PURCHASING_STAFF")
+                        .requestMatchers(HttpMethod.PUT, SUPPLIERS).hasAnyRole("ADMIN", "MANAGER", "PURCHASING_STAFF")
+                        .requestMatchers(HttpMethod.DELETE, SUPPLIERS).hasAnyRole("ADMIN", "MANAGER")
+                        .requestMatchers(HttpMethod.GET, "/**").hasAnyRole("ADMIN", "MANAGER", "PURCHASING_STAFF", "WAREHOUSE_STAFF")
+                        .anyRequest().hasRole("ADMIN")
                 )
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(securityErrorHandler)

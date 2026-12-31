@@ -1,5 +1,5 @@
 import { redirect } from 'react-router'
-import { isAdmin } from '~/modules/auth'
+import { can } from '~/modules/auth'
 import { api, ApiError, loadPage, type Page } from '~/shared/api'
 import { fieldFailure, requestKeyHeader, toFormFailure, type FormFailure, type OptionPage } from '~/shared/forms'
 import { t } from '~/shared/i18n'
@@ -16,13 +16,13 @@ export async function loadList(resource: Resource, request: Request): Promise<Li
     ...(await loadNames(resource.fields, page.content, request)),
     ...(await loadNames(resource.filters, [filters], request)),
   }
-  return { resource, page, names, canEdit: isAdmin() }
+  return { resource, page, names, canEdit: can(resource.kind === 'supplier' ? 'purchase' : 'manage') }
 }
 
 export async function loadRecord(resource: Resource, id: string, request: Request): Promise<RecordData> {
   const record = await getRecord(resource, id, request)
   const names = await loadNames(resource.fields, [record], request)
-  return { resource, record, names, canEdit: isAdmin() }
+  return { resource, record, names, canEdit: can(resource.kind === 'supplier' ? 'purchase' : 'manage') }
 }
 
 export async function loadOptions(resource: Resource, request: Request): Promise<OptionPage> {

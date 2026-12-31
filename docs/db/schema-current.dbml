@@ -9,7 +9,9 @@ Project wms_inventory_by_lot {
 
 Enum wms_identity.role {
   ADMIN
-  STAFF
+  MANAGER
+  PURCHASING_STAFF
+  WAREHOUSE_STAFF
 }
 
 Enum wms_purchasing.purchase_order_status {

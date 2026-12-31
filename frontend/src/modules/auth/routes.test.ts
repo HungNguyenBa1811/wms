@@ -24,7 +24,7 @@ const result = (router: Awaited<ReturnType<typeof open>>) => Object.values(route
 const sentBody = (fetch: ReturnType<typeof stubFetch>) => JSON.parse(fetch.mock.calls[0][1].body as string)
 
 const passwords = { currentPassword: 'old-password', newPassword: 'new-password', confirmPassword: 'new-password' }
-const staff = { username: 'binh', email: 'binh@wms.test', password: 'password', confirmPassword: 'password' }
+const staff = { role: 'WAREHOUSE_STAFF', username: 'binh', email: 'binh@wms.test', password: 'password', confirmPassword: 'password' }
 
 beforeEach(stubStorage)
 afterEach(() => vi.unstubAllGlobals())
@@ -108,12 +108,12 @@ test('counts the password limit in bytes and does not send an invalid form', asy
 test('creates a staff account and keeps the admin signed in', async () => {
   const token = makeToken({ role: 'ADMIN' })
   setToken(token)
-  const user = { id: 'u2', username: 'binh', email: 'binh@wms.test', role: 'STAFF' }
+  const user = { id: 'u2', username: 'binh', email: 'binh@wms.test', role: 'WAREHOUSE_STAFF' }
   const calls = stubApi({ 'POST /auth/register': [201, user], 'GET /auth/staff': [200, pageOf([user])] })
   const router = await submit(createStaffRoute.path, staff)
   expect(result(router)).toEqual({ saved: user })
   expect(Object.values(router.state.loaderData).at(-1)).toMatchObject({ staff: { content: [user] } })
-  expect(calls.find(({ key }) => key === 'POST /auth/register')?.body).toEqual({ username: 'binh', email: 'binh@wms.test', password: 'password' })
+  expect(calls.find(({ key }) => key === 'POST /auth/register')?.body).toEqual({ role: staff.role, username: 'binh', email: 'binh@wms.test', password: 'password' })
   expect(getToken()).toBe(token)
 })
 
@@ -134,7 +134,7 @@ test('warns when the result of a write is unknown', async () => {
 async function update(fields: Record<string, string>, reply: Reply) {
   setToken(makeToken({ role: 'ADMIN' }))
   vi.stubGlobal('location', { href: 'http://app/account/staff/new' })
-  const calls = stubApi({ 'PUT /auth/staff/u2/lock': reply, 'PUT /auth/staff/u2/password': reply })
+  const calls = stubApi({ 'PUT /auth/staff/u2/role': reply, 'PUT /auth/staff/u2/lock': reply, 'PUT /auth/staff/u2/password': reply })
   const router = createMemoryRouter([fresh(accountRoute)], { initialEntries: ['/account/password'] })
   await vi.waitFor(() => expect(router.state.initialized).toBe(true))
   let state: unknown
@@ -159,5 +159,23 @@ test('locks an account and resets a password', async () => {
 test('a reset with a different confirmation is not sent', async () => {
   const { state, calls } = await update({ newPassword: 'new-password', confirmNewPassword: 'other' }, [204])
   expect(state).toMatchObject({ failure: { fields: { confirmNewPassword: 'Passwords do not match' } } })
+  expect(calls).toEqual([])
+})
+
+test('admins filter and change staff roles', async () => {
+  setToken(makeToken({ role: 'ADMIN' }))
+  const calls = stubApi({ 'GET /auth/staff': [200, pageOf([])] })
+  await open(createStaffRoute.path + '?role=WAREHOUSE_STAFF')
+  expect(calls[0].query.get('role')).toBe('WAREHOUSE_STAFF')
+  const change = await update({ role: 'MANAGER' }, [200, { role: 'MANAGER' }])
+  expect(change.calls[0]).toMatchObject({ key: 'PUT /auth/staff/u2/role', body: { role: 'MANAGER' } })
+  expect(change.state).toEqual({ saved: 'Role changed' })
+})
+
+test('managers cannot administer staff accounts', async () => {
+  setToken(makeToken({ role: 'MANAGER' }))
+  const calls = stubApi({})
+  const router = await submit(createStaffRoute.path, staff)
+  expect(Object.values(router.state.errors ?? {})).toMatchObject([{ status: 403 }])
   expect(calls).toEqual([])
 })

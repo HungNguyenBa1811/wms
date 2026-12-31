@@ -1,5 +1,5 @@
 import { redirect, type RouteObject } from 'react-router'
-import { requireAdmin } from '~/modules/auth'
+import { requirePermission } from '~/modules/auth'
 import { t } from '~/shared/i18n'
 import { deleteRecord, loadList, loadOptions, loadRecord, saveRecord } from './requests'
 import { catalogPath, products, resources } from './resources'
@@ -15,6 +15,7 @@ export const catalogLinks = () =>
 
 function resourceRoutes(resource: Resource): RouteObject[] {
   const path = catalogPath(resource)
+  const write = resource.kind === 'supplier' ? 'purchase' : 'manage'
   const formPage = { Component: async () => (await import('./RecordFormPage')).RecordFormPage }
   return [
     {
@@ -27,25 +28,34 @@ function resourceRoutes(resource: Resource): RouteObject[] {
       path: `${path}/new`,
       lazy: formPage,
       loader(args): RecordFormData {
-        requireAdmin(args)
+        requirePermission(args, write)
         return { resource, names: {} }
       },
-      action: ({ request }) => saveRecord(resource, request),
+      action(args) {
+        requirePermission(args, write)
+        return saveRecord(resource, args.request)
+      },
     },
     {
       path: `${path}/:id`,
       lazy: { Component: async () => (await import('./RecordPage')).RecordPage },
       loader: ({ request, params }) => loadRecord(resource, params.id!, request),
-      action: ({ request, params }) => deleteRecord(resource, request, params.id!),
+      action(args) {
+        requirePermission(args, 'manage')
+        return deleteRecord(resource, args.request, args.params.id!)
+      },
     },
     {
       path: `${path}/:id/edit`,
       lazy: formPage,
       async loader(args): Promise<RecordFormData> {
-        requireAdmin(args)
+        requirePermission(args, write)
         return loadRecord(resource, args.params.id!, args.request)
       },
-      action: ({ request, params }) => saveRecord(resource, request, params.id),
+      action(args) {
+        requirePermission(args, write)
+        return saveRecord(resource, args.request, args.params.id)
+      },
     },
   ]
 }

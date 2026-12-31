@@ -54,8 +54,8 @@ const lots = [...lot('p1', ' lot-1 ', '2027-01-31'), ...lot('p2', 'LOT-2')]
 
 beforeEach(() => {
   stubStorage()
-  setToken(makeToken())
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 28, 9) })
+  setToken(makeToken({ role: 'MANAGER' }))
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -269,4 +269,18 @@ test('shows why another user cannot send a receipt again', async () => {
   const router = await open('/purchase-orders/o1')
   await submit(router, [['intent', 'retry']])
   expect(result(router)).toEqual({ failure: { message, fields: {} } })
+})
+
+test.each([
+  ['WAREHOUSE_STAFF', '/purchase-orders/new'],
+  ['WAREHOUSE_STAFF', '/purchase-orders/o1/add-product'],
+  ['PURCHASING_STAFF', '/purchase-orders/o1/receive'],
+])('%s cannot open or submit %s', async (role, path) => {
+  setToken(makeToken({ role }))
+  const calls = stubApi({})
+  const router = await open(path)
+  expect(Object.values(router.state.errors ?? {})).toMatchObject([{ status: 403 }])
+  await submit(router, [])
+  expect(Object.values(router.state.errors ?? {})).toMatchObject([{ status: 403 }])
+  expect(calls).toEqual([])
 })

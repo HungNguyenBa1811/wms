@@ -25,7 +25,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional
-@WithMockUser(roles = "STAFF")
+@WithMockUser(roles = "WAREHOUSE_STAFF")
 class StockReportTest {
     private static final LocalDate DAY = LocalDate.of(2026, 12, 20);
 

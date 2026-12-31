@@ -30,14 +30,14 @@ class InternalInventoryControllerTest extends ControllerSliceTestSupport {
     private WarehouseLookupService warehouses;
 
     @Test
-    void onlyAnAdminReadsAReceipt() throws Exception {
+    void staffCannotReadInternalReceipts() throws Exception {
         mockMvc.perform(get("/internal/receipts/po-1")).andExpect(status().isUnauthorized());
-        mockMvc.perform(get("/internal/receipts/po-1").with(user("staff").roles("STAFF"))).andExpect(status().isForbidden());
+        mockMvc.perform(get("/internal/receipts/po-1").with(user("staff").roles("WAREHOUSE_STAFF"))).andExpect(status().isForbidden());
         verifyNoInteractions(receipts);
     }
 
     @Test
-    @WithMockUser(roles = "ADMIN")
+    @WithMockUser(roles = "MANAGER")
     void returnsThePostedReceipt() throws Exception {
         when(receipts.findByOrderId("po-1")).thenReturn(Optional.of(new InboundReceipt("po-1", "w-1", "user-1", "staff",
                 List.of(new LotReceipt("p-1", "LOT-1", null, 3)))));

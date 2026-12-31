@@ -1,7 +1,7 @@
 import { api } from '~/shared/api'
 import { applySettings } from '~/shared/settings'
 import { clearToken, readClaims, setToken } from '~/shared/token'
-import type { Session } from './types'
+import { staffRoles, type Role, type Session } from './types'
 
 export async function signIn(credentials: FormData) {
   const { accessToken } = await api<{ accessToken: string }>('/auth/login', {
@@ -21,8 +21,23 @@ export function signOut() {
 // For navigation only, the server verifies the signature and the role
 export function getSession(): Session | null {
   const { sub, role, exp } = readClaims()
-  if (!sub || !role || !exp || !(exp * 1000 > Date.now())) return null
-  return { username: sub, role: role as Session['role'], expiresAt: new Date(exp * 1000).toISOString() }
+  if (!sub || !isRole(role) || !exp || !(exp * 1000 > Date.now())) return null
+  return { username: sub, role, expiresAt: new Date(exp * 1000).toISOString() }
 }
 
-export const isAdmin = () => getSession()?.role === 'ADMIN'
+function isRole(value: unknown): value is Role {
+  return value === 'ADMIN' || staffRoles.some((role) => value === role)
+}
+
+const permissions = {
+  accounts: ['ADMIN'],
+  manage: ['ADMIN', 'MANAGER'],
+  purchase: ['ADMIN', 'MANAGER', 'PURCHASING_STAFF'],
+  receive: ['ADMIN', 'MANAGER', 'WAREHOUSE_STAFF'],
+} satisfies Record<string, Role[]>
+
+export type Permission = keyof typeof permissions
+
+export function can(permission: Permission, session = getSession()) {
+  return !!session && permissions[permission].some((role) => role === session.role)
+}

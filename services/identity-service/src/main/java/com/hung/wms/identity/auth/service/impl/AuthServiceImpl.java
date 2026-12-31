@@ -30,8 +30,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AuthServiceImpl implements AuthService {
-    private static final Role DEFAULT_ROLE = Role.STAFF;
-
     @Autowired
     private UserService userService;
 
@@ -50,6 +48,7 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public UserResponse register(RegisterRequest request) {
+        Role role = Role.staffRole(request.getRole());
         if (userService.existsByUsername(request.getUsername()))
             throw new ResourceDuplicateException("username.exists", request.getUsername());
         if (userService.existsByEmail(request.getEmail()))
@@ -57,7 +56,7 @@ public class AuthServiceImpl implements AuthService {
 
         UserEntity user = userMapper.toEntity(request);
         user.setPassword(passwordEncoder.encode(request.getPassword()));
-        user.setRole(DEFAULT_ROLE);
+        user.setRole(role);
         // A concurrent request can take the name after the checks above
         try {
             return userMapper.toResponse(userService.save(user));

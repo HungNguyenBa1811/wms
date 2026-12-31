@@ -4,10 +4,20 @@ Chạy mọi lệnh từ thư mục gốc. Trên Windows dùng `mvnw.cmd` nếu 
 
 | Bộ test | Kiểm tra gì | Lần chạy gần nhất |
 |---|---|---|
-| Maven | Nghiệp vụ, controller, phân quyền trên H2. Khóa và request đồng thời trên MySQL thật | 31/12/2026, 302 test đạt |
-| Frontend | Route, biểu mẫu, ngôn ngữ | 31/12/2026, 117 test đạt |
-| `receipt-messaging.mjs` | Cả hệ thống trên Docker, cố tình làm hỏng luồng nhận hàng | 31/12/2026, 10 kịch bản đạt |
-| Postman | API qua Gateway | 31/12/2026, 132 request và 211 kiểm tra đạt |
+| Maven | Nghiệp vụ, controller, phân quyền trên H2. Khóa và request đồng thời trên MySQL thật | 31/12/2026, Maven mặc định đạt với 4 role. Bộ MySQL riêng chưa chạy lại sau khi đổi role |
+| Frontend | Route, biểu mẫu, ngôn ngữ | 31/12/2026, 123 test đạt |
+| `receipt-messaging.mjs` | Cả hệ thống trên Docker, cố tình làm hỏng luồng nhận hàng | 31/12/2026, chạy lại 4 kịch bản với 4 role. Ba kịch bản đầu đạt, poison đạt khi chạy lại sau một lần đối soát trả 409 |
+| Postman | API qua Gateway | 31/12/2026, 141 request, 221 assertion, không có lỗi. Kiểm tra hết hạn JWT bỏ qua với cấu hình 10 ngày |
+
+## Kiểm tra phân quyền
+
+Trên bản test đã seed, dùng mật khẩu `staff` cho ba tài khoản mới. Đăng nhập bằng `purchasing` để tạo đơn, chuyển sang `warehouse` để nhận hàng và dùng `manager` để đối soát đơn quá hạn. Kiểm tra quyền quản lý nhân viên bằng `admin`. Đăng nhập lại sau mỗi lần đổi role.
+
+```bash
+node postman/receipt-messaging.mjs "happy path" duplicates "expiry mismatch" poison
+```
+
+Kịch bản `poison` tạm đổi tên bảng biến động kho của bản test để kiểm tra retry và đối soát. Chỉ chạy trên bản test riêng.
 
 ## Test Maven và frontend
 
@@ -37,6 +47,8 @@ Các test nên đọc trước:
 docker compose build
 bash postman/test-stack.sh up       # khoảng 5 phút, bật từng service một
 node postman/receipt-messaging.mjs  # khoảng 4 phút, thêm tên kịch bản để chạy riêng
+# Tùy chọn mở frontend của bản test tại http://127.0.0.1:18088
+docker compose -p wms-test -f compose.yaml -f compose.test.yaml up -d --no-deps --no-build frontend
 bash postman/test-stack.sh down     # xóa bản sao và dữ liệu của nó
 ```
 

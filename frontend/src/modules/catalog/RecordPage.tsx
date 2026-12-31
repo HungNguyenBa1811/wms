@@ -1,4 +1,5 @@
 import { useActionData, useLoaderData, useLocation } from 'react-router'
+import { can } from '~/modules/auth'
 import { formatDateTime } from '~/shared/format'
 import { FormError, type FormFailure } from '~/shared/forms'
 import { useTranslation } from '~/shared/i18n'
@@ -37,7 +38,7 @@ export function RecordPage() {
             <i className="fas fa-pen" aria-hidden />
             {t('catalog.editAction')}
           </LinkButton>
-          <DeleteRecord kind={resource.kind} label={resource.labelOf(record)} />
+          {can('manage') && <DeleteRecord kind={resource.kind} label={resource.labelOf(record)} />}
         </div>
       )}
     </div>

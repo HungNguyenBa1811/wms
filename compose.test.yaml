@@ -26,3 +26,7 @@ services:
     image: wms-api-gateway
     ports:
       - "127.0.0.1:18080:8080"
+  frontend:
+    image: wms-frontend
+    ports: !override
+      - "127.0.0.1:18088:80"

@@ -20,7 +20,7 @@ test.each([
 })
 
 test('only admins see the link that creates staff accounts', () => {
-  setToken(makeToken({ role: 'STAFF' }))
+  setToken(makeToken({ role: 'WAREHOUSE_STAFF' }))
   expect(childrenOf('Account').map(({ label }) => label)).toEqual(['Change password'])
   setToken(makeToken({ role: 'ADMIN' }))
   expect(childrenOf('Account').map(({ label }) => label)).toEqual(['Change password', 'Staff accounts'])

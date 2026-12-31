@@ -28,7 +28,7 @@ export async function changePassword(request: Request): Promise<SaveResult<true>
 }
 
 export async function createStaff(request: Request): Promise<SaveResult<User>> {
-  const { username, email, password, confirmPassword } = await readForm(request)
+  const { username, email, role, password, confirmPassword } = await readForm(request)
   const failure = fieldFailure({
     username: checkUsername(username),
     email: checkEmail(email),
@@ -40,7 +40,7 @@ export async function createStaff(request: Request): Promise<SaveResult<User>> {
   try {
     const saved = await api<User>('/auth/register', {
       method: 'POST',
-      body: JSON.stringify({ username, email, password }),
+      body: JSON.stringify({ username, email, role, password }),
       returnTo: request.url,
     })
     return { saved }

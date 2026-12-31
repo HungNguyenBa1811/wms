@@ -19,7 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional
-@WithMockUser(roles = "STAFF")
+@WithMockUser(roles = "WAREHOUSE_STAFF")
 class InventoryLotDetailTest {
     @Autowired
     private MockMvc mockMvc;

@@ -68,7 +68,7 @@ class WarehouseControllerTest extends ControllerSliceTestSupport {
     }
 
     @Test
-    @WithMockUser(roles = "STAFF")
+    @WithMockUser(roles = "WAREHOUSE_STAFF")
     void staffCannotEditWarehouse() throws Exception {
         mockMvc.perform(put("/api/warehouses/w-1").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isForbidden())

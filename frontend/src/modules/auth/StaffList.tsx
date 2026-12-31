@@ -1,4 +1,5 @@
-import { useFetcher } from 'react-router'
+import { useState } from 'react'
+import { useFetcher, useSearchParams } from 'react-router'
 import type { Page } from '~/shared/api'
 import { formatDateTime } from '~/shared/format'
 import type { SaveResult } from '~/shared/forms'
@@ -6,16 +7,32 @@ import { useTranslation } from '~/shared/i18n'
 import { Pager } from '~/shared/lists'
 import { Button } from '~/shared/ui'
 import { ResetPassword } from './ResetPassword'
+import { RoleSelect } from './RoleSelect'
 import type { User } from './types'
 
 export function StaffList({ staff, error }: { staff?: Page<User>; error?: string }) {
   const { t } = useTranslation()
+  const [params, setParams] = useSearchParams()
   return (
     <section className="flex min-h-0 min-w-0 flex-col">
       <h2 className="mt-0 mb-1 text-lg font-semibold">{t('staff.title')}</h2>
       <p className="mt-0 mb-4 text-sm text-muted-foreground">
         {t('staff.note')}
       </p>
+      <div className="mb-3">
+        <RoleSelect
+          all
+          aria-label={t('auth.role')}
+          value={params.get('role') ?? ''}
+          onChange={(event) => {
+            const next = new URLSearchParams(params)
+            next.delete('page')
+            if (event.target.value) next.set('role', event.target.value)
+            else next.delete('role')
+            setParams(next)
+          }}
+        />
+      </div>
       {error && (
         <p role="alert">
           <i className="fas fa-exclamation-triangle mr-2" aria-hidden />
@@ -30,7 +47,7 @@ export function StaffList({ staff, error }: { staff?: Page<User>; error?: string
             aria-label={t('staff.title')}
             className="m-0 min-h-0 flex-1 list-none divide-y overflow-y-auto border-t p-0 pr-3 [scrollbar-width:thin]"
           >
-            {staff.content.map((user) => <StaffRow key={user.id} user={user} />)}
+            {staff.content.map((user) => <StaffRow key={user.id + user.role} user={user} />)}
           </ul>
           <Pager data={staff} />
         </>
@@ -42,6 +59,7 @@ export function StaffList({ staff, error }: { staff?: Page<User>; error?: string
 function StaffRow({ user }: { user: User }) {
   const { t } = useTranslation()
   const fetcher = useFetcher<SaveResult<string>>()
+  const [role, setRole] = useState<string>(user.role)
   const busy = fetcher.state !== 'idle'
 
   function toggleLock() {
@@ -58,7 +76,18 @@ function StaffRow({ user }: { user: User }) {
           {t(user.locked ? 'staff.locked' : 'staff.active', { time: formatDateTime(user.createdAt) })}
         </p>
       </div>
-      <div>
+      <div className="grid gap-2">
+        <fetcher.Form className="flex flex-wrap gap-2" method="put" action={`/account/staff/${user.id}`}>
+          <RoleSelect
+            aria-label={t('staff.roleFor', { username: user.username })}
+            value={role}
+            disabled={busy}
+            onChange={(event) => setRole(event.target.value)}
+          />
+          {role !== user.role && (
+            <Button type="submit" disabled={busy}>{t('staff.saveRole')}</Button>
+          )}
+        </fetcher.Form>
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"

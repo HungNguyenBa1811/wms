@@ -39,7 +39,7 @@ class DailyInboundReportControllerTest extends ControllerSliceTestSupport {
     }
 
     @Test
-    @WithMockUser(roles = "STAFF")
+    @WithMockUser(roles = "WAREHOUSE_STAFF")
     void staffCannotRebuild() throws Exception {
         mockMvc.perform(post(PATH).param("date", "2026-12-20")).andExpect(status().isForbidden());
         verifyNoInteractions(reports);

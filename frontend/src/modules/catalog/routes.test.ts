@@ -138,6 +138,17 @@ test('staff can browse but not open the forms', async () => {
     expect(Object.values((await open(path)).state.errors ?? {})).toMatchObject([{ status: 403 }])
 })
 
+test('purchasing staff can edit suppliers but cannot delete them or edit products', async () => {
+  setToken(makeToken({ role: 'PURCHASING_STAFF' }))
+  const calls = stubApi({ 'GET /suppliers/s1': [200, { id: 's1' }] })
+  const router = await open('/catalog/suppliers/s1')
+  expect(data(router)).toMatchObject({ canEdit: true })
+  await submit(router, 'delete')
+  expect(Object.values(router.state.errors ?? {})).toMatchObject([{ status: 403 }])
+  expect(calls.some(({ key }) => key.startsWith('DELETE'))).toBe(false)
+  expect(Object.values((await open('/catalog/products/new')).state.errors ?? {})).toMatchObject([{ status: 403 }])
+})
+
 test('options are paged, sorted and report a failure without breaking the form', async () => {
   const replies: Record<string, Reply> = { 'GET /categories': [200, pageOf([{ id: 'c1', name: 'Toys' }], 0, 2)] }
   const calls = stubApi(replies)

@@ -32,10 +32,11 @@ public class WebSecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
-                        .requestMatchers(HttpMethod.POST, MASTER_DATA).hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.PUT, MASTER_DATA).hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, MASTER_DATA).hasRole("ADMIN")
-                        .anyRequest().authenticated()
+                        .requestMatchers(HttpMethod.POST, "/internal/products/active-ids")
+                            .hasAnyRole("ADMIN", "MANAGER", "PURCHASING_STAFF")
+                        .requestMatchers(HttpMethod.GET, "/**").hasAnyRole("ADMIN", "MANAGER", "PURCHASING_STAFF", "WAREHOUSE_STAFF")
+                        .requestMatchers(MASTER_DATA).hasAnyRole("ADMIN", "MANAGER")
+                        .anyRequest().hasRole("ADMIN")
                 )
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(securityErrorHandler)

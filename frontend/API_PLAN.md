@@ -10,7 +10,7 @@ The frontend and the target backend are both on `master`. A backend older than `
 | --- | --- | --- |
 | Account creation | Public registration | Only admins can create staff accounts |
 | Password | No change endpoint | Authenticated users can change their own password |
-| Receiving | Manual retry | Asynchronous receiving, manual retry, admin reconciliation and `receiptOverdue` |
+| Receiving | Manual retry | Asynchronous receiving, manual retry, manager or admin reconciliation and `receiptOverdue` |
 | Lot numbers | Older handling | Server trims and uppercases lot numbers |
 
 Use the [gateway routes](../api-gateway/src/main/resources/application.yaml), service controllers, request and response DTOs, security rules and service tests at the target revision as the contract. Compare the [Postman collection](../postman/wms.postman_collection.json) and [receipt flow](../docs/receive-po.md) at that same revision before running scenarios. Relative links open the current checkout.
@@ -37,8 +37,9 @@ Keep the sidebar short. Use **Dashboard**, **Orders**, **Lots**, **Catalog**, **
 | --- | --- | --- |
 | `POST /api/auth/login` | Public | Wired. Submit username and password, store the returned access token and return to the requested page. |
 | `PUT /api/auth/password` | Signed in | Wired. Account → Change password. Send currentPassword and newPassword. Handle 204 and an incorrect current password. |
-| `POST /api/auth/register` | Admin | Wired. Account → Staff accounts. Send username, email and password. Show the created user on 201 and preserve the admin session. |
-| `GET /api/auth/staff` | Admin | Wired. Paginated staff accounts with their locked state. |
+| `POST /api/auth/register` | Admin | Wired. Account → Staff accounts. Send username, email, password and a non-admin role. Show the created user on 201 and preserve the admin session. |
+| `GET /api/auth/staff` | Admin | Wired. Paginated non-admin accounts with their locked state. Filter with `?role=`. |
+| `PUT /api/auth/staff/{id}/role` | Admin | Send `role` with MANAGER, PURCHASING_STAFF or WAREHOUSE_STAFF. Existing JWTs retain their previous role until expiry. |
 | `PUT /api/auth/staff/{id}/lock` | Admin | Wired. Send locked. An existing token stays valid until it expires. |
 | `PUT /api/auth/staff/{id}/password` | Admin | Wired. Send newPassword. Handle 204. |
 
@@ -51,7 +52,7 @@ Keep the sidebar short. Use **Dashboard**, **Orders**, **Lots**, **Catalog**, **
 
 ## 2. Master data
 
-All 20 operations are wired. Both roles can list and view records. Only admins can create, edit or soft-delete them. Build categories first because products reference them. Use the same list, detail, edit and delete conventions for all four resources.
+All 20 operations are wired. All four roles can list and view records. Admins and managers can create, edit or soft-delete them. Purchasing staff can also create and edit suppliers. Build categories first because products reference them. Use the same list, detail, edit and delete conventions for all four resources.
 
 | Resource | Browse and inspect | Create, edit and delete |
 | --- | --- | --- |
@@ -71,11 +72,13 @@ The lists and selectors use `search`, which matches the start of a code or part 
 
 Use searchable, paginated selectors that display names and codes while sending IDs. Reuse loaded records across rows. Avoid fetching every page or issuing a lookup for each cell. Refresh affected lists and selectors after mutations. Handle 200 for create and edit, 204 for delete and 409 for duplicates or references that block deletion.
 
-**Acceptance.** An admin can create all four records, edit them, delete an unused record and see why an in-use record cannot be deleted. Staff can browse the same data without write controls.
+**Acceptance.** An admin can create all four records, edit them, delete an unused record and see why an in-use record cannot be deleted. Warehouse staff can browse the same data without write controls.
 
 ## 3. Purchase orders
 
-| Gateway operation | UI and result for staff and admins |
+Only admins, managers and purchasing staff can create orders and add items. All roles can read orders.
+
+| Gateway operation | UI and result |
 | --- | --- |
 | `GET /api/purchase-orders` | Wired. Filters by status, supplierId, warehouseId, from and to, where the dates refer to creation, and sorts by oldest or newest first. Links to details. |
 | `GET /api/purchase-orders/{id}` | Wired. Shows supplier, warehouse, items, quantities, costs, creator, receipt state and receiver when available. |
@@ -88,7 +91,7 @@ Each item carries productId, a positive integer quantity and a non-negative unit
 
 ## 4. Stock and traceability
 
-| Gateway operation | Filters | UI and result for staff and admins |
+| Gateway operation | Filters | UI and result |
 | --- | --- | --- |
 | `GET /api/inventory` | warehouseId, productId | Wired in Reports → Stock by product. A row opens the matching lots, which link to their movements. |
 | `GET /api/inventory-lots` | warehouseId, productId, lotNumber, expiryBefore | Wired, with all filters. Preserve server ordering by earliest expiry, with undated lots last. |
@@ -104,9 +107,9 @@ Keep calendar dates as YYYY-MM-DD in requests. The expiry cutoff is exclusive. U
 
 | Gateway operation | Access | Request |
 | --- | --- | --- |
-| `POST /api/purchase-orders/{id}/receive` | Staff or admin | Wired. Send items with productId, lotNumber and optional expiryDate for every order line exactly once. Answers 202 with the order in RECEIVING. |
-| `POST /api/purchase-orders/{id}/receive/retry` | Original receiver | Wired. No body. Resend the stored receipt once it is overdue. Answers 202. |
-| `POST /api/purchase-orders/{id}/receive/reconcile` | Admin | Wired. No body. Check an overdue receipt against inventory. |
+| `POST /api/purchase-orders/{id}/receive` | Warehouse staff, manager or admin | Wired. Send items with productId, lotNumber and optional expiryDate for every order line exactly once. Answers 202 with the order in RECEIVING. |
+| `POST /api/purchase-orders/{id}/receive/retry` | Original receiver with receiving access | Wired. No body. Resend the stored receipt once it is overdue. Answers 202. |
+| `POST /api/purchase-orders/{id}/receive/reconcile` | Manager or admin | Wired. No body. Check an overdue receipt against inventory. |
 
 Use the order detail response as the source of truth. Include receiptOverdue and lastError in the target type. After a timeout, unexpected response or conflict, reload the detail before allowing another submission. If the read fails, the error page replaces the form and **Try again** checks the state, so no write is possible until the outcome is known.
 
@@ -114,7 +117,7 @@ Use the order detail response as the source of truth. Include receiptOverdue and
 | --- | --- |
 | PENDING | Add a product or receive the complete order. Require a nonblank lot number of at most 100 characters. Reject past expiry dates. Quantities and the receiver come from the server. After a rejected receipt, show lastError and allow a correction. |
 | RECEIVING | Lock line and lot edits. Say that inventory has not answered yet. Refresh while the page is visible and stop on a terminal state. Explain that only the original receiver can retry. The pending receiver ID is absent from the response, so handle the server's 409 if another user tries. |
-| RECEIVING with receiptOverdue | Offer sending again and admin reconciliation. Explain that reconciling can confirm the receipt or reopen the order. |
+| RECEIVING with receiptOverdue | Offer sending again and manager or admin reconciliation. Explain that reconciling can confirm the receipt or reopen the order. |
 | RECEIVED | Show receivedBy and receivedAt. Disable receipt actions and refresh balances, lots and movements. |
 
 **Acceptance.** Test normal receiving, double clicks, a lost response after inventory has posted, a lot expiry conflict, another user's retry, automatic recovery and both reconciliation outcomes. Verify one stock increase per order. If a late delivery is suspected after reopening, check movements before submitting different lots.
@@ -124,7 +127,7 @@ Use the order detail response as the source of truth. Include receiptOverdue and
 | Gateway operation | Access | UI and result |
 | --- | --- | --- |
 | `GET /api/reports/daily-inbound` | Signed in | Wired. Filter by from, to, warehouseId and productId. Show paginated reportDate, warehouse, product, totalQuantity and movementCount. |
-| `POST /api/reports/daily-inbound` | Admin | Wired. Send date as a required query parameter for today or earlier. The result is an array. Open the report of that day after generation. |
+| `POST /api/reports/daily-inbound` | Manager or admin | Wired. Send date as a required query parameter for today or earlier. The result is an array. Open the report of that day after generation. |
 | `GET /api/reports/inbound` | Signed in | Wired. from and to are required and cover at most 366 days. groupBy is DAY, WAREHOUSE or PRODUCT. |
 | `GET /api/reports/stock-summary` | Signed in | Wired. Optional productId. |
 | `GET /api/reports/expiry` | Signed in | Wired. Optional warehouseId. Always returns six groups. |
@@ -136,6 +139,6 @@ Use the order detail response as the source of truth. Include receiptOverdue and
 ## Verification and release
 
 - [ ] Add request tests for every operation above, covering method, URL, permissions, payload and response shape. Include 400 field errors, 401, 403, 404, 409, 5xx, network failures and 204 responses.
-- [ ] Run browser flows for both roles with mocked failures, then repeat successful workflows against the gateway with isolated test data. Verify keyboard navigation, phone widths, long identifiers, and labels, dates and counts in both languages.
+- [ ] Run browser flows for all four roles with mocked failures, then repeat successful workflows against the gateway with isolated test data. Verify keyboard navigation, phone widths, long identifiers, and labels, dates and counts in both languages.
 - [x] Run `npm run build` and `npm run lint` in `frontend/`. Record the backend revision and test evidence for each milestone.
 - [x] Recheck the operation inventory against the merged controllers. Keep all seven internal operations server-side. They cover product validation, product usage and stock checks, warehouse activity and usage checks, receipt posting and receipt status. The browser must never send the internal receipt key.

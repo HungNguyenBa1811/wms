@@ -1,5 +1,5 @@
 import { useLoaderData } from 'react-router'
-import { isAdmin } from '~/modules/auth'
+import { can } from '~/modules/auth'
 import { productFilter, RecordFilters, warehouseFilter } from '~/modules/catalog'
 import { formatDate, formatNumber } from '~/shared/format'
 import { useTranslation } from '~/shared/i18n'
@@ -31,7 +31,7 @@ export function DailyInboundPage() {
       data={data}
       header={
         <>
-          <ReportHeading title={t('reports.dailyInbound')} action={isAdmin() && <GenerateReport />} />
+          <ReportHeading title={t('reports.dailyInbound')} action={can('manage') && <GenerateReport />} />
           <RecordFilters filters={filters} names={names} />
         </>
       }

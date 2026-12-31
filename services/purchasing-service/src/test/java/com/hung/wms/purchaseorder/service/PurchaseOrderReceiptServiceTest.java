@@ -56,7 +56,7 @@ import static org.mockito.Mockito.when;
 @ActiveProfiles("test")
 @DisplayName("Nhận hàng qua message")
 class PurchaseOrderReceiptServiceTest {
-    private static final AuthenticatedUser RECEIVER = new AuthenticatedUser("user-1", "staff", "STAFF");
+    private static final AuthenticatedUser RECEIVER = new AuthenticatedUser("user-1", "staff", "WAREHOUSE_STAFF");
     private static final String A = "product-a";
     private static final String B = "product-b";
 
@@ -121,7 +121,7 @@ class PurchaseOrderReceiptServiceTest {
         assertThatThrownBy(() -> receive(id, line(A, "LOT-2", null)))
                 .isInstanceOf(InvalidStateException.class).hasMessage("receipt.unconfirmed");
         assertThatThrownBy(() -> receipts.receive(new ReceivePurchaseOrderCommand(id, List.of(line(A, "LOT-1", null)),
-                new AuthenticatedUser("user-2", "other", "STAFF")))).hasMessage("receipt.otherReceiver");
+                new AuthenticatedUser("user-2", "other", "WAREHOUSE_STAFF")))).hasMessage("receipt.otherReceiver");
 
         assertThat(sent(id)).hasSize(1);
     }
