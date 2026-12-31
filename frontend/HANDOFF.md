@@ -37,7 +37,7 @@ The app router composes lazy feature routes. Page types follow the loader return
 All 45 public operations of the [API plan](API_PLAN.md) are connected. The database must have the `is_locked` and `line_number` columns described in the [setup guide](../README.md).
 
 1. Commit a browser test suite. The checks below still run by hand.
-2. Wait for the answers to the [open questions](../demo/DEMO.md#câu-hỏi-cho-mentor) before adding partial receipts.
+2. Wait for the answers to the [open questions](../docs/known-issues.md#câu-hỏi-cho-mentor) before adding partial receipts.
 
 The forms for a pending order share one rule. After a failed save the loader reads the order again, and an order that is no longer pending opens its detail page. The outcome of an unanswered receipt is therefore read from the server, never guessed.
 

@@ -60,9 +60,14 @@ Gateway giữ nguyên URL của client trong suốt quá trình tách dịch v�
 
 Client gọi Gateway tại `http://localhost:8080`. Gateway chuyển `/api/auth/**` sang Identity, `/api/categories/**` và `/api/products/**` sang Catalog. Inventory nhận `/api/warehouses/**`, `/api/inventory/**`, `/api/inventory-lots/**`, `/api/stock-movements/**` và `/api/reports/**`. Purchasing nhận `/api/suppliers/**` và `/api/purchase-orders/**`.
 
-[Sơ đồ bốn schema](docs/db/schema-current.dbml) · [Cách xử lý khi nhận hàng bị gián đoạn](docs/receive-po.md) · [Kiến trúc và quá trình tách dịch vụ](docs/context.md) · [Kịch bản demo](demo/DEMO.md)
+Tài liệu chi tiết nằm trong `docs/`:
 
-Mốc 5 · [Kiểm thử liên service](docs/moc5/test.md) · [Hiệu năng truy vấn và chi phí ghi](docs/moc5/query.md) · [Phân trang FEFO](docs/moc5/fefo.md) · [Rà soát tham số Java](docs/moc5/code.md)
+- [Kiến trúc](docs/architecture.md): các service, cách gọi nhau và nơi xử lý lỗi
+- [Nhận hàng](docs/receive-po.md): ba bước lưu phiếu, gửi lại và đối soát
+- [Chống trùng](docs/duplicate-requests.md): khi request bị gửi lại hoặc đến cùng lúc
+- [Kiểm thử](docs/testing.md) và [hiệu năng truy vấn](docs/performance.md)
+- [Hạn chế và việc còn lại](docs/known-issues.md)
+- [Sơ đồ DB](docs/db/schema-current.dbml)
 
 Nếu nâng cấp từ Mốc 3, chuyển cấu hình local sang `services/purchasing-service/src/main/resources/application-uat.yaml` và đổi URL JDBC theo file mẫu. Nếu có cấu hình ghi đè, thay `wms.services.monolith-url` bằng `wms.services.purchasing-url` trên Gateway, Catalog và Inventory.
 
@@ -131,6 +136,7 @@ ALTER TABLE wms_identity.users ADD COLUMN is_locked BIT(1) NOT NULL DEFAULT 0;
 - Cùng khóa và cùng nội dung: trả lại bản ghi đã tạo, không tạo thêm.
 - Cùng khóa nhưng khác nội dung: 409 với `code` là `REQUEST_KEY_REUSED`.
 - Request đầu bị từ chối thì khóa dùng lại được. Không gửi khóa thì mỗi lần gọi tạo một bản ghi mới.
+- Cách hoạt động nằm trong [Chống trùng khi request bị gửi lại](docs/duplicate-requests.md).
 
 DB đang giữ dữ liệu cần thêm bảng trước khi chạy bản này, nếu không Purchasing không khởi động được.
 
@@ -350,7 +356,7 @@ Các tài khoản có sẵn để thử (chỉ dùng cho môi trường dev):
 ./mvnw test -pl services/purchasing-service,services/catalog-service,services/inventory-service -am -Pmysql-tests
 ```
 
-- [Kịch bản khôi phục](docs/receive-po.md#kiểm-tra-hai-service-thật-trên-mysql) chạy bốn service thật trên MySQL: mất phản hồi, tắt Purchasing giữa chừng, hết lượt gửi lại rồi đối soát, xung đột phiếu
+- [Kịch bản khôi phục](docs/testing.md#khôi-phục-khi-nhận-hàng-dùng-service-thật) chạy bốn service thật trên MySQL: mất phản hồi, tắt Purchasing giữa chừng, hết lượt gửi lại rồi đối soát, xung đột phiếu
 
 ## Kiểm thử API bằng Postman
 
@@ -721,8 +727,7 @@ services/
 `-- purchasing-service/    Cổng 8084, schema wms_purchasing, quản lý supplier/ và purchaseorder/
 infra/docker-compose.yml   MySQL cho local
 compose.yaml, Dockerfile   Chạy cả hệ thống bằng Docker
-docs/                      Kiến trúc, luồng nhận hàng, sơ đồ DB, báo cáo kiểm thử và đo query trong moc5/
-demo/DEMO.md               Kịch bản demo
+docs/                      Kiến trúc, nhận hàng, chống trùng, kiểm thử, hiệu năng, sơ đồ DB
 postman/                   Collection chạy qua gateway
 ```
 

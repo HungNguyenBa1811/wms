@@ -1,4 +1,4 @@
-// WMS sau review 22/12. Mỗi dòng inventory là một lô trong kho.
+// WMS, cập nhật 31/12/2026. Mỗi dòng inventory là một lô trong kho.
 // Dan vao https://dbdiagram.io/d
 // id la UUID luu dang varchar(255); moi bang deu co 4 cot audit created_at / created_by / updated_at / updated_by
 
@@ -149,6 +149,13 @@ Table wms_purchasing.order_references {
   indexes {
     reference [name: 'idx_order_reference']
   }
+}
+
+// Moi dong la mot lan bam tao don hoac nha cung cap
+Table wms_purchasing.create_requests {
+  id varchar(255) [pk, note: 'Idempotency-Key do ben goi cap']
+  payload longtext [not null, note: 'noi dung request dau, de so khi gui lai']
+  resource_id varchar(255) [note: 'ID ban ghi da tao, khong FK']
 }
 
 Table wms_inventory.inventory_receipts {
