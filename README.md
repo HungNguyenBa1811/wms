@@ -11,7 +11,7 @@ Hệ thống quản lý kho gồm backend Spring Boot và giao diện web React.
 - Upsert nguyên tử theo kho, sản phẩm và số lô khi nhiều PO nhập đồng thời
 - Xem tồn kho theo kho / sản phẩm / lô
 - Xem lịch sử biến động kho (audit trail), xuất CSV
-- Tự gửi lại phiếu nhận hàng chưa được xác nhận, `ADMIN` đối soát khi quá hạn
+- Purchasing và Inventory trao đổi phiếu nhận qua RabbitMQ với outbox và inbox, `ADMIN` đối soát khi quá hạn
 - Báo cáo nhập kho, tồn theo kho, tồn theo hạn sử dụng và nhà cung cấp
 - Message của API, tiêu đề CSV và giao diện web có tiếng Anh (mặc định) và tiếng Việt
 - Xử lý exception tập trung, trả về HTTP status đúng ngữ nghĩa
@@ -24,7 +24,8 @@ Hệ thống quản lý kho gồm backend Spring Boot và giao diện web React.
 - Java 17
 - Spring Boot 4.1.1 (Web, Data JPA, Security, Validation)
 - Spring Cloud Gateway, Eureka và LoadBalancer
-- Quartz (báo cáo hằng ngày, gửi lại phiếu nhận hàng)
+- RabbitMQ (Spring AMQP)
+- Quartz (báo cáo hằng ngày, gửi message còn trong outbox)
 - JWT (jjwt 0.12)
 - springdoc-openapi (Swagger UI)
 - MySQL
@@ -36,12 +37,12 @@ Hệ thống quản lý kho gồm backend Spring Boot và giao diện web React.
 ## Quy ước cấu hình Spring
 
 - Mỗi service đặt cấu hình Spring, bảo mật, ModelMapper và các record `@ConfigurationProperties` trong `<package gốc>.common.config`. Package gốc là nơi chứa lớp `*ServiceApplication`.
-- Đăng ký các record mà service cần trong `PropertiesConfig`, rồi truyền qua constructor. Các record dùng chung như `JwtProperties` và `ReceiptProperties` nằm trong `libs/common-web`.
+- Đăng ký các record mà service cần trong `PropertiesConfig`, rồi truyền qua constructor. Record dùng chung như `JwtProperties` nằm trong `libs/common-web`.
 
 ## Yêu cầu
 
 - JDK 17 trở lên
-- MySQL 8 đang chạy ở local, hoặc Docker để chạy MySQL bằng `infra/docker-compose.yml` kèm theo
+- MySQL 8 và RabbitMQ 4 đang chạy ở local, hoặc Docker để chạy cả hai bằng `infra/docker-compose.yml` kèm theo
 
 Nếu chỉ cần chạy cả hệ thống để xem hoặc demo thì chỉ cần Docker, xem [Chạy bằng Docker](#chạy-bằng-docker).
 
@@ -63,7 +64,7 @@ Client gọi Gateway tại `http://localhost:8080`. Gateway chuyển `/api/auth/
 Tài liệu chi tiết nằm trong `docs/`:
 
 - [Kiến trúc](docs/architecture.md): các service, cách gọi nhau và nơi xử lý lỗi
-- [Nhận hàng](docs/receive-po.md): ba bước lưu phiếu, gửi lại và đối soát
+- [Nhận hàng](docs/receive-po.md): message đi qua RabbitMQ thế nào, chống cộng trùng và đối soát
 - [Chống trùng](docs/duplicate-requests.md): khi request bị gửi lại hoặc đến cùng lúc
 - [Kiểm thử](docs/testing.md) và [hiệu năng truy vấn](docs/performance.md)
 - [Hạn chế và việc còn lại](docs/known-issues.md)
@@ -75,7 +76,7 @@ Nếu nâng cấp từ Mốc 3, chuyển cấu hình local sang `services/purcha
 
 - Gateway và bốn service đăng ký vào Eureka theo `spring.application.name`. Cấu hình client dùng chung nằm ở [eureka-client.yaml](libs/common-web/src/main/resources/eureka-client.yaml).
 - URL trong `wms.services` có hai dạng. `lb://catalog-service` lấy một instance từ Eureka cho mỗi lần gọi. `http://localhost:8082` gọi thẳng một địa chỉ, dùng khi cần chèn proxy để thử lỗi.
-- Khi một instance dừng bình thường, nó tự rút khỏi danh bạ. Khi bị tắt đột ngột, các request rơi vào nó trả 503 cho đến khi Eureka loại nó. Đo ngày 24/12 trên máy local, lần dừng có rút đăng ký còn lỗi khoảng 2 giây, lần tắt đột ngột khoảng 26 giây. Gateway và client nội bộ không tự gọi lại request lỗi, riêng phiếu nhận hàng có job gửi lại.
+- Khi một instance dừng bình thường, nó tự rút khỏi danh bạ. Khi bị tắt đột ngột, các request rơi vào nó trả 503 cho đến khi Eureka loại nó. Đo ngày 24/12 trên máy local, lần dừng có rút đăng ký còn lỗi khoảng 2 giây, lần tắt đột ngột khoảng 26 giây. Gateway và client nội bộ không tự gọi lại request lỗi. Phiếu nhận hàng đi qua RabbitMQ nên không bị ảnh hưởng.
 - Catalog, Inventory và Purchasing đều chạy được hai instance dùng chung schema.
 
 Chạy Catalog thứ hai sau khi Catalog đầu đã khởi động xong. Không kèm profile `seed` để giữ dữ liệu đang có.
@@ -148,28 +149,16 @@ CREATE TABLE wms_purchasing.create_requests (
 );
 ```
 
-### Tự gửi lại phiếu nhận hàng
+### Nhận hàng qua RabbitMQ
 
-Khi Inventory chưa xác nhận, PO giữ `RECEIVING` và Quartz trong Purchasing tự gửi lại đúng phiếu đã lưu. Job quét mỗi 30 giây.
+`POST /api/purchase-orders/{id}/receive` trả 202 với đơn ở `RECEIVING`. Purchasing gửi phiếu cho Inventory qua RabbitMQ, và đơn tự chuyển sang `RECEIVED` khi có câu trả lời, thường trong khoảng một giây. RabbitMQ hoặc Inventory tắt thì phiếu chờ và tự đi tiếp khi chạy lại.
 
-| Lần tự gửi lại | 1 | 2 | 3 | 4 | 5 |
-|---|---:|---:|---:|---:|---:|
-| Số phút sau khi bấm nhận hàng | 1 | 3 | 7 | 15 | 31 |
+- Response của đơn có `receiptOverdue` và `lastError`. `receiptOverdue` là `true` khi quá 5 phút chưa có câu trả lời, hoặc khi Inventory thử nhiều lần vẫn lỗi.
+- Với đơn quá hạn, người nhận ban đầu gửi lại được, hoặc `ADMIN` đối soát với Inventory. Đã ghi kho thì đơn thành `RECEIVED`, chưa ghi thì về `PENDING`.
+- Lô bị từ chối vì khác hạn thì đơn về `PENDING`, `lastError` ghi lý do.
+- Các bước, bảng dữ liệu và cách xem message nằm trong [Nhận hàng](docs/receive-po.md).
 
-- Sau lần 5, job chờ thêm 1 phút. Nếu vẫn chưa có xác nhận thì PO được coi là quá hạn (khoảng 32 phút), job dừng, ghi log `ERROR` và giữ nguyên phiếu. Tìm bằng `GET /api/purchase-orders?status=RECEIVING`, dòng nào có `nextRetryAt` là `null` thì cần người kiểm tra. Người nhận ban đầu vẫn gửi lại bằng tay được.
-- Với PO quá hạn, `ADMIN` gọi `POST /api/purchase-orders/{id}/receive/reconcile` để đối soát với Inventory. Phiếu đã ghi kho và khớp toàn bộ nội dung thì PO thành `RECEIVED`, chưa ghi thì về `PENDING` để sửa lô và nhận lại. Nếu đang gửi hoặc phiếu trong kho khác nội dung, API trả 409 và giữ PO ở `RECEIVING`. Khi lệch phiếu, kiểm tra biến động kho theo đơn.
-- Response của PO có `retryCount`, `nextRetryAt` và `lastError`. `lastError` được ghi từ lần nhận đầu tiên.
-- Nếu lô bị từ chối vì khác hạn, PO về `PENDING` và `lastError` ghi lý do.
-- Đổi thông số trong `wms.receipt-retry` của Purchasing.
-
-DB đang giữ dữ liệu cần thêm cột trước khi chạy bản này. PO đã ở `RECEIVING` từ trước không được tự gửi lại, cần gửi bằng tay.
-
-```sql
-ALTER TABLE wms_purchasing.purchase_orders
-    ADD COLUMN retry_count INT NOT NULL DEFAULT 0,
-    ADD COLUMN next_retry_at DATETIME(6) NULL,
-    ADD COLUMN last_error TEXT NULL;
-```
+DB đang giữ dữ liệu cần chạy [add-messaging.sql](docs/db/add-messaging.sql) một lần bằng tài khoản có quyền tạo bảng trước khi chạy bản này, nếu không Purchasing và Inventory không khởi động được. Nên chạy khi không còn đơn nào ở `RECEIVING`.
 
 Số lô nay được viết hoa, bỏ khoảng trắng hai đầu và so sánh chính xác từng ký tự. DB đang giữ dữ liệu cần chạy thêm lệnh dưới khi không còn PO nào ở `RECEIVING`. Lệnh `UPDATE` báo trùng khóa nghĩa là có hai lô chỉ khác khoảng trắng, cần gộp bằng tay trước.
 
@@ -204,7 +193,7 @@ Open the URL printed by Vite, normally `http://localhost:5173`. The dev server p
 - Khi tạo PO, Purchasing kiểm tra kho qua Inventory và gửi danh sách sản phẩm tới Catalog. Chỉ ID được lưu bên ngoài schema sở hữu dữ liệu. ID thiếu hoặc đã xóa trả 404.
 - Khi xóa sản phẩm, Catalog khóa sản phẩm rồi hỏi Purchasing về các đơn đang mở. Nếu không có đơn đang mở, Catalog hỏi Inventory về tồn kho. Thứ tự này đảm bảo đơn đã nhận có tồn kho được ghi trước khi kiểm tra. Khi xóa kho, Inventory khóa kho, kiểm tra tồn và hỏi Purchasing về đơn đang mở.
 - Trước khi kiểm tra, `OrderReferenceService` ghi các ID đang dùng vào bảng `order_references` và xóa sau khi giao dịch tạo PO hoặc thêm item kết thúc. Mọi instance Purchasing đều đọc bảng này. Dòng còn sót do service chết giữa chừng hết hiệu lực sau 5 phút. Nếu thao tác xóa đã kiểm tra trước, truy vấn có khóa đọc bên Catalog hoặc Inventory sẽ chờ xóa xong.
-- API nội bộ không có route trên Gateway và yêu cầu JWT hợp lệ, trừ lệnh nhập hàng. Các endpoint kiểm tra sử dụng để xóa yêu cầu ADMIN. Lệnh nhập hàng `POST /internal/receipts` chỉ kiểm tra khóa riêng, không cần JWT, nên job nền cũng gọi được. Người nhận lấy từ phiếu. Các URL nằm trong `wms.services`. Timeout kết nối là 1 giây, timeout đọc là 3 giây. Gateway chờ đọc tối đa 6 giây.
+- API nội bộ không có route trên Gateway và yêu cầu JWT hợp lệ. Các endpoint kiểm tra sử dụng để xóa và `GET /internal/receipts/{orderId}` để đối soát yêu cầu ADMIN. Lệnh nhập hàng không đi qua REST mà qua RabbitMQ. Các URL nằm trong `wms.services`. Timeout kết nối là 1 giây, timeout đọc là 3 giây. Gateway chờ đọc tối đa 6 giây.
 
 ### Chạy trên máy local
 
@@ -215,7 +204,7 @@ Open the URL printed by Vite, normally `http://localhost:5173`. The dev server p
    cd wms
    ```
 
-2. MySQL
+2. MySQL và RabbitMQ
 
    Bốn service dùng chung một MySQL và tự tạo schema riêng nếu tài khoản có quyền (`createDatabaseIfNotExist=true`). Có thể tạo sẵn các schema trong bảng trên và cấp quyền cho từng tài khoản tương ứng.
 
@@ -224,6 +213,8 @@ Open the URL printed by Vite, normally `http://localhost:5173`. The dev server p
    ```bash
    docker compose -f infra/docker-compose.yml up -d
    ```
+
+   Lệnh này chạy cả RabbitMQ ở cổng 5672 với tài khoản mặc định `guest` / `guest`, không cần cấu hình thêm. Nếu đã có MySQL riêng thì chỉ chạy `up -d rabbitmq`. Dùng RabbitMQ khác thì đặt `spring.rabbitmq.*` trong `application-uat.yaml` của Purchasing và Inventory.
 
 3. Tạo file cấu hình local cho từng module
 
@@ -236,8 +227,6 @@ Open the URL printed by Vite, normally `http://localhost:5173`. The dev server p
    - `api-gateway/src/main/resources/` (chỉ có `jwt.secret`)
 
    **`jwt.secret` phải giống nhau ở cả 5 file** (HS512, khóa dùng chung): identity ký token, gateway, catalog, inventory và Purchasing chỉ verify. Tạo khóa bằng `openssl rand -base64 64`. Các file `application-uat.yaml` đã nằm trong `.gitignore`. Thời hạn token đặt ở `jwt.expiration` trong `application.yaml` của identity (mặc định `10d`).
-
-   **`wms.receipt-key` phải giống nhau trong Purchasing và Inventory**. Dùng `openssl rand -hex 32` để tạo một khóa mới, độc lập với JWT. Nếu đã có cấu hình local từ trước, thêm mục này vào cả hai file `application-uat.yaml`. Không đưa khóa vào Postman hoặc Git.
 
    File mẫu của Purchasing và Inventory còn có `spring.datasource.hikari.data-source-properties.rewriteBatchedStatements: true`: driver MySQL gộp 1 JDBC batch thành 1 câu INSERT nhiều dòng. Nên giữ, thiếu cờ này thì batch của Hibernate vẫn chạy nhưng driver gửi từng câu một.
 
@@ -252,7 +241,7 @@ Open the URL printed by Vite, normally `http://localhost:5173`. The dev server p
    # Build mọi module từ root (gồm test)
    ./mvnw clean verify
    # Cài thư viện nội bộ vào Maven local trước khi chạy riêng từng module
-   ./mvnw install -pl libs/common-web,libs/common-jpa -am -DskipTests
+   ./mvnw install -pl libs/common-web,libs/common-jpa,libs/common-messaging -am -DskipTests
 
    # Mỗi lệnh 1 terminal (Windows: mvnw.cmd)
    ./mvnw spring-boot:run -pl discovery-server
@@ -268,19 +257,19 @@ Open the URL printed by Vite, normally `http://localhost:5173`. The dev server p
 
 ### Chạy bằng Docker
 
-[compose.yaml](compose.yaml) dựng cả hệ thống trên một máy: MySQL, Eureka, bốn service, Gateway và frontend. Không cần cài JDK, Node.js hay MySQL. Cần khoảng 2,5 GB RAM trống và 8 GB ổ đĩa. Nó không đụng tới MySQL và các tiến trình đang chạy ở local.
+[compose.yaml](compose.yaml) dựng cả hệ thống trên một máy: MySQL, RabbitMQ, Eureka, bốn service, Gateway và frontend. Không cần cài JDK, Node.js hay MySQL. Cần khoảng 3 GB RAM trống và 8 GB ổ đĩa. Nó không đụng tới MySQL và các tiến trình đang chạy ở local.
 
 1. Tạo file `.env` ở thư mục gốc, chạy một lần trong Git Bash. File này đã nằm trong `.gitignore`. `tr` bỏ ký tự xuống dòng mà `openssl` trên Windows chèn vào, thiếu bước này các service không đọc được khóa.
 
    ```bash
    {
      echo "JWT_SECRET=$(openssl rand -base64 64 | tr -d '\r\n')"
-     echo "RECEIPT_KEY=$(openssl rand -hex 32 | tr -d '\r\n')"
+     echo "RABBITMQ_PASSWORD=$(openssl rand -hex 16 | tr -d '\r\n')"
      echo "DB_PASSWORD=$(openssl rand -hex 16 | tr -d '\r\n')"
    } > .env
    ```
 
-   Giữ nguyên `DB_PASSWORD` sau lần chạy đầu, vì MySQL chỉ nhận mật khẩu lúc tạo volume.
+   Giữ nguyên `DB_PASSWORD` và `RABBITMQ_PASSWORD` sau lần chạy đầu, vì MySQL và RabbitMQ chỉ nhận mật khẩu lúc tạo volume. File `.env` từ bản trước thiếu `RABBITMQ_PASSWORD` thì thêm riêng dòng đó.
 
 2. Nạp dữ liệu mẫu. Lệnh build image, tạo bảng rồi tự kết thúc khi cả bốn service báo `exited with code 0`. Lần đầu mất vài phút để tải và build.
 
@@ -304,7 +293,7 @@ Open the URL printed by Vite, normally `http://localhost:5173`. The dev server p
 | Chạy hai instance Catalog | `docker compose up -d --wait --scale catalog-service=2` |
 | Xóa cả dữ liệu | `docker compose down -v` |
 
-- Chỉ cổng 8088 được mở, và chỉ máy này truy cập được. Frontend và API dùng chung cổng đó, nên Postman đặt `baseUrl` là `http://localhost:8088`. Swagger UI và Eureka dashboard không mở ra ngoài.
+- Chỉ cổng 8088 và giao diện RabbitMQ ở cổng 15672 được mở, và chỉ máy này truy cập được. Frontend và API dùng chung cổng đó, nên Postman đặt `baseUrl` là `http://localhost:8088`. Swagger UI và Eureka dashboard không mở ra ngoài.
 - Bảng được đối chiếu với entity như khi chạy local. Sau khi thêm cột, chạy lệnh SQL đi kèm hoặc nạp lại dữ liệu mẫu.
 
   ```bash
@@ -356,7 +345,7 @@ Các tài khoản có sẵn để thử (chỉ dùng cho môi trường dev):
 ./mvnw test -pl services/purchasing-service,services/catalog-service,services/inventory-service -am -Pmysql-tests
 ```
 
-- [Kịch bản khôi phục](docs/testing.md#khôi-phục-khi-nhận-hàng-dùng-service-thật) chạy bốn service thật trên MySQL: mất phản hồi, tắt Purchasing giữa chừng, hết lượt gửi lại rồi đối soát, xung đột phiếu
+- [Kịch bản lỗi khi nhận hàng](docs/testing.md#thử-lỗi-luồng-nhận-hàng-trên-docker) chạy cả hệ thống trên Docker: tắt RabbitMQ, tắt Inventory, dừng cưỡng bức giữa chừng, message trùng, message lỗi
 
 ## Kiểm thử API bằng Postman
 
@@ -366,7 +355,7 @@ Import file `postman/wms.postman_collection.json` vào Postman. `baseUrl` là ga
 - Category API: CRUD, filter / phân trang, trùng tên 409, xóa category còn product 409
 - Auth: register bằng `ADMIN` (không token -> 401, `STAFF` -> 403), login, đổi mật khẩu, token sai / thiếu / sửa chữ ký -> 401, login kèm token hỏng vẫn 200, `STAFF` ghi dữ liệu nền -> 403, password quá 72 byte -> 400
 - Folder `JWT expiry`: chạy riêng khi server dùng token ngắn hạn, ví dụ `mvnw.cmd spring-boot:run -pl services/identity-service -Dspring-boot.run.arguments=--jwt.expiration=10s`; token hết hạn -> 401. Với `jwt.expiration: 10d` mặc định thì test này được skip
-- Purchase order flow: tạo PO, thêm item, các lỗi receive (không body, thiếu lô, product ngoài PO, hạn đã qua, trùng product), receive, receive lần hai, kiểm tra inventory, lô (FEFO, `expiryBefore`, tổng lô = tồn kho), stock movement có lô, PO thứ hai cùng số lô khác hạn (409) rồi cùng hạn (cộng vào lô)
+- Purchase order flow: tạo PO, thêm item, các lỗi receive (không body, thiếu lô, product ngoài PO, hạn đã qua, trùng product), receive, receive lần hai, kiểm tra inventory, lô (FEFO, `expiryBefore`, tổng lô = tồn kho), stock movement có lô, PO thứ hai cùng số lô khác hạn (về `PENDING` kèm lý do) rồi cùng hạn (cộng vào lô)
 - Collection chưa có request cho báo cáo, xuất CSV, tài khoản nhân viên và message tiếng Việt
 - Collection giả định DB vừa được làm mới bằng profile `seed`: chạy lại lần hai trên cùng DB thì folder Category fail vì tên `Toys` đã tồn tại
 
@@ -515,8 +504,8 @@ Response có thêm `createdAt`, `createdBy`.
 | GET | `/purchase-orders/{id}` | Chi tiết đơn nhập |
 | POST | `/purchase-orders` | Tạo đơn nhập (có thể kèm items) |
 | POST | `/purchase-orders/{id}/items` | Thêm item vào đơn |
-| POST | `/purchase-orders/{id}/receive` | Nhận hàng vào lô, cập nhật tồn kho |
-| POST | `/purchase-orders/{id}/receive/retry` | Người nhận ban đầu gửi lại phiếu đang `RECEIVING`. Không cần body |
+| POST | `/purchase-orders/{id}/receive` | Nhận hàng vào lô. Trả 202, tồn kho cập nhật ngay sau đó |
+| POST | `/purchase-orders/{id}/receive/retry` | Người nhận ban đầu gửi lại phiếu quá hạn. Trả 202, không cần body |
 | POST | `/purchase-orders/{id}/receive/reconcile` | `ADMIN` đối soát PO quá hạn với Inventory. Không cần body |
 
 Tạo đơn:
@@ -558,6 +547,7 @@ POST /api/purchase-orders/{id}/receive
 - Mỗi item của PO đúng 1 dòng: số lô (`lotNumber`, bắt buộc, tối đa 100 ký tự) và hạn sử dụng (`expiryDate`, `yyyy-MM-dd`, không bắt buộc, `null` là hàng không hết hạn). Số lượng lấy từ item của PO, không gửi lại
 - Thiếu dòng cho 1 item (`Missing lot for product ...`) hoặc gửi product không có trong PO (`Product ... is not in this purchase order`) -> 400
 - Thiếu `lotNumber`, hạn đã qua (`Expiry date must not be in the past`), 1 product xuất hiện 2 lần, `items` rỗng hoặc không có body -> 400, chặn ở controller
+- Hợp lệ thì trả 202 với đơn ở `RECEIVING`. Đọc lại `GET /api/purchase-orders/{id}` tới khi đơn thành `RECEIVED`, hoặc `PENDING` kèm `lastError`
 - Người nhận (`receivedBy`) là user đang đăng nhập, lấy từ token, client không tự gửi được
 - Giới hạn: 1 item nhận vào đúng 1 lô, chưa hỗ trợ tách 1 item thành nhiều lô
 
@@ -584,7 +574,7 @@ Tồn tổng là kết quả chỉ đọc từ `SUM(quantity) GROUP BY warehouse
 
 - Lô xác định bởi `(warehouse, product, lotNumber)`, unique key `uk_inventory_lot_warehouse_product_lot`. Cùng số lô ở 2 product khác nhau là 2 lô khác nhau
 - Số lô được bỏ khoảng trắng hai đầu và viết hoa khi nhận và khi tìm: ` lot001 ` và `LOT001` là một lô. Khác dấu là lô khác
-- Receive vào lô đã có: cùng hạn thì cộng số lượng vào lô đó; khác hạn (kể cả 1 bên `null`) -> 409, `data` có `productId`, `lotNumber`, `existingExpiryDate`, `receivedExpiryDate`, cả lần receive bị rollback
+- Receive vào lô đã có: cùng hạn thì cộng số lượng vào lô đó; khác hạn (kể cả 1 bên `null`) thì cả lần receive bị rollback, đơn về `PENDING` và `lastError` ghi hạn đang có trong kho
 - Mỗi dòng `inventory` lưu số lượng một lô. ID lô được giữ khi chuyển schema.
 - Sort mặc định `expiryDate,asc` với `NULLS LAST`: lô hết hạn sớm nhất lên đầu, lô không có hạn xếp cuối (MySQL mặc định để NULL lên đầu khi ASC)
 
@@ -616,14 +606,14 @@ Response của category, product, warehouse, supplier, purchase order (và item)
 
 ### Vòng đời Purchase Order
 
-1. `PENDING` cho phép thêm item. Khi nhận, Purchasing khóa PO, kiểm tra lô, lấy số lượng từ đơn và lưu phiếu vào `pending_receipt` cùng trạng thái `RECEIVING`. Giao dịch này kết thúc trước khi gọi Inventory.
-2. Inventory dùng ID đơn làm mã phiếu vì mỗi PO chỉ nhận một lần. Khóa chính của `inventory_receipts` ngăn hai giao dịch cùng xử lý một mã. Ghi phiếu, cộng tổng, cộng lô và ghi biến động nằm trong cùng một giao dịch MySQL. Cùng mã và cùng dữ liệu trả lại xác nhận cũ, khác dữ liệu bị từ chối.
-3. Khi nhận đúng mã xác nhận, Purchasing khóa lại đơn, ghi `RECEIVED`, người nhận, thời điểm xác nhận và xóa phiếu tạm. Nếu Inventory từ chối vì lô cùng số có hạn khác, toàn bộ giao dịch kho rollback và PO về `PENDING` để sửa.
-4. Nếu mất kết nối hoặc chưa ghi được xác nhận, đơn giữ `RECEIVING` và chặn sửa item. Người nhận ban đầu có thể gửi lại cùng nội dung hoặc gọi `POST /api/purchase-orders/{id}/receive/retry` để dùng phiếu đã lưu. Kiểm tra trạng thái đơn trước khi thử lại. Purchasing cũng [tự gửi lại](#tự-gửi-lại-phiếu-nhận-hàng) tối đa 5 lần, sau đó `ADMIN` đối soát.
+1. `PENDING` cho phép thêm item. Khi nhận, Purchasing khóa PO, kiểm tra lô, lấy số lượng từ đơn và lưu phiếu vào `pending_receipt` cùng trạng thái `RECEIVING`. Message cho Inventory được ghi vào `outbox_messages` trong cùng giao dịch này.
+2. Inventory dùng ID đơn làm mã phiếu vì mỗi PO chỉ nhận một lần. Khóa chính của `inventory_receipts` ngăn hai giao dịch cùng xử lý một mã. Ghi phiếu, cộng tổng, cộng lô và ghi biến động nằm trong cùng một giao dịch MySQL. Đơn đã có phiếu thì không cộng nữa, Inventory trả lời bằng phiếu đã ghi.
+3. Khi nhận `receipt.posted`, Purchasing khóa lại đơn, ghi `RECEIVED`, người nhận, thời điểm xác nhận và xóa phiếu tạm. Nếu Inventory từ chối vì lô cùng số có hạn khác, toàn bộ giao dịch kho rollback và PO về `PENDING` để sửa.
+4. Trong lúc chờ, đơn giữ `RECEIVING` và chặn sửa item. Quá 5 phút chưa có câu trả lời thì người nhận ban đầu gửi lại được, hoặc `ADMIN` đối soát. Xem [Nhận hàng qua RabbitMQ](#nhận-hàng-qua-rabbitmq).
 
 - PO đã `RECEIVED` không thể thêm item hay receive lại (409).
 - PO phải có ít nhất một item mới được receive (400).
-- Receive phải chỉ rõ lô cho từng item; số lô đã có với hạn khác -> 409 (xem Inventory lot).
+- Receive phải chỉ rõ lô cho từng item; số lô đã có với hạn khác thì đơn về `PENDING` kèm lý do (xem Inventory lot).
 - `quantity` phải lớn hơn 0, `unitCost` không được âm (400).
 - Mỗi product chỉ có 1 item trong PO (400): trùng ngay trong request tạo PO bị chặn ở controller bằng constraint `@UniqueProductIds` (`detail`: `items: Each product can appear only once in a purchase order`); thêm item trùng với item đã lưu trong PO thì service kiểm tra (cần dữ liệu DB), message `Product already exists in this purchase order`.
 - Nguyên tắc: controller (Bean Validation) kiểm tra input thuần, service chỉ kiểm tra nghiệp vụ cần dữ liệu DB (404, 409, trạng thái PO, trùng với dữ liệu đã lưu).
@@ -632,7 +622,7 @@ Response của category, product, warehouse, supplier, purchase order (và item)
 
 ### Transaction và concurrency
 
-Hai lần khóa PO chỉ bao quanh các thay đổi cục bộ. Nhiều yêu cầu có thể gửi cùng phiếu sang Inventory, nhưng chỉ một lần cộng kho và một yêu cầu chuyển PO sang `RECEIVED`. Các yêu cầu còn lại nhận 409.
+Hai lần khóa PO chỉ bao quanh các thay đổi cục bộ. Nhiều yêu cầu nhận cùng một PO phải chờ nhau ở dòng PO, chỉ yêu cầu đầu tiên tạo message. Các yêu cầu cùng nội dung nhận lại đơn hiện tại, khác nội dung nhận 409.
 
 Inventory ghi phiếu, upsert các lô và lưu biến động trong cùng giao dịch. `InventoryLotRepositoryCustomImpl.addLotQuantities` sắp xếp theo sản phẩm rồi số lô trước khi gửi một câu lệnh MySQL 8.0.19+.
 
@@ -644,7 +634,7 @@ ON DUPLICATE KEY UPDATE quantity = inventory.quantity + incoming.quantity,
                         updated_at = incoming.updated_at, updated_by = incoming.updated_by
 ```
 
-Hai PO cùng kho và sản phẩm có thể ghi hai lô độc lập. Khi cùng lô, unique key khiến lượt sau chờ giao dịch trước. Lệnh upsert giữ hạn cũ và khóa dòng đến khi kết thúc giao dịch. Service đọc lại các lô vừa ghi, đối chiếu hạn và rollback toàn bộ khi có xung đột (409). Kiểm tra tồn để xóa kho hoặc sản phẩm dùng `EXISTS` trên lô có số lượng dương.
+Hai PO cùng kho và sản phẩm có thể ghi hai lô độc lập. Khi cùng lô, unique key khiến lượt sau chờ giao dịch trước. Lệnh upsert giữ hạn cũ và khóa dòng đến khi kết thúc giao dịch. Service đọc lại các lô vừa ghi, đối chiếu hạn và rollback toàn bộ khi có xung đột, rồi trả lời từ chối cho Purchasing. Kiểm tra tồn để xóa kho hoặc sản phẩm dùng `EXISTS` trên lô có số lượng dương.
 
 ### Chuyển dữ liệu từ hai bảng tồn
 
@@ -669,16 +659,16 @@ Mọi lỗi nghiệp vụ là `AppException` (mang `HttpStatus`, key của messa
 ```
 
 - `detail`: danh sách lỗi theo field khi validate input thất bại (`field: message`), rỗng với lỗi nghiệp vụ
-- `data`: chỉ có khi exception mang dữ liệu (hiện tại: 409 khi thêm item / receive PO không còn `PENDING` trả status hiện tại; 409 khi receive vào lô đã có với hạn khác trả cả 2 hạn), không có thì field này không xuất hiện trong JSON
+- `data`: chỉ có khi exception mang dữ liệu (hiện tại: 409 khi thêm item / receive PO không còn `PENDING` trả status hiện tại), không có thì field này không xuất hiện trong JSON
 - 5 exception bên dưới là lớp con mỏng của `AppException`, chỉ cố định status, nên service viết `throw new ResourceNotFoundException("product.notFound", id)`. Case mới cùng status không cần class mới: `throw new AppException(HttpStatus.XXX, "key", tham số...)`
 
 | Exception | Status | Khi nào |
 |---|---|---|
 | `ResourceNotFoundException` | 404 | Resource được tham chiếu không tồn tại (kể cả sản phẩm hoặc kho đã xóa mềm) |
 | `BadRequestException` | 400 | Dữ liệu đúng định dạng nhưng sai quy tắc cần dữ liệu DB (vd receive PO rỗng, receive thiếu lô cho 1 item) |
-| `InvalidStateException` | 409 | Trạng thái hiện tại không cho phép thao tác: PO không còn `PENDING` (`data` có status), lô đã có với hạn khác (`data` có 2 hạn) |
+| `InvalidStateException` | 409 | Trạng thái hiện tại không cho phép thao tác: PO không còn `PENDING` (`data` có status), phiếu nhận chưa quá hạn mà đã gửi lại hoặc đối soát |
 | `ResourceDuplicateException` | 409 | Trùng dữ liệu unique (ví dụ `warehouseCode`, `name` của category) |
-| `AppException` | 503 | Không liên lạc được với service cần thiết hoặc thiếu xác nhận nhập hàng |
+| `AppException` | 503 | Không liên lạc được với service cần thiết |
 | `ResourceInUseException` | 409 | Xóa resource đang được dùng (category còn product, product / warehouse còn tồn kho, supplier / product trong PO `PENDING`) |
 | `BadCredentialsException` | 401 | Login sai username hoặc password, message luôn là `Invalid username or password` |
 | Thiếu / sai token | 401 | Trả bởi `SecurityErrorHandler` trước khi vào controller, message `Authentication is required` |
@@ -705,7 +695,7 @@ curl -H "Accept-Language: vi" http://localhost:8080/api/products
 
 ## Cấu trúc project
 
-Build toàn bộ 8 module từ thư mục gốc bằng `./mvnw clean verify`.
+Build toàn bộ 9 module từ thư mục gốc bằng `./mvnw clean verify`.
 
 ```text
 pom.xml                    Parent + aggregator: version Spring Boot / Spring Cloud / thư viện, danh sách module
@@ -718,6 +708,7 @@ libs/common-web/           JWT, xử lý lỗi, ngôn ngữ, phân trang và RES
 |       |-- validation/    OnCreate, MaxBytes
 |       `-- security/      AuthenticatedUser, JwtAuthenticationFilter, JwtService (verify), auditor
 libs/common-jpa/           BaseEntity, repository cơ sở, specification, JPA auditing, ModelMapper
+libs/common-messaging/     Outbox, inbox, hàng đợi RabbitMQ và job gửi message, dùng cho mọi service
 discovery-server/          Eureka, cổng 8761
 api-gateway/               Spring Cloud Gateway Server Web MVC, cổng 8080, route qua Eureka + kiểm tra JWT
 services/
@@ -725,10 +716,11 @@ services/
 |-- catalog-service/       Cổng 8082, schema wms_catalog, quản lý category/ và product/
 |-- inventory-service/     Cổng 8083, schema wms_inventory, quản lý warehouse/, inventory/, stockmovement/ và báo cáo ngày
 `-- purchasing-service/    Cổng 8084, schema wms_purchasing, quản lý supplier/ và purchaseorder/
-infra/docker-compose.yml   MySQL cho local
+infra/docker-compose.yml   MySQL và RabbitMQ cho local
 compose.yaml, Dockerfile   Chạy cả hệ thống bằng Docker
 docs/                      Kiến trúc, nhận hàng, chống trùng, kiểm thử, hiệu năng, sơ đồ DB
-postman/                   Collection chạy qua gateway
+compose.test.yaml          Hệ thống thứ hai để thử lỗi, xem docs/testing.md
+postman/                   Collection chạy qua gateway và script thử lỗi luồng nhận hàng
 ```
 
 Bên trong Purchasing:
@@ -737,9 +729,9 @@ Bên trong Purchasing:
 services/purchasing-service/src/main/java/com/hung/wms/
 |-- PurchasingServiceApplication.java
 |-- supplier/
-|-- purchaseorder/    PO, item, receive, validation trùng product
+|-- purchaseorder/    PO, item, receive, validation trùng product, listener/ nhận câu trả lời của Inventory
 `-- common/
-    `-- config/       WebSecurityConfig (quy tắc ADMIN / STAFF), OpenAPI, Quartz, các record cấu hình
+    `-- config/       WebSecurityConfig (quy tắc ADMIN / STAFF), OpenAPI, các record cấu hình
 
 services/purchasing-service/src/main/java/com/hung/wms/<feature>/
 |-- controller/
@@ -754,7 +746,7 @@ services/purchasing-service/src/main/java/com/hung/wms/<feature>/
 |   |-- response/
 |   `-- internal/       Dữ liệu dùng giữa các lớp hoặc giữa các service
 |-- mapper/             Mapper và cấu hình ModelMapper của feature
-`-- client/, enums/, job/, validation/ khi feature sử dụng
+`-- client/, listener/, enums/, job/, validation/ khi feature sử dụng
 ```
 
 Luồng xử lý: `Controller -> Service -> Repository -> Entity`. Business rule nằm ở Service, Controller nhận request và trả response. Mỗi feature chỉ truy cập repository của mình; feature khác gọi qua service. Các service tra cứu và kiểm tra sử dụng được tách khỏi service CRUD để tránh vòng phụ thuộc bean.

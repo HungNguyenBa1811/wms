@@ -115,8 +115,7 @@ public class InventoryServiceImpl implements InventoryService {
         for (LotReceipt receipt : receipts) {
             InventoryLotEntity lot = lotByKey.get(lotKey(receipt.productId(), receipt.lotNumber()));
             if (!Objects.equals(lot.getExpiryDate(), receipt.expiryDate()))
-                throw new LotExpiryMismatchException(
-                        receipt.lotNumber(), receipt.productId(), lotMismatchData(receipt, lot));
+                throw new LotExpiryMismatchException(receipt.lotNumber(), receipt.productId(), lot.getExpiryDate());
             lotByProduct.put(receipt.productId(), lot);
         }
         return lotByProduct;
@@ -135,14 +134,5 @@ public class InventoryServiceImpl implements InventoryService {
 
     private static String lotKey(String productId, String lotNumber) {
         return productId + "|" + lotNumber;
-    }
-
-    private static Map<String, Object> lotMismatchData(LotReceipt receipt, InventoryLotEntity lot) {
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("productId", receipt.productId());
-        data.put("lotNumber", receipt.lotNumber());
-        data.put("existingExpiryDate", lot.getExpiryDate());
-        data.put("receivedExpiryDate", receipt.expiryDate());
-        return data;
     }
 }

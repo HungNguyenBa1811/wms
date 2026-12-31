@@ -5,6 +5,7 @@ import { useTranslation } from '~/shared/i18n'
 import { FormActions } from './FormActions'
 import { lineField } from './lines'
 import { OrderSummary } from './OrderSummary'
+import { ReceiptNotice } from './ReceiptNotice'
 import { orderPath } from './requests'
 import type { receiveOrderRoute } from './routes'
 
@@ -22,6 +23,7 @@ export function ReceiveOrderPage() {
     <div className="@container max-w-4xl">
       <h1 className="m-0 text-2xl font-bold tracking-tight md:text-[2rem] md:leading-10">{t('orders.receiveTitle')}</h1>
       <OrderSummary order={order} names={names} />
+      {!failure && <ReceiptNotice order={order} names={names} />}
       <Form method="post" noValidate className="grid gap-6">
         <section>
           <h2 className="mt-0 mb-1 text-lg font-semibold">{t('fields.lineItems')}</h2>

@@ -12,8 +12,8 @@ public class PurchaseOrderResponse {
     private String id, supplierId, warehouseId, status;
     private LocalDateTime createdAt;
     private String createdBy;
-    private int retryCount;
-    private LocalDateTime nextRetryAt;
+    // RECEIVING without an answer for too long: the receiver can send it again, an admin can reconcile
+    private boolean receiptOverdue;
     private String lastError;
     private LocalDateTime receivedAt;
     private ReceivedByResponse receivedBy;

@@ -1,12 +1,8 @@
 package com.hung.wms.purchaseorder.client;
 
 import com.hung.wms.common.config.PurchasingClientProperties;
-import com.hung.wms.common.config.ReceiptProperties;
 import com.hung.wms.common.exception.AppException;
-import com.hung.wms.common.exception.InvalidStateException;
-import com.hung.wms.common.exception.LotExpiryMismatchException;
 import com.hung.wms.purchaseorder.dto.internal.InboundReceipt;
-import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -24,14 +20,13 @@ class InventoryClientTest {
 
     private HttpServer server;
     private InventoryClient client;
-    private Headers sent;
 
     @BeforeEach
     void start() throws Exception {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.start();
         String url = "http://127.0.0.1:" + server.getAddress().getPort();
-        client = new InventoryClient(new PurchasingClientProperties(url, url), new ReceiptProperties("test-key"), null);
+        client = new InventoryClient(new PurchasingClientProperties(url, url), null);
     }
 
     @AfterEach
@@ -40,41 +35,31 @@ class InventoryClientTest {
     }
 
     @Test
-    void reconciliationSurfacesMismatchedReceiptsAsConflict() {
-        respond(409, "application/json", "{}");
-        assertThatThrownBy(() -> client.receiptPosted(RECEIPT))
-                .isInstanceOf(InvalidStateException.class).hasMessage("receipt.differentPosted");
+    void readsThePostedReceipt() {
+        respond(200, "{\"orderId\":\"po-1\",\"warehouseId\":\"w-1\",\"userId\":\"user-1\",\"username\":\"staff\",\"items\":[]}");
+        assertThat(client.findReceipt("po-1")).contains(RECEIPT);
     }
 
     @Test
-    void sendsReceiptWithoutAUserRequest() {
-        respond(200, "text/plain", "po-1");
-        client.receive(RECEIPT);
-        assertThat(sent.getFirst("X-WMS-Receipt-Key")).isEqualTo("test-key");
-        assertThat(sent.containsKey("Authorization")).isFalse();
+    void notFoundMeansNothingWasPosted() {
+        respond(404, "{}");
+        assertThat(client.findReceipt("po-1")).isEmpty();
     }
 
+    // Reading any other error as "not posted" would reopen an order that is already in stock
     @Test
-    void lotMismatchIsRecognizedByCode() {
-        respond(409, "application/json", "{\"message\":\"Different expiry\",\"code\":\"LOT_EXPIRY_MISMATCH\",\"data\":{\"lotNumber\":\"LOT-1\",\"productId\":\"p-1\"}}");
-        assertThatThrownBy(() -> client.receive(RECEIPT))
-                .isInstanceOf(LotExpiryMismatchException.class).hasMessage("lot.expiryMismatch [LOT-1, p-1]");
-    }
-
-    @Test
-    void otherConflictsStayUnconfirmed() {
-        respond(409, "application/json", "{\"message\":\"Other\",\"data\":{\"lotNumber\":\"LOT-1\"}}");
-        assertThatThrownBy(() -> client.receive(RECEIPT)).isInstanceOfSatisfying(AppException.class,
+    void otherErrorsAreNotAnAnswer() {
+        respond(500, "{}");
+        assertThatThrownBy(() -> client.findReceipt("po-1")).isInstanceOfSatisfying(AppException.class,
                 ex -> assertThat(ex.getStatus()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE));
     }
 
-    private void respond(int status, String type, String body) {
-        server.createContext("/internal/receipts", exchange -> {
+    private void respond(int status, String body) {
+        server.createContext("/internal/receipts/po-1", exchange -> {
             try (exchange) {
-                sent = exchange.getRequestHeaders();
                 exchange.getRequestBody().readAllBytes();
                 byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
-                exchange.getResponseHeaders().set("Content-Type", type);
+                exchange.getResponseHeaders().set("Content-Type", "application/json");
                 exchange.sendResponseHeaders(status, bytes.length);
                 exchange.getResponseBody().write(bytes);
             }

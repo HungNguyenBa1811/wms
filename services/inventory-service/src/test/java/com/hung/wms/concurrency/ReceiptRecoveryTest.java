@@ -33,7 +33,7 @@ class ReceiptRecoveryTest extends ConcurrencyTestSupport {
 
     private void assertPostedOnce(InboundReceipt r) {
         String product = r.items().get(0).productId();
-        assertThat(inbound.isPosted(r)).isTrue();
+        assertThat(inbound.findByOrderId(r.orderId())).contains(r);
         assertThat(inventoryQuantity(r.warehouseId(), product)).isEqualTo(7);
         assertThat(stockMovementCount(r.warehouseId(), product)).isOne();
     }
@@ -51,7 +51,7 @@ class ReceiptRecoveryTest extends ConcurrencyTestSupport {
         int victim = results.get(0) == null ? 1 : 0;
         assertDeadlock(results.get(victim));
         var rolledBack = victim == 0 ? a : b;
-        assertThat(inbound.isPosted(rolledBack)).isFalse();
+        assertThat(inbound.findByOrderId(rolledBack.orderId())).isEmpty();
         assertThat(inventoryQuantity(warehouse, rolledBack.orderId())).isZero();
         assertThat(stockMovementCount(warehouse, rolledBack.orderId())).isZero();
         inbound.receive(a);
@@ -75,7 +75,7 @@ class ReceiptRecoveryTest extends ConcurrencyTestSupport {
             } catch (Exception e) {
                 throw new IllegalStateException(e);
             }
-            inbound.isPosted(other);
+            inbound.findByOrderId(other.orderId());
         });
     }
 
@@ -131,7 +131,7 @@ class ReceiptRecoveryTest extends ConcurrencyTestSupport {
                 .web(WebApplicationType.NONE).run("--spring.datasource.url=" + args[0],
                         "--spring.jpa.hibernate.ddl-auto=validate", "--spring.sql.init.mode=never",
                         "--spring.quartz.auto-startup=false", "--spring.quartz.jdbc.initialize-schema=never",
-                        "--eureka.client.enabled=false", "--logging.level.root=WARN")) {
+                        "--eureka.client.enabled=false", "--spring.rabbitmq.listener.simple.auto-startup=false", "--logging.level.root=WARN")) {
             var service = context.getBean(InboundReceiptService.class);
             service.receive(receipt(args[1], args[2]));
             context.getBean(TransactionTemplate.class).executeWithoutResult(tx -> {

@@ -1,0 +1,28 @@
+# A second, disposable copy of the system for postman/receipt-messaging.mjs, next to the real one
+x-fast: &fast
+  WMS_MESSAGING_SCANCRON: "* * * * * ?"
+  WMS_RECEIPT_ANSWERTIMEOUT: 15s
+  SPRING_RABBITMQ_LISTENER_SIMPLE_RETRY_INITIALINTERVAL: 200ms
+  SPRING_RABBITMQ_LISTENER_SIMPLE_RETRY_MULTIPLIER: 2
+  SPRING_RABBITMQ_LISTENER_SIMPLE_RETRY_MAXRETRIES: 4
+
+services:
+  rabbitmq:
+    ports: !override
+      - "127.0.0.1:25672:15672"
+  discovery-server:
+    image: wms-discovery-server
+  identity-service:
+    image: wms-identity-service
+  catalog-service:
+    image: wms-catalog-service
+  inventory-service:
+    image: wms-inventory-service
+    environment: *fast
+  purchasing-service:
+    image: wms-purchasing-service
+    environment: *fast
+  api-gateway:
+    image: wms-api-gateway
+    ports:
+      - "127.0.0.1:18080:8080"

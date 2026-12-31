@@ -1,4 +1,4 @@
-# MySQL for local development. Start with: docker compose up -d
+# MySQL and RabbitMQ for local development. Start with: docker compose up -d
 # Local credentials for application-uat.yaml. See init.sql for schema grants.
 services:
   mysql:
@@ -20,5 +20,18 @@ services:
       timeout: 3s
       retries: 10
 
+  # guest / guest, the default of Spring Boot. Management UI: http://localhost:15672
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    container_name: wms-rabbitmq
+    hostname: rabbitmq
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - wms-rabbitmq-data:/var/lib/rabbitmq
+
 volumes:
   wms-mysql-data:
+  wms-rabbitmq-data:

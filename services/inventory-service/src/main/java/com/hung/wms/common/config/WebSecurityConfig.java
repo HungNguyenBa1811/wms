@@ -32,8 +32,7 @@ public class WebSecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
-                        // Checked by receipt key in InternalInventoryController
-                        .requestMatchers(HttpMethod.POST, "/internal/receipts").permitAll()
+                        .requestMatchers("/internal/receipts/**").hasRole("ADMIN")
                         .requestMatchers("/internal/products/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, MASTER_DATA).hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, MASTER_DATA).hasRole("ADMIN")

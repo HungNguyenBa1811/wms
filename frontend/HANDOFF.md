@@ -13,9 +13,9 @@ Work continues on `master`. See [README.md](README.md) for setup and module conv
 | `/catalog/products`, `/catalog/categories`, `/catalog/warehouses`, `/catalog/suppliers` | `GET`, `POST`, `PUT` and `DELETE` on the matching `/api` path | Lists with one search box, plus a category filter for products, details, and create, edit and delete for admins. The form explains what can be changed later. Staff can browse |
 | `/purchase-orders` | `GET /api/purchase-orders` | Lists orders, receipt status, supplier, warehouse, line counts, creator, timestamp and receiver. Filters by status, supplier, warehouse and creation date, and sorts by age. The sidebar links to each status |
 | `/purchase-orders/new` | `POST /api/purchase-orders` | Creates an order with one or more products. Each error appears on its own line |
-| `/purchase-orders/:id` | `GET /api/purchase-orders/{id}`, `POST .../receive/retry` and `/reconcile` | Shows supplier, warehouse, line items, totals, receiver and the retry state. While a receipt is unconfirmed the page checks it every 10 seconds, the receiver can send it again, and an admin can reconcile it once the automatic attempts have stopped |
+| `/purchase-orders/:id` | `GET /api/purchase-orders/{id}`, `POST .../receive/retry` and `/reconcile` | Shows supplier, warehouse, line items, totals, receiver and the state of the receipt. While inventory has not answered, the page checks every second for 15 seconds and then every 10 seconds. Once the answer is overdue, the receiver can send the receipt again and an admin can reconcile it |
 | `/purchase-orders/:id/add-product` | `POST /api/purchase-orders/{id}/items` | Adds a product to a pending order |
-| `/purchase-orders/:id/receive` | `POST /api/purchase-orders/{id}/receive` | Takes a lot number and an optional expiry date for every line. A lot that is already in stock with another expiry date shows that date on its line |
+| `/purchase-orders/:id/receive` | `POST /api/purchase-orders/{id}/receive` | Takes a lot number and an optional expiry date for every line. Opens the order, which waits for the answer. If inventory rejects a lot, the order is pending again and shows the reason |
 | `/inventory-lots` | `GET /api/inventory-lots` | Lists lot numbers, products, warehouses, expiry dates and quantities in server order. Filters by lot number, warehouse, product and expiry. The sidebar links to expired and due lots |
 | `/reports/daily-inbound` | `GET` and `POST /api/reports/daily-inbound` | Lists the stored figures per day. A row opens the movements behind it. An admin can generate a day again from the button in the heading |
 | `/settings` | None | Language, theme, rows per page, row height and a reset to defaults |
@@ -52,14 +52,14 @@ Four backend behaviours shape the master data screens.
 
 ## Verification
 
-The frontend passed `npm test`, `npm run build` and `npm run lint` on 28 December 2026. On the same day a browser created, received, retried and reconciled orders through the gateway against the four services and MySQL, with the link to Inventory broken on purpose. Each receipt was posted once, and the balances matched the movements. Browser checks of the other screens used mocked responses.
+The frontend passed `npm test`, `npm run build` and `npm run lint` on 31 December 2026. On the same day a browser received orders on the Docker system, with a wrong expiry date and with Inventory stopped, and reconciled an overdue order. Browser checks of the other screens used mocked responses.
 
 | Smoke check | Expected result |
 | --- | --- |
 | Create an order with two lines, remove the first and submit | The error of a line stays with that line, then the order opens |
-| Receive an order with a lot that is in stock with another expiry date | The line names the date in stock, and the order stays pending |
-| Stop Inventory, then receive an order | The order opens as **Receiving** with the error and the next attempt, and follows the retries without a reload |
-| Wait until the attempts stop, then reconcile as an admin | The receipt is confirmed, or the order is pending again. Staff do not see the button |
+| Receive an order with a lot that is in stock with another expiry date | The order opens as **Receiving**, then becomes **Pending** again and names the date in stock |
+| Stop Inventory, then receive an order | The order opens as **Receiving** and becomes **Received** without a reload after Inventory is back |
+| Leave Inventory stopped for 5 minutes, start it and reconcile as an admin | The receipt is confirmed, or the order is pending again. Staff do not see the button |
 | Receive an order, then go back | The form does not open again |
 | Try invalid credentials, then sign in with a valid account | The error stays on the form, then the dashboard opens |
 | Open a list with filters and repeated sort parameters, then change page | Only the page parameter changes |

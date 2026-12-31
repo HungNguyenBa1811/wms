@@ -1,24 +1,16 @@
 package com.hung.wms.purchaseorder.service.impl;
 
-import com.hung.wms.common.config.ReceiptRetryProperties;
-import com.hung.wms.common.security.AuthenticatedUser;
 import com.hung.wms.common.exception.BadRequestException;
 import com.hung.wms.common.exception.InvalidStateException;
-import com.hung.wms.common.exception.LotExpiryMismatchException;
 import com.hung.wms.common.exception.ResourceNotFoundException;
 import com.hung.wms.common.service.CreateRequestService;
 import com.hung.wms.purchaseorder.client.CatalogClient;
-import com.hung.wms.purchaseorder.dto.internal.InboundReceipt;
 import com.hung.wms.purchaseorder.client.InventoryClient;
-import com.hung.wms.purchaseorder.dto.internal.InboundReceipt.LotReceipt;
-import com.hung.wms.purchaseorder.dto.internal.ReceivePurchaseOrderCommand;
 import com.hung.wms.purchaseorder.service.OrderReferenceService;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.support.TransactionCallback;
-import static org.mockito.Mockito.doThrow;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderItemRequest;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderRequest;
-import com.hung.wms.purchaseorder.dto.request.ReceiveItemRequest;
 import com.hung.wms.purchaseorder.dto.response.PurchaseOrderResponse;
 import com.hung.wms.purchaseorder.entity.PurchaseOrderEntity;
 import com.hung.wms.purchaseorder.entity.PurchaseOrderItemEntity;
@@ -28,9 +20,6 @@ import com.hung.wms.purchaseorder.repository.PurchaseOrderRepository;
 import com.hung.wms.supplier.entity.SupplierEntity;
 import com.hung.wms.supplier.service.SupplierLookupService;
 import java.math.BigDecimal;
-import java.time.Duration;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -47,17 +36,14 @@ import org.mockito.InjectMocks;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.Mock;
-import org.mockito.Spy;
 import org.mockito.quality.Strictness;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -70,8 +56,6 @@ class PurchaseOrderServiceImplTest {
     private static final String WAREHOUSE_ID = "warehouse-1";
     private static final String PRODUCT_A = "product-a";
     private static final String PRODUCT_B = "product-b";
-    private static final String USERNAME = "admin";
-    private static final String USER_ID = "user-1";
 
     @Mock
     private PurchaseOrderRepository purchaseOrderRepository;
@@ -89,15 +73,11 @@ class PurchaseOrderServiceImplTest {
     private CreateRequestService createRequestService;
     @Mock
     private PurchaseOrderMapper purchaseOrderMapper;
-    @Spy
-    private ReceiptRetryProperties retry = new ReceiptRetryProperties("0/30 * * * * ?", Duration.ofMinutes(1), 5);
 
     @InjectMocks
     private PurchaseOrderServiceImpl purchaseOrderService;
 
     private final PurchaseOrderResponse convertedResponse = new PurchaseOrderResponse();
-    // The logged-in user as JwtAuthenticationFilter builds it from the token (no users table in this service)
-    private final AuthenticatedUser principal = new AuthenticatedUser(USER_ID, USERNAME, "ADMIN");
 
     @BeforeEach
     void stubMapper() {
@@ -302,166 +282,6 @@ class PurchaseOrderServiceImplTest {
     }
 
     @Nested
-    @DisplayName("receivePurchaseOrder")
-    class Receive {
-        private final LocalDate expiry = LocalDate.now().plusMonths(6);
-
-        @Test
-        @DisplayName("PO không tồn tại -> ResourceNotFoundException (404)")
-        void purchaseOrderNotFound() {
-            // given
-            when(purchaseOrderRepository.findByIdForUpdate(PO_ID)).thenReturn(Optional.empty());
-
-            // when / then
-            assertThatThrownBy(() -> purchaseOrderService.receivePurchaseOrder(receiveCommand(line(PRODUCT_A, "LOT-A", null))))
-                    .isInstanceOf(ResourceNotFoundException.class)
-                    .hasMessageContaining(PO_ID);
-            verifyNoInteractions(inventory);
-        }
-
-        @Test
-        @DisplayName("PO đã RECEIVED -> InvalidStateException (409) kèm status hiện tại trong data, không đụng tồn kho")
-        void alreadyReceived() {
-            // given
-            PurchaseOrderEntity po = purchaseOrder(PurchaseOrderStatus.RECEIVED);
-            po.getPurchaseOrderItems().add(item(po, PRODUCT_A, 5));
-            when(purchaseOrderRepository.findByIdForUpdate(PO_ID)).thenReturn(Optional.of(po));
-
-            // when / then
-            assertThatThrownBy(() -> purchaseOrderService.receivePurchaseOrder(receiveCommand(line(PRODUCT_A, "LOT-A", null))))
-                    .isInstanceOf(InvalidStateException.class)
-                    .extracting("data").asInstanceOf(InstanceOfAssertFactories.MAP)
-                    .containsEntry("status", PurchaseOrderStatus.RECEIVED);
-            verifyNoInteractions(inventory);
-            verify(purchaseOrderRepository, never()).save(any());
-        }
-
-        @Test
-        @DisplayName("PO không có item -> BadRequestException (400)")
-        void emptyPurchaseOrder() {
-            // given
-            when(purchaseOrderRepository.findByIdForUpdate(PO_ID))
-                    .thenReturn(Optional.of(purchaseOrder(PurchaseOrderStatus.PENDING)));
-
-            // when / then
-            assertThatThrownBy(() -> purchaseOrderService.receivePurchaseOrder(receiveCommand(line(PRODUCT_A, "LOT-A", null))))
-                    .isInstanceOf(BadRequestException.class)
-                    .hasMessage("order.receiveWithoutItems");
-            verifyNoInteractions(inventory);
-            verify(purchaseOrderRepository, never()).save(any());
-        }
-
-        @Test
-        @DisplayName("thiếu lô cho 1 item của PO -> BadRequestException (400), không đụng tồn kho")
-        void missingLotForItem() {
-            // given
-            PurchaseOrderEntity po = purchaseOrder(PurchaseOrderStatus.PENDING);
-            po.getPurchaseOrderItems().add(item(po, PRODUCT_A, 5));
-            po.getPurchaseOrderItems().add(item(po, PRODUCT_B, 2));
-            when(purchaseOrderRepository.findByIdForUpdate(PO_ID)).thenReturn(Optional.of(po));
-
-            // when / then
-            assertThatThrownBy(() -> purchaseOrderService.receivePurchaseOrder(receiveCommand(line(PRODUCT_A, "LOT-A", null))))
-                    .isInstanceOf(BadRequestException.class)
-                    .hasMessage("order.missingLot [" + PRODUCT_B + "]");
-            verifyNoInteractions(inventory);
-            assertThat(po.getStatus()).isEqualTo(PurchaseOrderStatus.PENDING);
-        }
-
-        @Test
-        @DisplayName("gửi lô cho product không có trong PO -> BadRequestException (400), không đụng tồn kho")
-        void productNotInPurchaseOrder() {
-            // given
-            PurchaseOrderEntity po = purchaseOrder(PurchaseOrderStatus.PENDING);
-            po.getPurchaseOrderItems().add(item(po, PRODUCT_A, 5));
-            when(purchaseOrderRepository.findByIdForUpdate(PO_ID)).thenReturn(Optional.of(po));
-
-            // when / then
-            assertThatThrownBy(() -> purchaseOrderService.receivePurchaseOrder(receiveCommand(line(PRODUCT_A, "LOT-A", null), line("product-x", "LOT-X", null))))
-                    .isInstanceOf(BadRequestException.class)
-                    .hasMessage("order.productNotInOrder [product-x]");
-            verifyNoInteractions(inventory);
-        }
-
-        @Test
-        @DisplayName("gửi sang Inventory 1 receipt mỗi item: lô / hạn từ request, số lượng từ item của PO")
-        void sendsOneReceiptPerItem() {
-            // given
-            PurchaseOrderEntity po = purchaseOrder(PurchaseOrderStatus.PENDING);
-            po.getPurchaseOrderItems().add(item(po, PRODUCT_A, 5));
-            po.getPurchaseOrderItems().add(item(po, PRODUCT_B, 2));
-            when(purchaseOrderRepository.findByIdForUpdate(PO_ID)).thenReturn(Optional.of(po));
-
-            // when: request lines in a different order than the PO items
-            purchaseOrderService.receivePurchaseOrder(receiveCommand(line(PRODUCT_B, "LOT-B", null), line(PRODUCT_A, "LOT-A", expiry)));
-
-            verify(inventory).receive(new InboundReceipt(PO_ID, WAREHOUSE_ID, USER_ID, USERNAME, List.of(
-                    new LotReceipt(PRODUCT_A, "LOT-A", expiry, 5),
-                    new LotReceipt(PRODUCT_B, "LOT-B", null, 2))));
-            verifyNoMoreInteractions(inventory);
-        }
-
-        @Test
-        void timeoutFreezesReceiptUntilOriginalReceiverRetries() {
-            PurchaseOrderEntity po = purchaseOrder(PurchaseOrderStatus.PENDING);
-            po.getPurchaseOrderItems().add(item(po, PRODUCT_A, 5));
-            when(purchaseOrderRepository.findByIdForUpdate(PO_ID)).thenReturn(Optional.of(po));
-            doThrow(new com.hung.wms.common.exception.AppException(
-                    org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "timeout"))
-                    .doNothing().when(inventory).receive(any());
-
-            assertThatThrownBy(() -> purchaseOrderService.receivePurchaseOrder(receiveCommand(line(PRODUCT_A, "LOT-A", expiry)))).hasMessage("timeout");
-            assertThat(po.getStatus()).isEqualTo(PurchaseOrderStatus.RECEIVING);
-            assertThatThrownBy(() -> purchaseOrderService.receivePurchaseOrder(receiveCommand(line(PRODUCT_A, "LOT-B", expiry)))).isInstanceOf(InvalidStateException.class);
-            assertThatThrownBy(() -> purchaseOrderService.retryReceipt(PO_ID, new AuthenticatedUser("other", "b", "STAFF")))
-                    .isInstanceOf(InvalidStateException.class);
-            purchaseOrderService.retryReceipt(PO_ID, principal);
-            verify(inventory, times(2)).receive(new InboundReceipt(PO_ID, WAREHOUSE_ID, USER_ID, USERNAME,
-                    List.of(new LotReceipt(PRODUCT_A, "LOT-A", expiry, 5))));
-            assertThat(po.getStatus()).isEqualTo(PurchaseOrderStatus.RECEIVED);
-            assertThat(po.getPendingReceipt()).isNull();
-        }
-
-        @Test
-        @DisplayName("lô đã có với hạn khác (Inventory ném 409) -> lỗi đi thẳng ra, không ghi StockMovement, PO vẫn PENDING")
-        void lotExpiryMismatchStopsReceive() {
-            // given
-            PurchaseOrderEntity po = purchaseOrder(PurchaseOrderStatus.PENDING);
-            po.getPurchaseOrderItems().add(item(po, PRODUCT_A, 5));
-            when(purchaseOrderRepository.findByIdForUpdate(PO_ID)).thenReturn(Optional.of(po));
-            doThrow(new LotExpiryMismatchException("LOT-A", PRODUCT_A, null))
-                    .when(inventory).receive(any());
-
-            // when / then
-            assertThatThrownBy(() -> purchaseOrderService.receivePurchaseOrder(receiveCommand(line(PRODUCT_A, "LOT-A", expiry))))
-                    .isInstanceOf(InvalidStateException.class);
-            assertThat(po.getStatus()).isEqualTo(PurchaseOrderStatus.PENDING);
-            verify(purchaseOrderRepository, never()).save(any());
-        }
-
-        @Test
-        @DisplayName("thành công: status RECEIVED, receivedAt = now, receivedBy lấy id / username từ token")
-        void marksPurchaseOrderReceived() {
-            // given
-            PurchaseOrderEntity po = purchaseOrder(PurchaseOrderStatus.PENDING);
-            po.getPurchaseOrderItems().add(item(po, PRODUCT_A, 5));
-            when(purchaseOrderRepository.findByIdForUpdate(PO_ID)).thenReturn(Optional.of(po));
-            LocalDateTime before = LocalDateTime.now();
-
-            // when
-            PurchaseOrderResponse response = purchaseOrderService.receivePurchaseOrder(receiveCommand(line(PRODUCT_A, "LOT-A", null)));
-
-            // then
-            verify(purchaseOrderRepository).save(po);
-            assertThat(po.getStatus()).isEqualTo(PurchaseOrderStatus.RECEIVED);
-            assertThat(po.getReceivedById()).isEqualTo(USER_ID);
-            assertThat(po.getReceivedByUsername()).isEqualTo(USERNAME);
-            assertThat(po.getReceivedAt()).isNotNull().isAfterOrEqualTo(before).isBeforeOrEqualTo(LocalDateTime.now());
-            assertThat(response).isSameAs(convertedResponse);
-        }
-    }
-
-    @Nested
     @DisplayName("findPurchaseOrderById")
     class FindById {
         @Test
@@ -524,18 +344,6 @@ class PurchaseOrderServiceImplTest {
         request.setQuantity(quantity);
         request.setUnitCost(new BigDecimal(unitCost));
         return request;
-    }
-
-    private static ReceiveItemRequest line(String productId, String lotNumber, LocalDate expiryDate) {
-        ReceiveItemRequest line = new ReceiveItemRequest();
-        line.setProductId(productId);
-        line.setLotNumber(lotNumber);
-        line.setExpiryDate(expiryDate);
-        return line;
-    }
-
-    private ReceivePurchaseOrderCommand receiveCommand(ReceiveItemRequest... lines) {
-        return new ReceivePurchaseOrderCommand(PO_ID, List.of(lines), principal);
     }
 
     private static PurchaseOrderRequest poRequest(PurchaseOrderItemRequest... items) {

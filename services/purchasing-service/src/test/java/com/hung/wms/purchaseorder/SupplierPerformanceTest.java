@@ -78,7 +78,7 @@ class SupplierPerformanceTest {
     }
 
     private void order(String id, String supplier, LocalDateTime created, LocalDateTime received, int items) {
-        jdbc.update("INSERT INTO purchase_orders (id, supplier_id, warehouse_id, status, retry_count, created_at, received_at) VALUES (?, ?, 'w-1', ?, 0, ?, ?)",
+        jdbc.update("INSERT INTO purchase_orders (id, supplier_id, warehouse_id, status, created_at, received_at) VALUES (?, ?, 'w-1', ?, ?, ?)",
                 id, supplier, received == null ? "PENDING" : "RECEIVED", created, received);
         for (int i = 0; i < items; i++)
             jdbc.update("INSERT INTO purchase_order_items (id, purchase_order_id, product_id, quantity, unit_cost, created_at) VALUES (?, ?, ?, 4, 2.50, NOW())",

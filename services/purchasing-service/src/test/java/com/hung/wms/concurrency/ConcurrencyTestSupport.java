@@ -12,7 +12,12 @@ import com.hung.wms.purchaseorder.dto.request.PurchaseOrderItemRequest;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderRequest;
 import com.hung.wms.purchaseorder.dto.request.ReceiveItemRequest;
 import com.hung.wms.purchaseorder.repository.PurchaseOrderRepository;
+import com.hung.wms.common.messaging.repository.OutboxMessageRepository;
+import com.hung.wms.purchaseorder.dto.internal.InboundReceipt;
+import com.hung.wms.purchaseorder.service.PurchaseOrderReceiptService;
 import com.hung.wms.purchaseorder.service.PurchaseOrderService;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import tools.jackson.databind.json.JsonMapper;
 import com.hung.wms.supplier.entity.SupplierEntity;
 import com.hung.wms.supplier.repository.SupplierRepository;
 import com.hung.wms.supplier.service.SupplierService;
@@ -51,7 +56,8 @@ import static org.assertj.core.api.Assertions.fail;
                 "spring.profiles.active=uat,seed",
                 "spring.jpa.show-sql=false",
                 "spring.quartz.auto-startup=false",
-                "eureka.client.enabled=false"
+                "eureka.client.enabled=false",
+                "spring.rabbitmq.listener.simple.auto-startup=false"
         }
 )
 abstract class ConcurrencyTestSupport {
@@ -66,6 +72,18 @@ abstract class ConcurrencyTestSupport {
 
     @Autowired
     protected PurchaseOrderService purchaseOrderService;
+
+    @Autowired
+    protected PurchaseOrderReceiptService receiptService;
+
+    @Autowired
+    protected OutboxMessageRepository messages;
+
+    @Autowired
+    private JsonMapper json;
+
+    @MockitoBean
+    protected RabbitTemplate rabbit;
 
     @MockitoBean
     protected CatalogClient catalog;
@@ -311,7 +329,7 @@ abstract class ConcurrencyTestSupport {
             lines.add(line);
         }
         AuthenticatedUser user = new AuthenticatedUser(SEED_USER_ID, SEED_USERNAME, "ADMIN");
-        purchaseOrderService.receivePurchaseOrder(new ReceivePurchaseOrderCommand(purchaseOrderId, lines, user));
+        receiptService.receive(new ReceivePurchaseOrderCommand(purchaseOrderId, lines, user));
     }
 
     protected void addItem(String purchaseOrderId, String productId, int quantity) {
@@ -327,6 +345,15 @@ abstract class ConcurrencyTestSupport {
 
     protected int itemCount(String purchaseOrderId) {
         return purchaseOrderService.findPurchaseOrderById(purchaseOrderId).getItems().size();
+    }
+
+    /** Receipts of this order that were handed to the outbox. */
+    protected List<InboundReceipt> requestedReceipts(String purchaseOrderId) {
+        return messages.findAll().stream()
+                .filter(message -> message.getType().equals("receipt.requested"))
+                .map(message -> json.readValue(message.getPayload(), InboundReceipt.class))
+                .filter(receipt -> receipt.orderId().equals(purchaseOrderId))
+                .toList();
     }
 
     protected String status(String purchaseOrderId) {

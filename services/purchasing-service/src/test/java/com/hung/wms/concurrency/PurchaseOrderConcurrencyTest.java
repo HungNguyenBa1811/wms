@@ -1,38 +1,38 @@
 package com.hung.wms.concurrency;
 
-import com.hung.wms.common.exception.AppException;
+import com.hung.wms.common.messaging.entity.OutboxMessageEntity;
+import com.hung.wms.common.messaging.service.InboxService;
+import com.hung.wms.common.messaging.service.OutboxService;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.stream.IntStream;
+import org.springframework.amqp.core.Message;
+import org.springframework.amqp.core.MessageBuilder;
+import org.springframework.amqp.rabbit.connection.CorrelationData;
+import org.springframework.beans.factory.annotation.Autowired;
+import static org.mockito.ArgumentMatchers.eq;
 import com.hung.wms.common.exception.BadRequestException;
 import com.hung.wms.common.exception.InvalidStateException;
 import com.hung.wms.common.security.AuthenticatedUser;
-import com.hung.wms.purchaseorder.dto.internal.InboundReceipt;
-import com.hung.wms.purchaseorder.entity.PurchaseOrderEntity;
-import com.hung.wms.purchaseorder.mapper.PurchaseOrderMapper;
 import com.hung.wms.supplier.entity.SupplierEntity;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
-import org.springframework.http.HttpStatus;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
 
 @DisplayName("Purchase order: receive / add item song song")
 class PurchaseOrderConcurrencyTest extends ConcurrencyTestSupport {
-    @MockitoSpyBean
-    private PurchaseOrderMapper mapper;
+    @Autowired
+    private OutboxService outbox;
+    @Autowired
+    private InboxService inbox;
 
     private String warehouse;
     private String product;
@@ -48,8 +48,8 @@ class PurchaseOrderConcurrencyTest extends ConcurrencyTestSupport {
     // ---------- Receive cùng 1 PO (lock PO) ----------
 
     @Test
-    @DisplayName("Receive cùng 1 PO: request thứ hai phải chờ lock, sau đó nhận 409, kho chỉ cộng 1 lần")
-    void receiveSamePurchaseOrder_secondWaitsForLock_thenInvalidState() {
+    @DisplayName("Receive cùng 1 PO: request thứ hai phải chờ lock rồi thấy phiếu đã có, chỉ 1 message được ghi")
+    void receiveSamePurchaseOrder_secondWaitsForLock_thenSendsNothing() {
         String po = newPurchaseOrder(supplier.getId(), warehouse, List.of(itemRequest(product, 5)));
 
         HeldTransaction first = holdTransaction(() -> receive(po));
@@ -57,90 +57,112 @@ class PurchaseOrderConcurrencyTest extends ConcurrencyTestSupport {
 
         assertBlocked(second);
         assertThat(first.commit()).isNull();
-        assertThat(outcome(second)).isInstanceOf(InvalidStateException.class);
+        assertThat(outcome(second)).isNull();
 
-        assertThat(status(po)).isEqualTo("RECEIVED");
+        assertThat(status(po)).isEqualTo("RECEIVING");
+        assertThat(requestedReceipts(po)).hasSize(1);
     }
 
     @Test
-    @DisplayName("Receive cùng 1 PO từ 10 thread cùng lúc: đúng 1 thành công, 9 cái còn lại 409")
+    @DisplayName("Receive cùng 1 PO từ 10 thread với 10 lô khác nhau: 1 thành công, 9 cái còn lại 409, chỉ 1 message")
     void receiveSamePurchaseOrder_manyThreads_onlyOneSucceeds() {
         String po = newPurchaseOrder(supplier.getId(), warehouse, List.of(itemRequest(product, 5)));
 
-        List<Throwable> results = outcomes(runTogether(10, () -> receive(po)));
+        List<Throwable> results = outcomes(runTogether(IntStream.range(0, 10)
+                .<Runnable>mapToObj(i -> () -> receive(po, "LOT-" + i, null)).toList()));
 
         assertThat(successCount(results)).isEqualTo(1);
         assertThat(results).filteredOn(r -> r != null).allMatch(r -> r instanceof InvalidStateException);
+        assertThat(requestedReceipts(po)).hasSize(1);
     }
 
     @Test
-    void lostAcknowledgementLeavesReceiptFrozenUntilRetry() {
-        String id = newPurchaseOrder(supplier.getId(), warehouse, List.of(itemRequest(product, 5)));
-        doThrow(new AppException(HttpStatus.SERVICE_UNAVAILABLE, "lost ACK"))
-                .doNothing().when(inventory).receive(any());
-        assertThatThrownBy(() -> receive(id)).hasMessage("lost ACK");
-        assertThat(status(id)).isEqualTo("RECEIVING");
-        assertThatThrownBy(() -> addItem(id, newProduct(), 1))
-                .isInstanceOf(InvalidStateException.class);
-        receive(id);
-        assertThat(status(id)).isEqualTo("RECEIVED");
+    @DisplayName("Đơn đang RECEIVING không nhận thêm item")
+    void receivingOrderIsFrozen() {
+        String po = newPurchaseOrder(supplier.getId(), warehouse, List.of(itemRequest(product, 5)));
+        receive(po);
+        assertThatThrownBy(() -> addItem(po, newProduct(), 1)).isInstanceOf(InvalidStateException.class);
     }
 
     @Test
-    @DisplayName("Inventory đã xác nhận nhưng giao dịch cuối rollback: retry gửi lại đúng phiếu đã lưu")
-    void failedConfirmationKeepsCommittedReceiptForRetry() {
-        String id = newPurchaseOrder(supplier.getId(), warehouse, List.of(itemRequest(product, 5)));
-        AuthenticatedUser receiver = new AuthenticatedUser(SEED_USER_ID, SEED_USERNAME, "ADMIN");
-        doAnswer(call -> {
-            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
-            return null;
-        }).when(inventory).receive(any());
-        // Mapping runs after the acknowledgement, before the final Purchasing transaction commits.
-        doThrow(new IllegalStateException("confirmation failed")).doCallRealMethod()
-                .when(mapper).toResponse(any(PurchaseOrderEntity.class));
-
-        assertThatThrownBy(() -> receive(id)).hasMessage("confirmation failed");
-        assertThat(status(id)).isEqualTo("RECEIVING");
-        purchaseOrderService.retryReceipt(id, receiver);
-
-        assertThat(status(id)).isEqualTo("RECEIVED");
-        assertThatThrownBy(() -> purchaseOrderService.retryReceipt(id, receiver))
-                .isInstanceOf(InvalidStateException.class);
-        ArgumentCaptor<InboundReceipt> sent = ArgumentCaptor.forClass(InboundReceipt.class);
-        verify(inventory, times(2)).receive(sent.capture());
-        assertThat(sent.getAllValues().get(1)).isEqualTo(sent.getAllValues().get(0));
-    }
-
-    @Test
-    @DisplayName("Hai worker và một người cùng gửi lại 1 PO: worker chỉ gửi 1 lần, PO được nhận đúng 1 lần")
-    void workersAndManualRetryOnTheSameOrder() {
-        String id = newPurchaseOrder(supplier.getId(), warehouse, List.of(itemRequest(product, 5)));
-        AuthenticatedUser receiver = new AuthenticatedUser(SEED_USER_ID, SEED_USERNAME, "ADMIN");
-        AtomicInteger calls = new AtomicInteger();
-        doAnswer(call -> {
-            if (calls.incrementAndGet() == 1) throw new AppException(HttpStatus.SERVICE_UNAVAILABLE, "lost ACK");
-            Thread.sleep(500);
-            return null;
-        }).when(inventory).receive(argThat(receipt -> receipt != null && receipt.orderId().equals(id)));
-        assertThatThrownBy(() -> receive(id)).hasMessage("lost ACK");
+    @DisplayName("Quá hạn, 6 lần bấm gửi lại cùng lúc: chỉ thêm đúng 1 message")
+    void manyRetriesSendOneMessage() {
+        String po = newPurchaseOrder(supplier.getId(), warehouse, List.of(itemRequest(product, 5)));
+        receive(po);
         transactionTemplate.executeWithoutResult(tx ->
-                purchaseOrderRepository.findByIdForUpdate(id).orElseThrow().setNextRetryAt(LocalDateTime.now().minusSeconds(1)));
+                purchaseOrderRepository.findByIdForUpdate(po).orElseThrow().setReceiptDueAt(null));
+        AuthenticatedUser receiver = new AuthenticatedUser(SEED_USER_ID, SEED_USERNAME, "ADMIN");
 
-        List<Throwable> workers = outcomes(runTogether(List.of(
-                purchaseOrderService::retryDueReceipts, purchaseOrderService::retryDueReceipts,
-                () -> {
-                    try {
-                        purchaseOrderService.retryReceipt(id, receiver);
-                    } catch (InvalidStateException alreadyReceived) {
-                        // 409 when a worker confirms first
-                    }
-                })));
+        List<Throwable> results = outcomes(runTogether(6, () -> receiptService.retry(po, receiver)));
 
-        assertThat(workers).containsOnlyNulls();
-        assertThat(status(id)).isEqualTo("RECEIVED");
-        assertThat(purchaseOrderService.findPurchaseOrderById(id).getRetryCount()).isLessThanOrEqualTo(1);
-        // First request, at most one worker, at most one manual retry
-        assertThat(calls.get()).isBetween(2, 3);
+        assertThat(successCount(results)).isEqualTo(1);
+        assertThat(requestedReceipts(po)).hasSize(2);
+    }
+
+    // ---------- Outbox và inbox ----------
+
+    @Test
+    @DisplayName("Hai instance quét outbox cùng lúc: mỗi message chỉ được gửi 1 lần")
+    void twoInstancesSendEachMessageOnce() {
+        transactionTemplate.executeWithoutResult(tx -> messages.deleteAllInBatch());
+        AtomicInteger sent = new AtomicInteger();
+        transactionTemplate.executeWithoutResult(tx -> IntStream.range(0, 20)
+                .forEach(i -> messages.save(new OutboxMessageEntity("test.created", "{}"))));
+        doAnswer(call -> {
+            sent.incrementAndGet();
+            Thread.sleep(20);
+            call.<CorrelationData>getArgument(3).getFuture().complete(new CorrelationData.Confirm(true, null));
+            return null;
+        }).when(rabbit).send(any(), eq("test.created"), any(Message.class), any(CorrelationData.class));
+
+        assertThat(outcomes(runTogether(3, outbox::sendDue))).containsOnlyNulls();
+
+        assertThat(sent.get()).isEqualTo(20);
+        assertThat(messages.findAll()).filteredOn(message -> message.getType().equals("test.created"))
+                .allMatch(message -> message.getSentAt() != null);
+    }
+
+    @Test
+    @DisplayName("Cùng một message tới 2 consumer cùng lúc: cái thứ hai chờ, rồi bỏ qua; cái đầu rollback thì cái thứ hai chạy")
+    void duplicateMessageWaitsForTheFirst() {
+        AtomicInteger runs = new AtomicInteger();
+        Message message = message();
+        HeldTransaction first = holdTransaction(() -> inbox.process(message, Object.class, body -> runs.incrementAndGet()));
+        Future<Void> second = async(() -> inbox.process(message, Object.class, body -> runs.incrementAndGet()));
+        assertBlocked(second);
+        assertThat(first.commit()).isNull();
+        assertThat(outcome(second)).isNull();
+        assertThat(runs.get()).isEqualTo(1);
+
+        Message rolledBack = message();
+        CountDownLatch started = new CountDownLatch(1);
+        Future<Void> failing = async(() -> inbox.process(rolledBack, Object.class, body -> {
+            started.countDown();
+            sleep();
+            throw new IllegalStateException("rolled back");
+        }));
+        Future<Void> next = async(() -> {
+            started.await();
+            inbox.process(rolledBack, Object.class, body -> runs.incrementAndGet());
+            return null;
+        });
+        assertThat(outcome(failing)).hasMessage("rolled back");
+        assertThat(outcome(next)).isNull();
+        assertThat(runs.get()).isEqualTo(2);
+    }
+
+    private static void sleep() {
+        try {
+            Thread.sleep(700);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private static Message message() {
+        Message message = MessageBuilder.withBody("{}".getBytes()).setMessageId(UUID.randomUUID().toString()).build();
+        message.getMessageProperties().setConsumerQueue("test");
+        return message;
     }
 
     // ---------- Add item (lock PO + check trùng product) ----------
@@ -202,8 +224,7 @@ class PurchaseOrderConcurrencyTest extends ConcurrencyTestSupport {
         assertThat(adding.commit()).isNull();
         assertThat(outcome(receiving)).isNull();
 
-        verify(inventory).receive(argThat(receipt ->
-                receipt.items().size() == 2 && receipt.items().stream()
-                        .anyMatch(item -> item.productId().equals(another) && item.quantity() == 7)));
+        assertThat(requestedReceipts(po)).singleElement().satisfies(receipt -> assertThat(receipt.items()).hasSize(2)
+                .anyMatch(item -> item.productId().equals(another) && item.quantity() == 7));
     }
 }

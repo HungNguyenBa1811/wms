@@ -94,7 +94,7 @@ export function DashboardPage() {
           viewAll={receivingPath}
           panel={data.receiving}
           name={t('fields.supplierAndOrder')}
-          columns={[{ label: t('dashboard.nextRetry') }, { label: t('dashboard.lastError') }]}
+          columns={[{ label: t('dashboard.answer') }, { label: t('dashboard.lastError') }]}
           empty={t('dashboard.unconfirmedEmpty')}
           itemOf={(order) => ({
             id: order.id,
@@ -102,7 +102,7 @@ export function DashboardPage() {
             note: order.id,
             to: orderPath(order.id),
             cells: [
-              order.nextRetryAt ? formatDateTime(order.nextRetryAt) : t('dashboard.needsAdmin'),
+              order.receiptOverdue ? t('dashboard.needsAdmin') : t('orders.awaiting'),
               order.lastError ?? '—',
             ],
           })}

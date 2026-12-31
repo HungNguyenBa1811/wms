@@ -40,8 +40,7 @@ class InventoryConcurrencyTest extends ConcurrencyTestSupport {
         assertThat(inventoryQuantity(warehouse.getId(), product)).isEqualTo(5);
         assertThat(stockMovementCount(warehouse.getId(), product)).isEqualTo(1);
         assertLotsMatchInventory(warehouse.getId(), product);
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> receive(id, "OTHER", null))
-                .isInstanceOf(InvalidStateException.class);
+        assertThat(inbound.receive(receipt(id, "OTHER", null))).isEqualTo(receipt(id, "LOT-" + id, null));
         assertThat(inventoryQuantity(warehouse.getId(), product)).isEqualTo(5);
     }
 
@@ -245,11 +244,11 @@ class InventoryConcurrencyTest extends ConcurrencyTestSupport {
     void postedCheckWaitsForAReceiptInProgress() {
         String order = newReceipt(product, 5);
         var receipt = receipt(order, "LOT-" + order, null);
-        assertThat(inbound.isPosted(receipt)).isFalse();
+        assertThat(inbound.findByOrderId(order).isPresent()).isFalse();
 
         HeldTransaction posting = holdTransaction(() -> receive(order));
         AtomicBoolean posted = new AtomicBoolean();
-        Future<Void> check = async(() -> posted.set(inbound.isPosted(receipt)));
+        Future<Void> check = async(() -> posted.set(inbound.findByOrderId(order).isPresent()));
 
         assertBlocked(check);
         assertThat(posting.commit()).isNull();

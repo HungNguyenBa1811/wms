@@ -7,7 +7,7 @@ Người dùng bấm hai lần, hoặc mạng mất phản hồi rồi gửi l�
 | Tạo đơn, tạo nhà cung cấp | Header `Idempotency-Key` và bảng `create_requests` | Trả lại bản ghi đã tạo |
 | Tạo danh mục, sản phẩm, kho, tài khoản | Khóa `UNIQUE` trên tên, mã, username hoặc email | 409 |
 | Thêm item vào đơn | Khóa dòng đơn, mỗi sản phẩm chỉ có một dòng | 400 |
-| Nhận hàng | Khóa chính `inventory_receipts.order_id` | Kho chỉ cộng một lần, xem [nhận hàng](receive-po.md) |
+| Nhận hàng | Khóa dòng đơn ở Purchasing, `processed_messages` và khóa chính `inventory_receipts.order_id` ở Inventory | Kho chỉ cộng một lần, xem [nhận hàng](receive-po.md) |
 | Tạo báo cáo ngày | Khóa `UNIQUE` theo ngày, kho và sản phẩm | Tạo lại từ đầu. Đang có lượt khác chạy thì có thể trả 409 |
 | Sửa dữ liệu nền | Không cần, gửi lại vẫn ra cùng dữ liệu | 200 |
 | Xóa | Bản ghi đã xóa mềm | 404 |

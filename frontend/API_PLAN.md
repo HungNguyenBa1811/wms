@@ -10,7 +10,7 @@ The frontend and the target backend are both on `master`. A backend older than `
 | --- | --- | --- |
 | Account creation | Public registration | Only admins can create staff accounts |
 | Password | No change endpoint | Authenticated users can change their own password |
-| Receiving | Manual retry | Automatic retries, manual retry, admin reconciliation and retry metadata |
+| Receiving | Manual retry | Asynchronous receiving, manual retry, admin reconciliation and `receiptOverdue` |
 | Lot numbers | Older handling | Server trims and uppercases lot numbers |
 
 Use the [gateway routes](../api-gateway/src/main/resources/application.yaml), service controllers, request and response DTOs, security rules and service tests at the target revision as the contract. Compare the [Postman collection](../postman/wms.postman_collection.json) and [receipt flow](../docs/receive-po.md) at that same revision before running scenarios. Relative links open the current checkout.
@@ -104,17 +104,17 @@ Keep calendar dates as YYYY-MM-DD in requests. The expiry cutoff is exclusive. U
 
 | Gateway operation | Access | Request |
 | --- | --- | --- |
-| `POST /api/purchase-orders/{id}/receive` | Staff or admin | Wired. Send items with productId, lotNumber and optional expiryDate for every order line exactly once. |
-| `POST /api/purchase-orders/{id}/receive/retry` | Original receiver | Wired. No body. Resend the stored receipt. |
-| `POST /api/purchase-orders/{id}/receive/reconcile` | Admin | Wired. No body. Check the unresolved receipt against inventory after automatic attempts stop. |
+| `POST /api/purchase-orders/{id}/receive` | Staff or admin | Wired. Send items with productId, lotNumber and optional expiryDate for every order line exactly once. Answers 202 with the order in RECEIVING. |
+| `POST /api/purchase-orders/{id}/receive/retry` | Original receiver | Wired. No body. Resend the stored receipt once it is overdue. Answers 202. |
+| `POST /api/purchase-orders/{id}/receive/reconcile` | Admin | Wired. No body. Check an overdue receipt against inventory. |
 
-Use the order detail response as the source of truth. Include retryCount, nextRetryAt and lastError in the target type. After a timeout, unexpected response or conflict, reload the detail before allowing another submission. If the read fails, the error page replaces the form and **Try again** checks the state, so no write is possible until the outcome is known.
+Use the order detail response as the source of truth. Include receiptOverdue and lastError in the target type. After a timeout, unexpected response or conflict, reload the detail before allowing another submission. If the read fails, the error page replaces the form and **Try again** checks the state, so no write is possible until the outcome is known.
 
 | Server state | Available actions |
 | --- | --- |
-| PENDING | Add a product or receive the complete order. Require a nonblank lot number of at most 100 characters. Reject past expiry dates. Quantities and the receiver come from the server. Allow correction after a confirmed lot expiry mismatch. |
-| RECEIVING | Lock line and lot edits. Show the error and retry schedule. Refresh while the page is visible and stop on a terminal state. Explain that only the original receiver can retry. The pending receiver ID is absent from the response, so handle the server's 409 if another user tries. |
-| RECEIVING with nextRetryAt explicitly null | Also offer admin reconciliation. Explain that it can confirm the receipt or reopen the order. Missing retry fields on an older backend do not imply eligibility. |
+| PENDING | Add a product or receive the complete order. Require a nonblank lot number of at most 100 characters. Reject past expiry dates. Quantities and the receiver come from the server. After a rejected receipt, show lastError and allow a correction. |
+| RECEIVING | Lock line and lot edits. Say that inventory has not answered yet. Refresh while the page is visible and stop on a terminal state. Explain that only the original receiver can retry. The pending receiver ID is absent from the response, so handle the server's 409 if another user tries. |
+| RECEIVING with receiptOverdue | Offer sending again and admin reconciliation. Explain that reconciling can confirm the receipt or reopen the order. |
 | RECEIVED | Show receivedBy and receivedAt. Disable receipt actions and refresh balances, lots and movements. |
 
 **Acceptance.** Test normal receiving, double clicks, a lost response after inventory has posted, a lot expiry conflict, another user's retry, automatic recovery and both reconciliation outcomes. Verify one stock increase per order. If a late delivery is suspected after reopening, check movements before submitting different lots.

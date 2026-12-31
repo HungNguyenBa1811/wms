@@ -1,6 +1,6 @@
 # Kiến trúc WMS
 
-WMS có bốn service nghiệp vụ đứng sau API Gateway. Mỗi service sở hữu một schema MySQL riêng và chỉ đọc schema của mình. Cần dữ liệu của service khác thì gọi API nội bộ.
+WMS có bốn service nghiệp vụ đứng sau API Gateway. Mỗi service sở hữu một schema MySQL riêng và chỉ đọc schema của mình. Cần dữ liệu của service khác để trả lời ngay thì gọi API nội bộ, cần service khác làm một việc thì gửi message qua RabbitMQ.
 
 ```text
 Trình duyệt -> Gateway -> Identity    (tài khoản, ký JWT)
@@ -16,7 +16,7 @@ Trình duyệt -> Gateway -> Identity    (tài khoản, ký JWT)
 | Purchasing | `wms_purchasing` | `suppliers`, `purchase_orders`, `purchase_order_items`, `order_references`, `create_requests` |
 | Inventory | `wms_inventory` | `warehouses`, `inventory`, `stock_movements`, `inventory_receipts`, `daily_inbound_reports` |
 
-Purchasing và Inventory còn có các bảng `QRTZ_*` của Quartz. Xem [sơ đồ DB](db/schema-current.dbml) để biết cột, khóa và index. Cổng và cách chạy nằm trong [README](../README.md).
+Purchasing và Inventory còn có `outbox_messages`, `processed_messages` và các bảng `QRTZ_*` của Quartz. Xem [sơ đồ DB](db/schema-current.dbml) để biết cột, khóa và index. Cổng và cách chạy nằm trong [README](../README.md).
 
 ## Gọi giữa các service
 
@@ -25,13 +25,34 @@ Purchasing và Inventory còn có các bảng `QRTZ_*` của Quartz. Xem [sơ đ
 | Bên gọi | Bên nhận | Để làm gì |
 |---|---|---|
 | Purchasing | Catalog | Kiểm tra sản phẩm còn hoạt động khi tạo đơn hoặc thêm item |
-| Purchasing | Inventory | Kiểm tra kho, gửi phiếu nhận hàng, hỏi phiếu đã ghi chưa |
+| Purchasing | Inventory | Kiểm tra kho khi tạo đơn, hỏi phiếu đã ghi chưa khi đối soát |
 | Catalog | Purchasing, rồi Inventory | Trước khi xóa sản phẩm: còn đơn mở, còn tồn không |
 | Inventory | Purchasing | Trước khi xóa kho: còn đơn mở không |
 
 - Gateway không có route tới `/internal/**`.
-- Lệnh cộng kho `POST /internal/receipts` dùng khóa riêng `wms.receipt-key` thay cho JWT, vì job nền không có người dùng đăng nhập.
+- `GET /internal/receipts/{orderId}` chỉ dành cho `ADMIN`.
 - Các ID của service khác chỉ lưu dạng chuỗi, không có khóa ngoại xuyên schema.
+
+## Gửi việc cho service khác qua RabbitMQ
+
+Phần dùng chung nằm trong [common-messaging](../libs/common-messaging/src/main/java/com/hung/wms/common/messaging). Service nào thêm thư viện này đều có sẵn outbox, inbox, gửi lại và hàng đợi lỗi, nên các luồng mới xử lý giống nhau.
+
+| Message | Bên gửi | Bên nhận |
+|---|---|---|
+| `receipt.requested` | Purchasing | Inventory |
+| `receipt.posted`, `receipt.rejected` | Inventory | Purchasing |
+
+Thêm một luồng mới cần ba việc:
+
+1. Bên gửi gọi `outbox.add("order.cancelled", payload)` trong transaction nghiệp vụ. Gọi ngoài transaction thì báo lỗi ngay.
+2. Bên nhận khai báo hàng đợi bằng `MessageQueues.forType("inventory.order-cancelled", "order.cancelled")`.
+3. Bên nhận viết một hàm `@RabbitListener` và làm việc trong `inbox.process(message, Payload.class, payload -> ...)`. Message trùng bị bỏ qua, exception thì rollback và thử lại.
+
+- Outbox bảo đảm message được gửi ít nhất một lần. Thứ tự giữa các message không được bảo đảm.
+- Bên nhận thử lại 8 lần trong khoảng 5 phút, sau đó message vào `wms.dead-letters`.
+- Message đã gửi và lịch sử chống trùng được giữ 30 ngày rồi xóa lúc 3 giờ 30 sáng.
+- Service nhận tin message vì chỉ tài khoản RabbitMQ của hệ thống gửi được. Người thực hiện nằm trong nội dung message, do Purchasing lấy từ JWT.
+- Cấu hình nằm ở [messaging.yaml](../libs/common-messaging/src/main/resources/messaging.yaml). Luồng nhận hàng cụ thể nằm trong [receive-po.md](receive-po.md).
 
 ## Tạo đơn trong lúc người khác xóa sản phẩm hoặc kho
 
@@ -70,3 +91,4 @@ Hệ thống ban đầu là một ứng dụng dùng chung schema `wms`. Các nh
 | 24-25/12/2026 | Thêm Eureka, báo cáo ngày và tự gửi lại phiếu bằng Quartz |
 | 26-28/12/2026 | Thêm báo cáo, hai ngôn ngữ và giao diện web |
 | 29-31/12/2026 | Chống tạo trùng khi gửi lại request |
+| 31/12/2026 | Nhận hàng qua RabbitMQ với outbox và inbox, bỏ job gửi lại phiếu |

@@ -1,0 +1,29 @@
+# RabbitMQ on this machine by default (guest / guest), Docker sets SPRING_RABBITMQ_*
+spring:
+  rabbitmq:
+    host: localhost
+    connection-timeout: 3s
+    # The outbox marks a message as sent only after the broker has stored it in a queue
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        concurrency: 2
+        prefetch: 1
+        missing-queues-fatal: false
+        # Waits 1, 3, 9, 27, 60, 60, 60 and 60 seconds, then the message goes to wms.dead-letters
+        retry:
+          enabled: true
+          initial-interval: 1s
+          multiplier: 3
+          max-interval: 1m
+          max-retries: 8
+
+wms:
+  messaging:
+    # Only finds messages that could not be sent right after their transaction
+    scan-cron: "0/10 * * * * ?"
+    cleanup-cron: "0 30 3 * * ?"
+    keep: 30d

@@ -34,7 +34,7 @@ export function PurchaseOrderPage() {
           </LinkButton>
         )}
       </div>
-      <ReceiptNotice order={order} />
+      <ReceiptNotice order={order} names={names} />
       <DetailList>
         <Detail label={t('orders.id')}>{order.id}</Detail>
         <Detail label={t('fields.supplierId')}>

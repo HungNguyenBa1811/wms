@@ -1,7 +1,7 @@
 import { redirect, replace } from 'react-router'
 import { loadNames, lookupLabels, products, supplierFilter, suppliers, warehouseFilter, warehouses } from '~/modules/catalog'
-import { api, ApiError, loadPage } from '~/shared/api'
-import { formatDate, localDay } from '~/shared/format'
+import { api, loadPage } from '~/shared/api'
+import { localDay } from '~/shared/format'
 import { checkAmount, fieldFailure, requestKeyHeader, toFormFailure, type FormFailure, type SaveResult } from '~/shared/forms'
 import { t, type FieldName } from '~/shared/i18n'
 import { checkLines, lineField, readLines, toLinesFailure, type Line } from './lines'
@@ -88,7 +88,7 @@ export async function receiveOrder(id: string, request: Request): Promise<FormFa
   try {
     await post(`/${encodeURIComponent(id)}/receive`, { items }, request)
   } catch (error) {
-    return expiryMismatch(error) ?? toLinesFailure(error, lines, t('orders.receiveUnknown'))
+    return toLinesFailure(error, lines, t('orders.receiveUnknown'))
   }
   // Going back should not reopen the form of a received order
   return replace(orderPath(id) + new URL(request.url).search)
@@ -99,6 +99,7 @@ export async function settleReceipt(id: string, request: Request): Promise<SaveR
   const path = `/${encodeURIComponent(id)}/receive/${reconcile ? 'reconcile' : 'retry'}`
   try {
     const order = await post(path, undefined, request)
+    if (order.status === 'RECEIVING') return {}
     return { saved: order.status === 'RECEIVED' ? t('orders.receiptConfirmed') : t('orders.receiptReopened') }
   } catch (error) {
     return { failure: toFormFailure(error) }
@@ -154,14 +155,4 @@ function checkLot({ valueOf }: Line) {
         : undefined,
     expiryDate: expiryDate && expiryDate < localDay() ? t('orders.expiryPast') : undefined,
   }
-}
-
-function expiryMismatch(error: unknown) {
-  if (!(error instanceof ApiError) || error.code !== 'LOT_EXPIRY_MISMATCH') return undefined
-  const { productId, existingExpiryDate } = (error.data ?? {}) as { productId?: string; existingExpiryDate?: string | null }
-  if (!productId || existingExpiryDate === undefined) return undefined
-  const reason = existingExpiryDate
-    ? t('orders.lotExpires', { date: formatDate(existingExpiryDate) })
-    : t('orders.lotWithoutExpiry')
-  return fieldFailure({ [lineField(productId, 'expiryDate')]: reason })
 }

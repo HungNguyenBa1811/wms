@@ -2741,8 +2741,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('is received', () => pm.expect(pm.response.json().status).to.eql('RECEIVED'));"
+                  "pm.test('status is 202', () => pm.response.to.have.status(202));",
+                  "pm.test('waits for inventory', () => pm.expect(pm.response.json().status).to.eql('RECEIVING'));"
                 ]
               }
             }
@@ -2760,6 +2760,34 @@
               "mode": "raw",
               "raw": "{\n  \"items\": [\n    { \"productId\": \"{{seededProductId}}\", \"lotNumber\": \"{{lotNumber}}\", \"expiryDate\": \"{{lotExpiry}}\" },\n    { \"productId\": \"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb\", \"lotNumber\": \"{{lotNumber}}-B\" }\n  ]\n}"
             }
+          }
+        },
+        {
+          "name": "Purchase order becomes RECEIVED",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Inventory answers through RabbitMQ, so ask again until the order has left RECEIVING",
+                  "const order = pm.response.json();",
+                  "const tries = Number(pm.collectionVariables.get('receiptTries') || 0);",
+                  "if (order.status === 'RECEIVING' && tries < 60) {",
+                  "  pm.collectionVariables.set('receiptTries', tries + 1);",
+                  "  pm.execution.setNextRequest(pm.info.requestName);",
+                  "  setTimeout(() => {}, 500);",
+                  "} else {",
+                  "  pm.collectionVariables.unset('receiptTries');",
+                  "  pm.test('is received', () => pm.expect(order.status).to.eql('RECEIVED'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/purchase-orders/{{purchaseOrderId}}"
           }
         },
         {
@@ -2972,7 +3000,7 @@
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
                   "const total = pm.response.json().content[0].quantity;",
                   "pm.sendRequest({",
-                  "  url: pm.collectionVariables.get('baseUrl') + '/api/inventory-lots?warehouseId=' + pm.collectionVariables.get('warehouseId')",
+                  "  url: pm.variables.get('baseUrl') + '/api/inventory-lots?warehouseId=' + pm.collectionVariables.get('warehouseId')",
                   "    + '&productId=' + pm.collectionVariables.get('seededProductId') + '&size=1000',",
                   "  header: { Authorization: 'Bearer ' + pm.collectionVariables.get('accessToken') }",
                   "}, (err, res) => {",
@@ -3089,20 +3117,15 @@
           }
         },
         {
-          "name": "Receive second PO - same lot, other expiry date -> 409",
+          "name": "Receive second PO - same lot, other expiry date -> accepted, then rejected by inventory",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 409', () => pm.response.to.have.status(409));",
-                  "pm.test('data carries both expiry dates', () => {",
-                  "  const body = pm.response.json();",
-                  "  pm.expect(body.data.lotNumber).to.eql(pm.collectionVariables.get('lotNumber'));",
-                  "  pm.expect(body.data.existingExpiryDate).to.eql(pm.collectionVariables.get('lotExpiry'));",
-                  "  pm.expect(body.data.receivedExpiryDate).to.eql(pm.collectionVariables.get('lotOtherExpiry'));",
-                  "});"
+                  "pm.test('status is 202', () => pm.response.to.have.status(202));",
+                  "pm.test('waits for inventory', () => pm.expect(pm.response.json().status).to.eql('RECEIVING'));"
                 ]
               }
             }
@@ -3123,6 +3146,38 @@
           }
         },
         {
+          "name": "Second PO is PENDING again with the reason",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Inventory answers through RabbitMQ, so ask again until the order has left RECEIVING",
+                  "const order = pm.response.json();",
+                  "const tries = Number(pm.collectionVariables.get('receiptTries') || 0);",
+                  "if (order.status === 'RECEIVING' && tries < 60) {",
+                  "  pm.collectionVariables.set('receiptTries', tries + 1);",
+                  "  pm.execution.setNextRequest(pm.info.requestName);",
+                  "  setTimeout(() => {}, 500);",
+                  "} else {",
+                  "  pm.collectionVariables.unset('receiptTries');",
+                  "  pm.test('is pending again', () => pm.expect(order.status).to.eql('PENDING'));",
+                  "  pm.test('the reason names the expiry date in stock', () => {",
+                  "    pm.expect(order.lastError).to.include(pm.collectionVariables.get('lotNumber'));",
+                  "    pm.expect(order.lastError).to.include(pm.collectionVariables.get('lotExpiry'));",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/purchase-orders/{{purchaseOrderId2}}"
+          }
+        },
+        {
           "name": "Receive second PO - same lot, same expiry date -> merged into the lot even when typed in lower case",
           "event": [
             {
@@ -3130,8 +3185,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('status is 200 (the 409 rolled back, PO was still PENDING)', () => pm.response.to.have.status(200));",
-                  "pm.test('is received', () => pm.expect(pm.response.json().status).to.eql('RECEIVED'));"
+                  "pm.test('status is 202', () => pm.response.to.have.status(202));",
+                  "pm.test('waits for inventory', () => pm.expect(pm.response.json().status).to.eql('RECEIVING'));"
                 ]
               }
             }
@@ -3149,6 +3204,35 @@
               "mode": "raw",
               "raw": "{\n  \"items\": [\n    { \"productId\": \"{{seededProductId}}\", \"lotNumber\": \"{{typedLotNumber}}\", \"expiryDate\": \"{{lotExpiry}}\" }\n  ]\n}"
             }
+          }
+        },
+        {
+          "name": "Second PO becomes RECEIVED",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Inventory answers through RabbitMQ, so ask again until the order has left RECEIVING",
+                  "const order = pm.response.json();",
+                  "const tries = Number(pm.collectionVariables.get('receiptTries') || 0);",
+                  "if (order.status === 'RECEIVING' && tries < 60) {",
+                  "  pm.collectionVariables.set('receiptTries', tries + 1);",
+                  "  pm.execution.setNextRequest(pm.info.requestName);",
+                  "  setTimeout(() => {}, 500);",
+                  "} else {",
+                  "  pm.collectionVariables.unset('receiptTries');",
+                  "  pm.test('is received', () => pm.expect(order.status).to.eql('RECEIVED'));",
+                  "  pm.test('the old reason is gone', () => pm.expect(order.lastError).to.eql(null));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/purchase-orders/{{purchaseOrderId2}}"
           }
         },
         {
@@ -3698,7 +3782,7 @@
           "const saved = pm.collectionVariables.get('accessToken');",
           "if (pm.request.url.getPath() !== '/api/auth/login' && (!saved || tokenExpired(saved))) {",
           "  pm.sendRequest({",
-          "    url: pm.collectionVariables.get('baseUrl') + '/api/auth/login',",
+          "    url: pm.variables.get('baseUrl') + '/api/auth/login',",
           "    method: 'POST',",
           "    header: { 'Content-Type': 'application/json' },",
           "    body: { mode: 'raw', raw: JSON.stringify({",

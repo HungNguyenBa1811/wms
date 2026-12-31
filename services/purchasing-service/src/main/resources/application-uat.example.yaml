@@ -26,7 +26,3 @@ logging:
 jwt:
   # Base64 of at least 64 random bytes. Generate with: openssl rand -base64 64
   secret: <base64-secret>
-
-wms:
-  # Private key shared only by purchasing and inventory-service. Generate with openssl rand -hex 32.
-  receipt-key: <receipt-key>

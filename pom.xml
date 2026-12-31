@@ -19,6 +19,7 @@
     <modules>
         <module>libs/common-web</module>
         <module>libs/common-jpa</module>
+        <module>libs/common-messaging</module>
         <module>services/identity-service</module>
         <module>services/catalog-service</module>
         <module>services/inventory-service</module>
@@ -49,6 +50,11 @@
             <dependency>
                 <groupId>com.hung</groupId>
                 <artifactId>common-jpa</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.hung</groupId>
+                <artifactId>common-messaging</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

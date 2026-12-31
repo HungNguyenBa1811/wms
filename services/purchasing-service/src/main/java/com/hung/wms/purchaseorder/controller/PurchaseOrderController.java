@@ -8,6 +8,7 @@ import com.hung.wms.purchaseorder.dto.request.PurchaseOrderRequest;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderSearchRequest;
 import com.hung.wms.purchaseorder.dto.request.ReceivePurchaseOrderRequest;
 import com.hung.wms.purchaseorder.dto.response.PurchaseOrderResponse;
+import com.hung.wms.purchaseorder.service.PurchaseOrderReceiptService;
 import com.hung.wms.purchaseorder.service.PurchaseOrderService;
 import jakarta.validation.Valid;
 import java.util.UUID;
@@ -25,6 +26,9 @@ import org.springframework.web.bind.annotation.*;
 public class PurchaseOrderController {
     @Autowired
     private PurchaseOrderService purchaseOrderService;
+
+    @Autowired
+    private PurchaseOrderReceiptService receiptService;
 
     @GetMapping
     public ResponseEntity<PageResponse<PurchaseOrderResponse>> getPurchaseOrder(
@@ -59,18 +63,19 @@ public class PurchaseOrderController {
     public ResponseEntity<PurchaseOrderResponse> receivePurchaseOrder(@PathVariable String id,
                                                                       @Valid @RequestBody ReceivePurchaseOrderRequest request,
                                                                       @AuthenticationPrincipal AuthenticatedUser user) {
-        PurchaseOrderResponse result = purchaseOrderService.receivePurchaseOrder(
+        PurchaseOrderResponse result = receiptService.receive(
                 new ReceivePurchaseOrderCommand(id, request.getItems(), user));
-        return ResponseEntity.status(HttpStatus.OK).body(result);
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(result);
     }
 
     @PostMapping("/{id}/receive/retry")
+    @ResponseStatus(HttpStatus.ACCEPTED)
     public PurchaseOrderResponse retryReceipt(@PathVariable String id, @AuthenticationPrincipal AuthenticatedUser user) {
-        return purchaseOrderService.retryReceipt(id, user);
+        return receiptService.retry(id, user);
     }
 
     @PostMapping("/{id}/receive/reconcile")
     public PurchaseOrderResponse reconcileReceipt(@PathVariable String id) {
-        return purchaseOrderService.reconcileReceipt(id);
+        return receiptService.reconcile(id);
     }
 }

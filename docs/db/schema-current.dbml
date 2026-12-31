@@ -104,8 +104,7 @@ Table wms_purchasing.purchase_orders {
   supplier_id varchar(255) [not null]
   warehouse_id varchar(255) [not null]
   pending_receipt longtext
-  retry_count int [not null, default: 0]
-  next_retry_at datetime [note: 'null khi RECEIVING: het luot tu gui lai']
+  receipt_due_at datetime [note: 'han cho Inventory tra loi. null khi RECEIVING: can kiem tra']
   last_error text [note: 'JSON gom key message va tham so, dich khi doc']
   status wms_purchasing.purchase_order_status [not null]
   received_at datetime
@@ -156,6 +155,61 @@ Table wms_purchasing.create_requests {
   id varchar(255) [pk, note: 'Idempotency-Key do ben goi cap']
   payload longtext [not null, note: 'noi dung request dau, de so khi gui lai']
   resource_id varchar(255) [note: 'ID ban ghi da tao, khong FK']
+}
+
+// Message cho gui, ghi cung giao dich nghiep vu
+Table wms_purchasing.outbox_messages {
+  id varchar(255) [pk, note: 'cung la ma message gui di']
+  type varchar(100) [not null]
+  payload longtext [not null]
+  created_at datetime [not null]
+  attempts int [not null]
+  next_attempt_at datetime [not null]
+  sent_at datetime [note: 'null: chua gui duoc']
+  last_error text
+
+  indexes {
+    (sent_at, next_attempt_at) [name: 'idx_outbox_due']
+  }
+}
+
+// Message da xu ly, de bo qua khi duoc giao lai
+Table wms_purchasing.processed_messages {
+  message_id varchar(36) [not null]
+  queue varchar(100) [not null]
+  processed_at datetime [not null]
+
+  indexes {
+    (message_id, queue) [pk]
+    processed_at [name: 'idx_processed_at']
+  }
+}
+
+Table wms_inventory.outbox_messages {
+  id varchar(255) [pk, note: 'cung la ma message gui di']
+  type varchar(100) [not null]
+  payload longtext [not null]
+  created_at datetime [not null]
+  attempts int [not null]
+  next_attempt_at datetime [not null]
+  sent_at datetime [note: 'null: chua gui duoc']
+  last_error text
+
+  indexes {
+    (sent_at, next_attempt_at) [name: 'idx_outbox_due']
+  }
+}
+
+// Message da xu ly, de bo qua khi duoc giao lai
+Table wms_inventory.processed_messages {
+  message_id varchar(36) [not null]
+  queue varchar(100) [not null]
+  processed_at datetime [not null]
+
+  indexes {
+    (message_id, queue) [pk]
+    processed_at [name: 'idx_processed_at']
+  }
 }
 
 Table wms_inventory.inventory_receipts {

@@ -29,6 +29,10 @@
             <artifactId>common-web</artifactId>
         </dependency>
         <dependency>
+            <groupId>com.hung</groupId>
+            <artifactId>common-messaging</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>

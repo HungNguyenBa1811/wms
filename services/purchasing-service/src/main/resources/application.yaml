@@ -10,6 +10,7 @@ spring:
       - classpath:database.yaml
       - classpath:i18n.yaml
       - classpath:quartz-cluster.yaml
+      - classpath:messaging.yaml
 
   profiles:
     active: uat
@@ -30,8 +31,6 @@ wms:
   services:
     catalog-url: lb://catalog-service
     inventory-url: lb://inventory-service
-  # A receipt Inventory has not confirmed is sent again after 1, 3, 7, 15 and 31 minutes
-  receipt-retry:
-    scan-cron: "0/30 * * * * ?"
-    first-delay: 1m
-    max-attempts: 5
+  receipt:
+    # Without an answer for this long, the receiver can send the receipt again and an admin can reconcile it
+    answer-timeout: 5m

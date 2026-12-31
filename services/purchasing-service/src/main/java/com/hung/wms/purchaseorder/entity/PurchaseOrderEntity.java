@@ -6,10 +6,11 @@ import com.hung.wms.supplier.entity.SupplierEntity;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import lombok.Getter;
 import lombok.Setter;
-import org.hibernate.annotations.ColumnDefault;
 
 @Getter
 @Setter
@@ -34,13 +35,9 @@ public class PurchaseOrderEntity extends BaseEntity {
     @Column(name = "pending_receipt", columnDefinition = "LONGTEXT")
     private String pendingReceipt;
 
-    @ColumnDefault("0")
-    @Column(name = "retry_count", nullable = false)
-    private int retryCount;
-
-    // Null while RECEIVING: no automatic attempt left, someone has to check the order
-    @Column(name = "next_retry_at")
-    private LocalDateTime nextRetryAt;
+    // Inventory should have answered by then. Null while RECEIVING: it gave up, someone has to check the order
+    @Column(name = "receipt_due_at")
+    private LocalDateTime receiptDueAt;
 
     @Column(name = "last_error", columnDefinition = "TEXT")
     private String lastError;
@@ -61,4 +58,17 @@ public class PurchaseOrderEntity extends BaseEntity {
     @OneToMany(mappedBy = "purchaseOrder", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("lineNumber, createdAt, id")
     private List<PurchaseOrderItemEntity> purchaseOrderItems = new ArrayList<>();
+
+    public boolean isReceiptOverdue() {
+        return status == PurchaseOrderStatus.RECEIVING
+                && (receiptDueAt == null || !receiptDueAt.isAfter(LocalDateTime.now()));
+    }
+
+    // Sent with an error about the state of the order
+    public Map<String, Object> statusData() {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("purchaseOrderId", getId());
+        data.put("status", status);
+        return data;
+    }
 }

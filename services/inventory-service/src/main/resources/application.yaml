@@ -10,6 +10,7 @@ spring:
       - classpath:database.yaml
       - classpath:i18n.yaml
       - classpath:quartz-cluster.yaml
+      - classpath:messaging.yaml
 
   profiles:
     active: uat

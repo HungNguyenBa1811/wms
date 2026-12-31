@@ -2,67 +2,73 @@
 
 Một PO hiện được nhận toàn bộ đúng một lần. Vì thế mã đơn `orderId` cũng là mã phiếu nhận. Nếu sau này cho phép nhận từng phần, mỗi lần nhận cần một mã riêng.
 
-## Vì sao lưu phiếu trước khi gọi Inventory?
+Purchasing giữ đơn, Inventory giữ kho, mỗi bên một DB. Hai bên không gọi nhau khi nhận hàng mà gửi message qua RabbitMQ.
 
-Khi mất kết nối, Purchasing có thể không biết Inventory đã cộng kho hay chưa. Nếu đưa đơn về `PENDING` ngay, người dùng có thể đổi lô rồi gửi một phiếu khác cho chính đơn đã cộng kho.
+```text
+Purchasing                         RabbitMQ                        Inventory
+bấm nhận hàng, trả 202
+đơn thành RECEIVING  -- receipt.requested -->  hàng đợi  -->  cộng kho đúng một lần
+đơn thành RECEIVED   <-- receipt.posted  ---   hàng đợi  <--  đã ghi phiếu
+hoặc về PENDING      <-- receipt.rejected ---  hàng đợi  <--  từ chối, chưa ghi gì
+```
 
-| Cách xử lý | Khi Inventory đã ghi kho nhưng Purchasing gặp lỗi |
+## Các bước
+
+1. [Purchasing](../services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderReceiptServiceImpl.java) khóa đơn, kiểm tra lô, lấy số lượng từ đơn và người nhận từ JWT. Trong cùng transaction, service lưu phiếu, chuyển đơn sang `RECEIVING` và ghi message vào bảng `outbox_messages`. API trả 202 ngay.
+2. Sau khi commit, message được gửi lên RabbitMQ. Gửi lỗi thì message vẫn nằm trong bảng, job `outbox` quét mỗi 10 giây và gửi lại tới khi được.
+3. [Inventory](../services/inventory-service/src/main/java/com/hung/wms/inventory/listener/ReceiptRequestListener.java) nhận message. Phiếu, tồn theo lô, biến động và message trả lời được ghi trong một transaction.
+4. [Purchasing](../services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/listener/ReceiptAnswerListener.java) nhận câu trả lời rồi chuyển đơn sang `RECEIVED`, hoặc về `PENDING` kèm lý do trong `lastError`.
+
+Giữa bước 3 và bước 4, tồn kho mới có thể đã hiện trong khi đơn vẫn ở `RECEIVING`. Giao diện hỏi lại đơn mỗi giây trong 15 giây đầu, sau đó mỗi 10 giây.
+
+## Vì sao cần outbox?
+
+Lưu đơn và gửi message là hai hệ thống khác nhau, không commit chung được. Gửi trước rồi lưu thì có thể gửi mà đơn không đổi. Lưu trước rồi gửi thì service có thể chết ở giữa và message mất luôn.
+
+Outbox biến việc gửi thành một dòng trong DB của chính service. Đơn đổi trạng thái thì chắc chắn có message, đơn rollback thì message cũng mất theo. Nếu service chết sau khi gửi mà chưa kịp đánh dấu, message sẽ được gửi hai lần, nên bên nhận phải chịu được message trùng.
+
+## Vì sao gửi trùng vẫn chỉ cộng kho một lần?
+
+Có hai lớp chặn, mỗi lớp cho một loại trùng.
+
+| Trùng kiểu gì | Chặn ở đâu |
 |---|---|
-| Bọc lời gọi HTTP trong `@Transactional` của Purchasing | Rollback chỉ tác động lên đơn. Kho đã thay đổi và khóa PO còn bị giữ trong lúc chờ mạng. |
-| Lưu phiếu, gọi REST và cho thử lại cùng mã | Purchasing giữ phiếu ở `RECEIVING`. Inventory nhận diện phiếu cũ và trả lại xác nhận. Job tự gửi lại 5 lần, người nhận cũng có thể tự thử lại. |
-| Ghi sự kiện bằng transactional outbox và xử lý bất đồng bộ | Có thể tự gửi lại sau sự cố. Cần tiến trình chuyển sự kiện, cơ chế chống xử lý trùng và theo dõi xác nhận. |
-| Saga có bước bù trừ | Cần thêm nghiệp vụ đảo biến động, kể cả trường hợp hàng đã được sử dụng. Hiện WMS chỉ cần hoàn tất phiếu đã nhận. |
+| Cùng một message được giao lại | Khóa chính `(message_id, queue)` của `processed_messages`. Đã có dòng thì bỏ qua |
+| Hai message khác nhau cho cùng một đơn, ví dụ người nhận bấm gửi lại | Khóa chính `inventory_receipts.order_id`. Phiếu đã có thì không cộng nữa, chỉ trả lời lại bằng phiếu đã ghi |
 
-WMS dùng REST với phiếu đã lưu. Trong khoảng thời gian từ lúc kho ghi thành công đến lúc PO được xác nhận, tồn kho mới có thể đã hiển thị trong khi đơn vẫn ở `RECEIVING`.
+Ví dụ kho có 100 hộp và đơn nhập 10 hộp. Inventory đã ghi thành 110 rồi chết trước khi báo cho RabbitMQ. RabbitMQ giao lại message, Inventory thấy message đã xử lý và bỏ qua, kho vẫn là 110. Câu trả lời đã nằm trong outbox của Inventory nên vẫn được gửi đi.
 
-## Ba giao dịch cục bộ
+Nếu lần đầu rollback thì dòng chống trùng cũng mất theo, nên lần sau cộng kho bình thường.
 
-1. [Purchasing](../services/purchasing-service/src/main/java/com/hung/wms/purchaseorder/service/impl/PurchaseOrderServiceImpl.java) khóa đơn, kiểm tra từng lô, lấy số lượng từ PO và người nhận từ JWT. Service lưu phiếu vào `pending_receipt`, chuyển sang `RECEIVING` rồi commit. Lúc gọi Inventory, Purchasing đã nhả khóa.
-2. [Inventory](../services/inventory-service/src/main/java/com/hung/wms/inventory/service/impl/InboundReceiptServiceImpl.java) nhận `POST /internal/receipts`. Khóa chính `inventory_receipts.order_id` giúp phân biệt phiếu mới và phiếu gửi lại. Phiếu mới, tồn theo lô và biến động được ghi cùng giao dịch. API tính tổng từ các lô trong `inventory` theo kho và sản phẩm. Nếu phiếu đã tồn tại và nội dung khớp, Inventory chỉ xác nhận lại. Nếu nội dung khác, Inventory từ chối.
-3. Purchasing kiểm tra mã xác nhận, khóa lại PO và đối chiếu phiếu. Khi khớp, service ghi người nhận, thời điểm, trạng thái `RECEIVED` và xóa phiếu tạm.
+## Khi có sự cố
 
-## Vì sao gửi lại vẫn chỉ cộng kho một lần?
+| Sự cố | Điều gì xảy ra |
+|---|---|
+| RabbitMQ tắt | Vẫn nhận hàng được, đơn ở `RECEIVING`. Message chờ trong outbox và tự gửi khi RabbitMQ chạy lại |
+| Inventory tắt | Message chờ trong hàng đợi, kể cả khi RabbitMQ khởi động lại |
+| Purchasing chết sau khi lưu | Message còn trong outbox, khởi động lại thì gửi tiếp |
+| Lô trùng số nhưng khác hạn | Inventory rollback và trả lời từ chối, đơn về `PENDING` để sửa |
+| Inventory gặp lỗi lạ, ví dụ DB lỗi | Thử lại 8 lần trong khoảng 5 phút. Vẫn lỗi thì message vào `wms.dead-letters`, đơn được đánh dấu cần kiểm tra |
 
-Ví dụ kho có 100 hộp và đơn nhập 10 hộp. Inventory đã ghi thành 110 hộp nhưng phản hồi bị mất. Khi phiếu được gửi lại:
+## Khi nào người dùng cần làm gì?
 
-1. Inventory thử chèn một dòng `inventory_receipts` với `order_id` của đơn và một `claim_id` mới sinh cho lần gửi này. Nếu `order_id` đã có, dòng cũ được giữ nguyên.
-2. Inventory khóa và đọc lại dòng đó. Nội dung khác phiếu đã lưu thì từ chối.
-3. `claim_id` đọc được khác với mã của lần gửi này, nghĩa là lần trước đã cộng kho. Inventory chỉ xác nhận lại và kho vẫn là 110 hộp.
-
-Nếu lần đầu rollback thì dòng phiếu cũng mất theo, nên lần sau cộng kho bình thường.
-
-## Khi nào thử lại?
-
-Đọc `GET /api/purchase-orders/{id}` qua Gateway sau khi mất kết nối hoặc gặp lỗi.
+`receiptOverdue` trong response của đơn là `true` khi quá 5 phút chưa có câu trả lời, hoặc khi Inventory đã bỏ cuộc. Đổi thời gian này bằng `wms.receipt.answer-timeout`.
 
 | Trạng thái | Thao tác |
 |---|---|
-| `PENDING` | Gửi `POST /api/purchase-orders/{id}/receive` kèm lô. Nếu Inventory xác nhận lô trùng số nhưng khác hạn, giao dịch kho rollback và đơn trở về trạng thái này để sửa. |
-| `RECEIVING` | Khi còn `nextRetryAt`, hệ thống sẽ [tự gửi lại](../README.md#tự-gửi-lại-phiếu-nhận-hàng). Người nhận ban đầu cũng có thể gọi `POST /api/purchase-orders/{id}/receive/retry` với JWT, không cần body. Không được đổi lô hay thêm dòng hàng. Khi `nextRetryAt` là `null`, `ADMIN` gọi `POST /api/purchase-orders/{id}/receive/reconcile` để đưa đơn về `RECEIVED` hoặc `PENDING` theo đúng những gì Inventory đã ghi. |
-| `RECEIVED` | Đơn đã hoàn tất. Gọi nhận tiếp hoặc retry trả 409. |
+| `PENDING` | Nhận hàng. Nếu có `lastError` thì sửa lô theo lý do đó |
+| `RECEIVING`, chưa quá hạn | Chờ. Bấm nhận lại với cùng nội dung thì trả về đơn hiện tại, không gửi thêm. Khác nội dung hoặc khác người thì 409 |
+| `RECEIVING`, quá hạn | Người nhận ban đầu gửi lại bằng `POST .../receive/retry`, hoặc `ADMIN` đối soát bằng `POST .../receive/reconcile` |
+| `RECEIVED` | Đơn đã xong, nhận tiếp trả 409. Nếu có `lastError` thì đọc và kiểm tra lại lô |
 
-Khi kiểm tra khôi phục, khởi động lại không kèm profile `seed`. Profile này tạo lại bảng, xóa cả phiếu đang chờ và lịch sử chống cộng trùng.
+Đối soát hỏi thẳng Inventory qua `GET /internal/receipts/{orderId}`. Đã có phiếu thì đơn thành `RECEIVED`, chưa có thì về `PENDING`.
 
-## Đối soát
+**Phiếu cũ tới muộn.** Đơn có thể đã được đối soát về `PENDING`, hoặc đã nhận lại với lô khác. Kho chỉ ghi phiếu tới trước, và đơn đi theo đúng phiếu mà kho đã ghi. Nếu lô khác với lần gửi sau, `lastError` nhắc người dùng kiểm tra.
 
-Khi hết 5 lượt gửi lại, `ADMIN` gọi đối soát. Purchasing gửi toàn bộ phiếu đang chờ đến `POST /internal/receipts/posted` để Inventory so với phiếu đã ghi.
+## Xem message ở đâu?
 
-| Inventory trả lời | Kết quả |
-|---|---|
-| Đã ghi, nội dung khớp | Đơn thành `RECEIVED` |
-| Chưa có phiếu | Đơn về `PENDING` để nhận lại |
-| Cùng mã đơn, khác nội dung | 409, giữ `RECEIVING` và cần người kiểm tra |
+- Giao diện RabbitMQ ở `http://localhost:15672`. Chạy Docker thì dùng tài khoản `wms` và mật khẩu `RABBITMQ_PASSWORD` trong `.env`, chạy local thì `guest` / `guest`.
+- Message chưa gửi được: `SELECT type, attempts, last_error FROM outbox_messages WHERE sent_at IS NULL`.
+- Message bị bỏ cuộc: hàng đợi `wms.dead-letters`. Sửa nguyên nhân rồi cho người nhận gửi lại từ đơn, không cần chuyển message bằng tay.
 
-Kết quả chỉ phản ánh dữ liệu đã tới Inventory. Nếu nghi còn request cũ trên đường truyền, kiểm tra biến động kho theo đơn trước khi nhận lại với lô khác.
-
-## Thử nhanh trên máy
-
-Lịch mặc định mất khoảng 32 phút mới quá hạn. Thêm các tham số dưới khi chạy Purchasing để rút xuống khoảng 2 phút.
-
-```text
---wms.receipt-retry.first-delay=15s
---wms.receipt-retry.max-attempts=3
---wms.receipt-retry.scan-cron=0/5 * * * * ?
-```
-
-Tắt Inventory rồi nhận hàng thì API trả 503 và đơn ở `RECEIVING`. Bật lại Inventory, đơn tự chuyển sang `RECEIVED` ở lượt gửi kế tiếp. Các bộ test cho luồng này nằm trong [testing.md](testing.md).
+Khi kiểm tra khôi phục, khởi động lại không kèm profile `seed`. Profile này tạo lại bảng, xóa cả phiếu đang chờ và lịch sử chống cộng trùng. Các kịch bản lỗi có script chạy sẵn, xem [testing.md](testing.md).

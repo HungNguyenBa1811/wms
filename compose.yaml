@@ -22,6 +22,11 @@ x-service-env: &service-env
   SPRING_DATASOURCE_USERNAME: wms
   SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?see README.md}
 
+x-broker-env: &broker-env
+  SPRING_RABBITMQ_HOST: rabbitmq
+  SPRING_RABBITMQ_USERNAME: wms
+  SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?see README.md}
+
 x-service-needs: &service-needs
   mysql:
     condition: service_healthy
@@ -44,6 +49,26 @@ services:
       interval: 3s
       timeout: 3s
       retries: 40
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    # The data folder is named after the host
+    hostname: rabbitmq
+    mem_limit: 512m
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      RABBITMQ_DEFAULT_USER: wms
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?see README.md}
+    # Management UI, this machine only
+    ports:
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
 
   discovery-server:
     <<: *app
@@ -74,21 +99,25 @@ services:
     <<: *app
     build: { context: ., args: { MODULE: inventory-service } }
     environment:
-      <<: *service-env
+      <<: [*service-env, *broker-env]
       PORT: 8083
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/wms_inventory?createDatabaseIfNotExist=true&rewriteBatchedStatements=true
-      WMS_RECEIPTKEY: ${RECEIPT_KEY:?see README.md}
-    depends_on: *service-needs
+    depends_on:
+      <<: *service-needs
+      rabbitmq:
+        condition: service_healthy
 
   purchasing-service:
     <<: *app
     build: { context: ., args: { MODULE: purchasing-service } }
     environment:
-      <<: *service-env
+      <<: [*service-env, *broker-env]
       PORT: 8084
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/wms_purchasing?createDatabaseIfNotExist=true&rewriteBatchedStatements=true
-      WMS_RECEIPTKEY: ${RECEIPT_KEY:?see README.md}
-    depends_on: *service-needs
+    depends_on:
+      <<: *service-needs
+      rabbitmq:
+        condition: service_healthy
 
   api-gateway:
     <<: *app
@@ -111,3 +140,4 @@ services:
 
 volumes:
   mysql-data:
+  rabbitmq-data:

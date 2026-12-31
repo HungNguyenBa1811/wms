@@ -9,7 +9,6 @@ import com.hung.wms.inventory.repository.InventoryLotRepository;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
-import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -73,7 +72,7 @@ class InventoryServiceImplTest {
         }
 
         @Test
-        @DisplayName("lô đã có với hạn khác -> InvalidStateException (409), data có cả 2 ngày")
+        @DisplayName("lô đã có với hạn khác -> InvalidStateException kèm hạn đang có trong kho")
         void differentExpiryIsConflict() {
             // given
             LocalDate stored = expiry.minusDays(10);
@@ -83,12 +82,7 @@ class InventoryServiceImplTest {
             // when / then
             assertThatThrownBy(() -> inventoryService.receive(WAREHOUSE_ID, List.of(new LotReceipt(PRODUCT_A, "LOT-A", expiry, 5))))
                     .isInstanceOf(InvalidStateException.class)
-                    .hasMessage("lot.expiryMismatch [LOT-A, product-a]")
-                    .extracting("data").asInstanceOf(InstanceOfAssertFactories.MAP)
-                    .containsEntry("productId", PRODUCT_A)
-                    .containsEntry("lotNumber", "LOT-A")
-                    .containsEntry("existingExpiryDate", stored)
-                    .containsEntry("receivedExpiryDate", expiry);
+                    .hasMessage("lot.expiryMismatch [LOT-A, product-a, " + stored + "]");
         }
 
         @Test
@@ -100,7 +94,8 @@ class InventoryServiceImplTest {
 
             // when / then
             assertThatThrownBy(() -> inventoryService.receive(WAREHOUSE_ID, List.of(new LotReceipt(PRODUCT_A, "LOT-A", expiry, 5))))
-                    .isInstanceOf(InvalidStateException.class);
+                    .isInstanceOf(InvalidStateException.class)
+                    .hasMessage("lot.withoutExpiry [LOT-A, product-a]");
         }
 
         @Test

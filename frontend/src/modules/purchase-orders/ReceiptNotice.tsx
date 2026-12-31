@@ -1,16 +1,31 @@
 import { Form, useActionData, useNavigation } from 'react-router'
 import { isAdmin } from '~/modules/auth'
-import { formatDateTime } from '~/shared/format'
 import type { SaveResult } from '~/shared/forms'
 import { useTranslation } from '~/shared/i18n'
 import { Button } from '~/shared/ui'
 import type { PurchaseOrder } from './types'
 
-export function ReceiptNotice({ order }: { order: PurchaseOrder }) {
+interface Props {
+  order: PurchaseOrder
+  names: Record<string, string>
+}
+
+export function ReceiptNotice({ order, names }: Props) {
   const { t } = useTranslation()
   const { saved, failure } = useActionData<SaveResult<string>>() ?? {}
-  const receiving = order.status === 'RECEIVING'
+  const waiting = order.status === 'RECEIVING' && !order.receiptOverdue
 
+  if (waiting) {
+    return (
+      <div role="status" className="my-6 rounded-lg border bg-muted p-4 text-sm">
+        <p className="m-0 font-medium">
+          <i className="fas fa-spinner fa-pulse mr-2" aria-hidden />
+          {t('orders.awaiting')}
+        </p>
+        <p className="mt-2 mb-0 text-muted-foreground">{t('orders.awaitingNote')}</p>
+      </div>
+    )
+  }
   if (saved) {
     return (
       <p role="status" className="my-6">
@@ -19,31 +34,28 @@ export function ReceiptNotice({ order }: { order: PurchaseOrder }) {
       </p>
     )
   }
-  if (!receiving && !order.lastError) return null
+  if (!order.receiptOverdue && !order.lastError) return null
 
   return (
     <div role="status" className="my-6 rounded-lg border bg-muted p-4 text-sm wrap-anywhere">
       <p className="m-0 font-medium">
         <i className="fas fa-exclamation-triangle mr-2" aria-hidden />
-        {receiving ? t('orders.notConfirmed') : t('orders.notCompleted')}
+        {t(`orders.notice.${order.status}`)}
       </p>
-      {order.lastError && <p className="mt-2 mb-0">{order.lastError}</p>}
-      {receiving && (
+      {order.lastError && <p className="mt-2 mb-0">{withNames(order.lastError, names)}</p>}
+      {order.receiptOverdue && (
         <>
-          <p className="mt-2 mb-0 text-muted-foreground">
-            {order.nextRetryAt
-              ? t('orders.retryDue', { number: order.retryCount + 1, time: formatDateTime(order.nextRetryAt) })
-              : t('orders.retriesStopped', { number: order.retryCount })}
-          </p>
-          {failure && failure.message !== order.lastError && (
-            <p role="alert" className="mt-2 mb-0 text-destructive">{failure.message}</p>
-          )}
-          <SettleReceipt canReconcile={order.nextRetryAt === null && isAdmin()} />
+          {failure && <p role="alert" className="mt-2 mb-0 text-destructive">{failure.message}</p>}
+          <SettleReceipt canReconcile={isAdmin()} />
         </>
       )}
     </div>
   )
 }
+
+/** Inventory only knows the ID of a product */
+const withNames = (message: string, names: Record<string, string>) =>
+  Object.entries(names).reduce((text, [id, name]) => text.replaceAll(id, name), message)
 
 function SettleReceipt({ canReconcile }: { canReconcile: boolean }) {
   const { t } = useTranslation()

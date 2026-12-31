@@ -12,6 +12,7 @@ import com.hung.wms.warehouse.entity.WarehouseEntity;
 import com.hung.wms.warehouse.repository.WarehouseRepository;
 import com.hung.wms.warehouse.service.WarehouseService;
 import com.hung.wms.warehouse.client.OrderUsageClient;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -45,7 +46,8 @@ import static org.assertj.core.api.Assertions.fail;
                 "spring.profiles.active=uat,seed",
                 "spring.jpa.show-sql=false",
                 "spring.quartz.auto-startup=false",
-                "eureka.client.enabled=false"
+                "eureka.client.enabled=false",
+                "spring.rabbitmq.listener.simple.auto-startup=false"
         }
 )
 abstract class ConcurrencyTestSupport {
@@ -60,6 +62,9 @@ abstract class ConcurrencyTestSupport {
 
     @MockitoBean
     protected OrderUsageClient orderUsage;
+
+    @MockitoBean
+    protected RabbitTemplate rabbit;
 
     @Autowired
     protected InboundReceiptService inbound;

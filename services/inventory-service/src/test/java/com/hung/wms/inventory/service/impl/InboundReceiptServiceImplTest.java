@@ -1,6 +1,6 @@
 package com.hung.wms.inventory.service.impl;
 
-import com.hung.wms.common.exception.InvalidStateException;
+import com.hung.wms.common.exception.BadRequestException;
 import com.hung.wms.inventory.dto.internal.InboundReceipt;
 import com.hung.wms.inventory.dto.internal.LotReceipt;
 import com.hung.wms.inventory.entity.InventoryReceiptEntity;
@@ -27,21 +27,27 @@ class InboundReceiptServiceImplTest {
     }
 
     @Test
-    void lateReceiptCannotConfirmAnotherLotForTheSameOrder() {
+    void secondReceiptForAnOrderReturnsTheOneOnRecord() {
         var original = receipt("LOT-1");
-        var replacement = receipt("LOT-2");
         when(receipts.findByIdForUpdate("po-1")).thenReturn(Optional.of(
                 new InventoryReceiptEntity("po-1", json.writeValueAsString(original))));
 
-        assertThatThrownBy(() -> service.isPosted(replacement))
-                .isInstanceOf(InvalidStateException.class);
-        assertThat(service.isPosted(original)).isTrue();
+        assertThat(service.receive(receipt("LOT-2"))).isEqualTo(original);
+        assertThat(service.findByOrderId("po-1")).contains(original);
         verifyNoInteractions(posting);
     }
 
     @Test
+    void duplicateProductIsRefused() {
+        var line = new LotReceipt("p-1", "LOT-1", null, 5);
+        assertThatThrownBy(() -> service.receive(new InboundReceipt("po-1", "w-1", "u-1", "staff", List.of(line, line))))
+                .isInstanceOf(BadRequestException.class);
+        verifyNoInteractions(receipts, posting);
+    }
+
+    @Test
     void missingReceiptIsNotPosted() {
-        assertThat(service.isPosted(receipt("LOT-1"))).isFalse();
+        assertThat(service.findByOrderId("po-1")).isEmpty();
         verifyNoInteractions(posting);
     }
 }

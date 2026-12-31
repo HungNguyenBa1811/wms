@@ -9,15 +9,15 @@ const pending = {
   supplierId: 's1',
   warehouseId: 'w1',
   status: 'PENDING',
-  retryCount: 0,
-  nextRetryAt: null,
+  receiptOverdue: false,
   lastError: null,
   items: [
     { id: 'i1', productId: 'p1', quantity: 10, unitCost: 1.5 },
     { id: 'i2', productId: 'p2', quantity: 5, unitCost: 0 },
   ],
 }
-const receiving = { ...pending, status: 'RECEIVING', nextRetryAt: '2026-12-28T10:01:00' }
+const receiving = { ...pending, status: 'RECEIVING' }
+const overdue = { ...receiving, receiptOverdue: true }
 const received = { ...pending, status: 'RECEIVED' }
 
 async function open(path: string) {
@@ -162,11 +162,11 @@ test.each([
 test('receives every line with its lot, and going back skips the form', async () => {
   const replies: Record<string, Reply> = {
     'GET /purchase-orders/o1': [200, pending],
-    'POST /purchase-orders/o1/receive': [200, received],
+    'POST /purchase-orders/o1/receive': [202, receiving],
   }
   const calls = stubApi(replies)
   const router = await open('/purchase-orders/o1/receive')
-  replies['GET /purchase-orders/o1'] = [200, received]
+  replies['GET /purchase-orders/o1'] = [200, receiving]
   await submit(router, lots)
   expect(posts(calls)[0].body).toEqual({
     items: [
@@ -189,21 +189,6 @@ test('checks lots before sending a receipt', async () => {
     'items[p2].lotNumber': 'Lot number must be at most 100 characters',
   })
   expect(posts(calls)).toEqual([])
-})
-
-test.each([
-  ['2027-02-28', 'This lot is already in stock with expiry date 28 Feb 2027'],
-  [null, 'This lot is already in stock without an expiry date'],
-])('shows the expiry date %s of a lot that is already in stock', async (existingExpiryDate, reason) => {
-  const data = { productId: 'p2', lotNumber: 'LOT-2', existingExpiryDate }
-  stubApi({
-    'GET /purchase-orders/o1': [200, pending],
-    'POST /purchase-orders/o1/receive': [409, { message: 'Different expiry', code: 'LOT_EXPIRY_MISMATCH', data }],
-  })
-  const router = await open('/purchase-orders/o1/receive')
-  await submit(router, lots)
-  expect(place(router)).toBe('/purchase-orders/o1/receive')
-  expect(result(router).fields).toEqual({ 'items[p2].expiryDate': reason })
 })
 
 test('a receipt without an answer leads to the order, where it can be followed', async () => {
@@ -249,12 +234,11 @@ test.each(['receive', 'add-product'])('the %s form of an order that is not pendi
 })
 
 test.each([
-  ['retry', received, 'Inventory confirmed the receipt.'],
   ['reconcile', received, 'Inventory confirmed the receipt.'],
   ['reconcile', pending, 'Inventory has no record of this receipt'],
 ])('%s reports the new state of the order', async (intent, order, text) => {
   const calls = stubApi({
-    'GET /purchase-orders/o1': [200, receiving],
+    'GET /purchase-orders/o1': [200, overdue],
     [`POST /purchase-orders/o1/receive/${intent}`]: [200, order],
   })
   const router = await open('/purchase-orders/o1')
@@ -263,10 +247,23 @@ test.each([
   expect(result(router).saved).toContain(text)
 })
 
+test('sending a receipt again waits for the answer once more', async () => {
+  const replies: Record<string, Reply> = {
+    'GET /purchase-orders/o1': [200, overdue],
+    'POST /purchase-orders/o1/receive/retry': [202, receiving],
+  }
+  stubApi(replies)
+  const router = await open('/purchase-orders/o1')
+  replies['GET /purchase-orders/o1'] = [200, receiving]
+  await submit(router, [['intent', 'retry']])
+  expect(result(router)).toEqual({})
+  expect(Object.values(router.state.loaderData)[0].order).toEqual(receiving)
+})
+
 test('shows why another user cannot send a receipt again', async () => {
   const message = 'Only the original receiver can retry this receipt'
   stubApi({
-    'GET /purchase-orders/o1': [200, receiving],
+    'GET /purchase-orders/o1': [200, overdue],
     'POST /purchase-orders/o1/receive/retry': [409, { message }],
   })
   const router = await open('/purchase-orders/o1')

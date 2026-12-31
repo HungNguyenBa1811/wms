@@ -4,55 +4,63 @@ Chạy mọi lệnh từ thư mục gốc. Trên Windows dùng `mvnw.cmd` nếu 
 
 | Bộ test | Kiểm tra gì | Lần chạy gần nhất |
 |---|---|---|
-| Maven mặc định | Nghiệp vụ, controller, phân quyền, dùng H2 | 31/12/2026, 246 test đạt |
-| Maven `mysql-tests` | Khóa và request đồng thời trên MySQL thật | 31/12/2026, 46 test đạt |
-| Frontend | Route, biểu mẫu, ngôn ngữ | 31/12/2026, 119 test đạt |
-| `receipt-recovery.mjs` | Bốn service thật, mất phản hồi, tắt service | 26/12/2026, đạt |
-| Postman và `receipt-failures.mjs` | API qua Gateway | 22/12/2026, 120 request và 3 kịch bản đạt |
+| Maven | Nghiệp vụ, controller, phân quyền trên H2. Khóa và request đồng thời trên MySQL thật | 31/12/2026, 302 test đạt |
+| Frontend | Route, biểu mẫu, ngôn ngữ | 31/12/2026, 117 test đạt |
+| `receipt-messaging.mjs` | Cả hệ thống trên Docker, cố tình làm hỏng luồng nhận hàng | 31/12/2026, 10 kịch bản đạt |
+| Postman | API qua Gateway | 31/12/2026, 132 request và 211 kiểm tra đạt |
 
 ## Test Maven và frontend
 
 ```bash
 ./mvnw test
 ./mvnw test -pl services/purchasing-service,services/catalog-service,services/inventory-service -am -Pmysql-tests
+# Cả hai nhóm trong một lần
+./mvnw test -Dsurefire.excludedGroups=
 cd frontend && npm test
 ```
 
-Test MySQL tạo lại bảng trong các schema `*_test`. Thêm `-Dwms.test.schema=<tiền tố>` để dùng bộ schema riêng.
+Lệnh đầu chỉ chạy test H2, lệnh thứ hai chỉ chạy test MySQL. Không test nào cần RabbitMQ. Test MySQL tạo lại bảng trong các schema `*_test`. Thêm `-Dwms.test.schema=<tiền tố>` để dùng bộ schema riêng.
 
 Các test nên đọc trước:
 
 - [ReceiptRecoveryTest](../services/inventory-service/src/test/java/com/hung/wms/concurrency/ReceiptRecoveryTest.java): dừng cưỡng bức một instance Inventory khi đang ghi phiếu, tạo deadlock, rồi kiểm tra kho chỉ cộng một lần.
-- [ReceiptRetryTest](../services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/service/ReceiptRetryTest.java): lịch gửi lại và đối soát.
+- [MessagingTest](../services/purchasing-service/src/test/java/com/hung/wms/common/messaging/MessagingTest.java): message chỉ gửi sau khi commit, gửi lại khi broker lỗi, message trùng bị bỏ qua.
+- [PurchaseOrderReceiptServiceTest](../services/purchasing-service/src/test/java/com/hung/wms/purchaseorder/service/PurchaseOrderReceiptServiceTest.java): nhận, xác nhận, từ chối, gửi lại, đối soát và phiếu tới muộn.
+- [ReceiptRequestListenerTest](../services/inventory-service/src/test/java/com/hung/wms/concurrency/ReceiptRequestListenerTest.java): cùng một message hoặc cùng một đơn tới đồng thời, kho chỉ cộng một lần.
 - [CreateRequestConcurrencyTest](../services/purchasing-service/src/test/java/com/hung/wms/concurrency/CreateRequestConcurrencyTest.java): nhiều request tạo đơn cùng khóa đến cùng lúc.
 
-## Khôi phục khi nhận hàng, dùng service thật
+## Thử lỗi luồng nhận hàng trên Docker
 
-[receipt-recovery.mjs](../postman/receipt-recovery.mjs) tự chạy bốn service từ file JAR và đặt một proxy giữa Purchasing và Inventory để tạo lỗi. Cần MySQL ở cổng 3306, không cần Eureka và Gateway. Script dùng các schema `<tiền tố>_*_test`, nên không chạy cùng lúc với test MySQL khi dùng chung tiền tố.
+[receipt-messaging.mjs](../postman/receipt-messaging.mjs) tắt, dừng cưỡng bức và làm hỏng từng phần của hệ thống, rồi kiểm tra từng đơn trong DB. Script chạy trên một bản sao riêng tên `wms-test` với dữ liệu riêng, không đụng tới bản đang dùng. Cần khoảng 3 GB RAM trống, nên dừng bản đang dùng bằng `docker compose stop` nếu máy yếu.
 
 ```bash
-./mvnw package -DskipTests
-node postman/receipt-recovery.mjs
+docker compose build
+bash postman/test-stack.sh up       # khoảng 5 phút, bật từng service một
+node postman/receipt-messaging.mjs  # khoảng 4 phút, thêm tên kịch bản để chạy riêng
+bash postman/test-stack.sh down     # xóa bản sao và dữ liệu của nó
 ```
 
-Mặc định dùng tài khoản `wms` / `wms` và tiền tố `wms`. Đổi bằng biến môi trường `WMS_DB_USERNAME`, `WMS_DB_PASSWORD`, `WMS_DB_HOST` và `WMS_TEST_SCHEMA`.
-
-| Tình huống | Kết quả |
+| Kịch bản | Kết quả |
 |---|---|
-| Inventory đã commit, kết nối đóng trước khi trả lời | Đơn tự chuyển sang `RECEIVED`, kho cộng một lần |
-| Tắt cưỡng bức Purchasing khi còn phiếu đang chờ | Khởi động lại thì các đơn tự hoàn tất, mỗi phiếu cộng một lần |
-| Khởi động lại cả bốn service | Dữ liệu còn nguyên |
-| Hết 5 lượt gửi lại | `nextRetryAt` là `null`, `ADMIN` đối soát được |
-| Phiếu cũ tới sau khi đơn đã nhận lại với lô khác | Kho chỉ ghi phiếu cũ, đối soát trả 409 |
+| `happy path` | Đơn `RECEIVED` sau khoảng 0,3 giây |
+| `duplicates` | 10 lần bấm cùng lúc và 11 message lặp lại, kho cộng một lần |
+| `expiry mismatch` | Đơn về `PENDING` kèm hạn đang có trong kho, sửa rồi nhận được |
+| `rabbitmq down` | Vẫn nhận hàng được, Purchasing khởi động lại khi RabbitMQ còn tắt, sau đó tự gửi đủ |
+| `inventory down` | Message chờ trong hàng đợi, còn nguyên sau khi RabbitMQ khởi động lại |
+| `killed while working` | Dừng cưỡng bức cả Purchasing và Inventory khi mới xong 25 trong 40 đơn. Bật lại thì đủ 40, mỗi đơn cộng một lần |
+| `poison` | Inventory lỗi liên tục, message vào `wms.dead-letters`, đơn được gửi lại hoặc đối soát |
+| `late message` | Message cũ tới sau khi đơn đã mở lại, kho vẫn chỉ cộng một lần |
+| `broken message` | Message sai định dạng bị tách ra, đơn sau vẫn chạy |
+| `load` | 100 đơn vào cùng một lô, xong hết trong 5,5 giây và tổng đúng |
+
+Cuối lượt, script kiểm tra mọi đơn đã nhận có đúng một biến động, mọi lô khớp tổng biến động và không còn message chưa gửi. Bản sao này rút ngắn thời gian thử lại và thời gian chờ trong [compose.test.yaml](../compose.test.yaml). Thời gian đo trên máy cá nhân.
 
 ## Postman qua Gateway
 
-1. Chạy đủ sáu tiến trình theo [README](../README.md) với profile `uat,seed`. Profile này xóa và tạo lại mọi bảng.
-2. Thêm `--jwt.expiration=60s` cho Identity để chạy cả ca token hết hạn.
-3. Chạy collection:
+Collection cần dữ liệu vừa nạp bằng profile `seed`. Cách nhanh nhất là dùng bản sao ở trên, ngay sau lệnh `up`.
 
-   ```bash
-   npx newman run postman/wms.postman_collection.json
-   ```
+```bash
+npx newman run postman/wms.postman_collection.json --env-var baseUrl=http://127.0.0.1:18080
+```
 
-Để chạy thêm `receipt-failures.mjs`, khởi động Purchasing với `--wms.services.inventory-url=http://127.0.0.1:18083`. Trong lúc chạy Newman, giữ proxy bằng `node postman/receipt-failures.mjs --proxy-only`. Dừng proxy rồi chạy `node postman/receipt-failures.mjs`.
+Khi chạy local, bỏ `--env-var`. Thêm `--jwt.expiration=60s` cho Identity để chạy cả ca token hết hạn.

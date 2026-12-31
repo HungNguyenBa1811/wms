@@ -1,18 +1,18 @@
-package com.hung.wms.purchaseorder.job;
+package com.hung.wms.common.messaging.job;
 
-import com.hung.wms.purchaseorder.service.PurchaseOrderService;
+import com.hung.wms.common.messaging.service.OutboxService;
 import org.quartz.DisallowConcurrentExecution;
 import org.quartz.JobExecutionContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.quartz.QuartzJobBean;
 
 @DisallowConcurrentExecution
-public class ReceiptRetryJob extends QuartzJobBean {
+public class OutboxJob extends QuartzJobBean {
     @Autowired
-    private PurchaseOrderService purchaseOrderService;
+    private OutboxService outbox;
 
     @Override
     protected void executeInternal(JobExecutionContext context) {
-        purchaseOrderService.retryDueReceipts();
+        outbox.sendDue();
     }
 }

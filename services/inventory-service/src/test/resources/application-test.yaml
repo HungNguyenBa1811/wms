@@ -4,6 +4,13 @@ spring:
   quartz:
     auto-startup: false
 
+  # Never the RabbitMQ of this machine
+  rabbitmq:
+    port: 1
+    listener:
+      simple:
+        auto-startup: false
+
   datasource:
     url: jdbc:h2:mem:wms_inventory;MODE=MySQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE;DB_CLOSE_DELAY=-1
     username: sa
@@ -30,9 +37,6 @@ jwt:
   # Dummy key for tests only (Base64 of 64 bytes), never use it outside tests
   secret: dGVzdC1vbmx5LWp3dC1zZWNyZXQtZm9yLXdtcy11bml0LXRlc3RzLW5vdC1mb3ItcHJvZHVjdGlvbi11c2UhIQ==
   expiration: 1h
-
-wms:
-  receipt-key: test-only-receipt-key-never-use-outside-tests
 
 eureka:
   client:

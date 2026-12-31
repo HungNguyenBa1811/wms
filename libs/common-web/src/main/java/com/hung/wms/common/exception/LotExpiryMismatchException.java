@@ -1,14 +1,16 @@
 package com.hung.wms.common.exception;
 
-public class LotExpiryMismatchException extends InvalidStateException {
-    public static final String CODE = "LOT_EXPIRY_MISMATCH";
+import java.time.LocalDate;
 
-    public LotExpiryMismatchException(Object lotNumber, Object productId, Object data) {
-        super("lot.expiryMismatch", data, lotNumber, productId);
+public class LotExpiryMismatchException extends InvalidStateException {
+    /** The date is the one already in stock, null for a lot without an expiry date. */
+    public LotExpiryMismatchException(String lotNumber, String productId, LocalDate inStock) {
+        super(inStock == null ? "lot.withoutExpiry" : "lot.expiryMismatch", null, args(lotNumber, productId, inStock));
     }
 
-    @Override
-    public String getCode() {
-        return CODE;
+    private static Object[] args(String lotNumber, String productId, LocalDate inStock) {
+        return inStock == null
+                ? new Object[]{lotNumber, productId}
+                : new Object[]{lotNumber, productId, inStock.toString()};
     }
 }
