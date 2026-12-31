@@ -1,5 +1,5 @@
 import { Form, useActionData, useLoaderData, useLocation, useNavigation } from 'react-router'
-import { FormColumns, FormError, type FormFailure } from '~/shared/forms'
+import { FormColumns, FormError, RequestKey, type FormFailure } from '~/shared/forms'
 import { useTranslation } from '~/shared/i18n'
 import { Button, LinkButton } from '~/shared/ui'
 import { CatalogInput } from './CatalogInput'
@@ -24,6 +24,7 @@ export function RecordFormPage() {
       <FormColumns
         form={
           <Form method="post" noValidate className="grid gap-5">
+            {!record && <RequestKey />}
             {resource.fields.map((field) => {
               const value = String(record?.[field.name] ?? '')
               return (

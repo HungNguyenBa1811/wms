@@ -269,13 +269,13 @@ abstract class ConcurrencyTestSupport {
     protected String newPurchaseOrder(String supplierId, String warehouseId, List<PurchaseOrderItemRequest> items) {
         PurchaseOrderRequest request = purchaseOrderRequest(supplierId, warehouseId);
         request.getItems().addAll(items);
-        String id = purchaseOrderService.createPurchaseOrder(request).getId();
+        String id = purchaseOrderService.createPurchaseOrder(request, null).getId();
         recordProducts(id, items.stream().map(PurchaseOrderItemRequest::getProductId).toList());
         return id;
     }
 
     protected String newEmptyPurchaseOrder(String supplierId, String warehouseId) {
-        String id = purchaseOrderService.createPurchaseOrder(purchaseOrderRequest(supplierId, warehouseId)).getId();
+        String id = purchaseOrderService.createPurchaseOrder(purchaseOrderRequest(supplierId, warehouseId), null).getId();
         recordProducts(id, List.of());
         return id;
     }

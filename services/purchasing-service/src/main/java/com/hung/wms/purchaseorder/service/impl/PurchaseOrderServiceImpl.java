@@ -7,6 +7,7 @@ import com.hung.wms.common.exception.InvalidStateException;
 import com.hung.wms.common.exception.LotExpiryMismatchException;
 import com.hung.wms.common.exception.ResourceNotFoundException;
 import com.hung.wms.common.security.AuthenticatedUser;
+import com.hung.wms.common.service.CreateOnce;
 import com.hung.wms.common.util.LotNumbers;
 import com.hung.wms.purchaseorder.client.CatalogClient;
 import com.hung.wms.purchaseorder.client.InboundReceipt;
@@ -39,6 +40,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -70,6 +72,9 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
     private TransactionTemplate transaction;
 
     @Autowired
+    private CreateOnce createOnce;
+
+    @Autowired
     private ReceiptRetryProperties retry;
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -79,12 +84,13 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
     private PurchaseOrderMapper purchaseOrderMapper;
 
     @Override
-    public PurchaseOrderResponse createPurchaseOrder(PurchaseOrderRequest request) {
+    public PurchaseOrderResponse createPurchaseOrder(PurchaseOrderRequest request, UUID requestKey) {
         Set<String> references = request.getItems().stream()
                 .map(item -> OrderReferences.product(item.getProductId()))
                 .collect(Collectors.toSet());
         references.add(OrderReferences.warehouse(request.getWarehouseId()));
-        return orderReferences.hold(references, () -> transaction.execute(tx -> create(request)));
+        return orderReferences.hold(references, () -> transaction.execute(tx -> createOnce.run(requestKey, request,
+                () -> create(request), PurchaseOrderResponse::getId, this::findPurchaseOrderById)));
     }
 
     private PurchaseOrderResponse create(PurchaseOrderRequest request) {

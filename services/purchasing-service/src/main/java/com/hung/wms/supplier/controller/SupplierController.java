@@ -8,6 +8,7 @@ import com.hung.wms.supplier.dto.response.SupplierResponse;
 import com.hung.wms.supplier.service.SupplierService;
 import jakarta.validation.groups.Default;
 import jakarta.validation.Valid;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -39,8 +40,9 @@ public class SupplierController {
 
     @PostMapping
     public ResponseEntity<SupplierResponse> createSupplier(
-            @Validated({OnCreate.class, Default.class}) @RequestBody SupplierRequest supplierRequest) {
-        SupplierResponse result = supplierService.createSupplier(supplierRequest);
+            @Validated({OnCreate.class, Default.class}) @RequestBody SupplierRequest supplierRequest,
+            @RequestHeader(name = "Idempotency-Key", required = false) UUID requestKey) {
+        SupplierResponse result = supplierService.createSupplier(supplierRequest, requestKey);
         return ResponseEntity.status(HttpStatus.OK).body(result);
     }
 

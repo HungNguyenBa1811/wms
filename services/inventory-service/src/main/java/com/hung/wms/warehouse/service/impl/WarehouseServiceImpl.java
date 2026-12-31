@@ -45,15 +45,7 @@ public class WarehouseServiceImpl implements WarehouseService {
     public WarehouseResponse createWarehouse(WarehouseRequest warehouse) {
         if (warehouseRepository.existsByWarehouseCode(warehouse.getWarehouseCode()))
             throw new ResourceDuplicateException("warehouse.exists");
-        WarehouseEntity warehouseEntity = warehouseMapper.toEntity(warehouse);
-        // Flush now so a concurrent duplicate fails here (409) instead of at commit (500)
-        try {
-            return warehouseMapper.toResponse(warehouseRepository.saveAndFlush(warehouseEntity));
-        } catch (DataIntegrityViolationException ex) {
-            if (ConstraintViolations.isUniqueViolation(ex))
-                throw new ResourceDuplicateException("warehouse.exists");
-            throw ex;
-        }
+        return save(warehouseMapper.toEntity(warehouse));
     }
 
     @Override
@@ -66,7 +58,18 @@ public class WarehouseServiceImpl implements WarehouseService {
                 .findByIdAndIsDeletedFalse(id)
                 .orElseThrow(() -> new ResourceNotFoundException("warehouse.notFound", id));
         modelMapper.map(warehouse, warehouseEntity);
-        return warehouseMapper.toResponse(warehouseRepository.save(warehouseEntity));
+        return save(warehouseEntity);
+    }
+
+    // Flush now so a concurrent duplicate fails here (409) instead of at commit (500)
+    private WarehouseResponse save(WarehouseEntity warehouseEntity) {
+        try {
+            return warehouseMapper.toResponse(warehouseRepository.saveAndFlush(warehouseEntity));
+        } catch (DataIntegrityViolationException ex) {
+            if (ConstraintViolations.isUniqueViolation(ex))
+                throw new ResourceDuplicateException("warehouse.codeExists");
+            throw ex;
+        }
     }
 
     @Override

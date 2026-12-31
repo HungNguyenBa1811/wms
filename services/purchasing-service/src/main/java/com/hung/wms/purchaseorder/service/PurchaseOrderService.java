@@ -6,10 +6,11 @@ import com.hung.wms.purchaseorder.dto.request.PurchaseOrderRequest;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderSearchRequest;
 import com.hung.wms.purchaseorder.dto.response.PurchaseOrderResponse;
 import com.hung.wms.common.security.AuthenticatedUser;
+import java.util.UUID;
 import org.springframework.data.domain.Pageable;
 
 public interface PurchaseOrderService {
-    PurchaseOrderResponse createPurchaseOrder(PurchaseOrderRequest request);
+    PurchaseOrderResponse createPurchaseOrder(PurchaseOrderRequest request, UUID requestKey);
     PurchaseOrderResponse addPurchaseOrderItem(String id, PurchaseOrderItemRequest request);
     PurchaseOrderResponse receivePurchaseOrder(ReceivePurchaseOrderCommand command);
     PurchaseOrderResponse retryReceipt(String id, AuthenticatedUser user);

@@ -13,6 +13,7 @@ import com.hung.wms.purchaseorder.dto.response.PurchaseOrderResponse;
 import com.hung.wms.purchaseorder.service.PurchaseOrderService;
 import java.time.LocalDate;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -42,6 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @DisplayName("PurchaseOrderController (@WebMvcTest)")
 class PurchaseOrderControllerTest extends ControllerSliceTestSupport {
     private static final String PO_ID = "po-1";
+    private static final UUID REQUEST_KEY = UUID.randomUUID();
     private static final String RECEIVE_BODY = """
             {"items": [{"productId": "product-1", "lotNumber": "LOT-2026-001", "expiryDate": "2999-06-30"}]}
             """;
@@ -57,17 +59,27 @@ class PurchaseOrderControllerTest extends ControllerSliceTestSupport {
     @DisplayName("POST /api/purchase-orders hợp lệ -> 200, body là PurchaseOrderResponse")
     void createPurchaseOrder() throws Exception {
         // given
-        when(purchaseOrderService.createPurchaseOrder(any(PurchaseOrderRequest.class))).thenReturn(response("PENDING"));
+        when(purchaseOrderService.createPurchaseOrder(any(PurchaseOrderRequest.class), any())).thenReturn(response("PENDING"));
 
         // when / then
-        mockMvc.perform(post("/api/purchase-orders").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+        mockMvc.perform(post("/api/purchase-orders").header("Idempotency-Key", REQUEST_KEY)
+                        .contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(PO_ID))
                 .andExpect(jsonPath("$.status").value("PENDING"));
         ArgumentCaptor<PurchaseOrderRequest> request = ArgumentCaptor.forClass(PurchaseOrderRequest.class);
-        verify(purchaseOrderService).createPurchaseOrder(request.capture());
+        verify(purchaseOrderService).createPurchaseOrder(request.capture(), eq(REQUEST_KEY));
         assertThat(request.getValue().getItems()).hasSize(1);
         assertThat(request.getValue().getItems().get(0).getQuantity()).isEqualTo(5);
+    }
+
+    @Test
+    @DisplayName("POST /api/purchase-orders Idempotency-Key không phải UUID -> 400, không gọi service")
+    void createWithMalformedKey() throws Exception {
+        mockMvc.perform(post("/api/purchase-orders").header("Idempotency-Key", "abc")
+                        .contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(purchaseOrderService);
     }
 
     @Test
@@ -123,7 +135,7 @@ class PurchaseOrderControllerTest extends ControllerSliceTestSupport {
     @DisplayName("POST /api/purchase-orders supplier không tồn tại -> 404")
     void createWithMissingSupplier() throws Exception {
         // given
-        when(purchaseOrderService.createPurchaseOrder(any(PurchaseOrderRequest.class)))
+        when(purchaseOrderService.createPurchaseOrder(any(PurchaseOrderRequest.class), any()))
                 .thenThrow(new ResourceNotFoundException("supplier.notFound", "supplier-1"));
 
         // when / then

@@ -92,7 +92,7 @@ class WarehouseServiceImplTest {
             // when / then
             assertThatThrownBy(() -> warehouseService.updateWarehouse(WAREHOUSE_ID, request("WH-002")))
                     .isInstanceOf(ResourceDuplicateException.class);
-            verify(warehouseRepository, never()).save(any());
+            verify(warehouseRepository, never()).saveAndFlush(any());
         }
 
         @Test
@@ -115,14 +115,14 @@ class WarehouseServiceImplTest {
             WarehouseEntity entity = warehouse();
             when(warehouseRepository.existsByWarehouseCodeAndIdNot("WH-001", WAREHOUSE_ID)).thenReturn(false);
             when(warehouseRepository.findByIdAndIsDeletedFalse(WAREHOUSE_ID)).thenReturn(Optional.of(entity));
-            when(warehouseRepository.save(entity)).thenReturn(entity);
+            when(warehouseRepository.saveAndFlush(entity)).thenReturn(entity);
 
             // when
             warehouseService.updateWarehouse(WAREHOUSE_ID, request);
 
             // then
             verify(modelMapper).map(request, entity);
-            verify(warehouseRepository).save(entity);
+            verify(warehouseRepository).saveAndFlush(entity);
         }
     }
 

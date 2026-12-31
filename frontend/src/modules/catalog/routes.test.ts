@@ -103,6 +103,15 @@ test('explains a duplicate', async () => {
   expect(failure(router).message).toBe('Category name already exists. A deleted record may still be using it.')
 })
 
+test('explains a form that was already saved with other data', async () => {
+  const calls = stubApi({ 'POST /suppliers': [409, { message: 'Already saved.', code: 'REQUEST_KEY_REUSED' }] })
+  const router = await open('/catalog/suppliers/new')
+  await submit(router, 'post', { requestKey: 'k1', name: 'ACME' })
+  expect(calls[0].headers.get('Idempotency-Key')).toBe('k1')
+  expect(calls[0].body).toEqual({ name: 'ACME' })
+  expect(failure(router).message).toBe('Already saved.')
+})
+
 test('deletes and returns to the filtered list, or shows why it cannot', async () => {
   const category = { id: 'c1', name: 'Toys', description: null }
   const replies: Record<string, Reply> = {

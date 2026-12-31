@@ -10,6 +10,7 @@ import com.hung.wms.purchaseorder.service.ReceivePurchaseOrderCommand;
 import com.hung.wms.purchaseorder.dto.response.PurchaseOrderResponse;
 import com.hung.wms.purchaseorder.service.PurchaseOrderService;
 import jakarta.validation.Valid;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -40,8 +41,10 @@ public class PurchaseOrderController {
     }
 
     @PostMapping
-    public ResponseEntity<PurchaseOrderResponse> createPurchaseOrder(@Valid @RequestBody PurchaseOrderRequest purchaseOrderRequest) {
-        PurchaseOrderResponse result = purchaseOrderService.createPurchaseOrder(purchaseOrderRequest);
+    public ResponseEntity<PurchaseOrderResponse> createPurchaseOrder(
+            @Valid @RequestBody PurchaseOrderRequest purchaseOrderRequest,
+            @RequestHeader(name = "Idempotency-Key", required = false) UUID requestKey) {
+        PurchaseOrderResponse result = purchaseOrderService.createPurchaseOrder(purchaseOrderRequest, requestKey);
         return ResponseEntity.status(HttpStatus.OK).body(result);
     }
 

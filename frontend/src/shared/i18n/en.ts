@@ -393,7 +393,7 @@ export const en = {
     oldestFirst: 'Oldest first',
     new: 'New purchase order',
     create: 'Create order',
-    createUnknown: 'The order may have been created. Check the list before trying again.',
+    createUnknown: 'The order may have been created. Sending the same form again is safe, because it creates only one order.',
     addProduct: 'Add product',
     addUnknown: 'The product may have been added. Check the order before trying again.',
     removeLine: 'Remove line {{number}}',

@@ -77,6 +77,15 @@ test('creates an order and opens it with the filters of the list', async () => {
   expect(place(router)).toBe('/purchase-orders/o1?status=PENDING')
 })
 
+test('sends the key of the form each time it is saved', async () => {
+  const calls = stubApi({ 'POST /purchase-orders': [503, { message: 'Purchasing service is unavailable' }] })
+  const router = await open('/purchase-orders/new')
+  const fields: [string, string][] = [['requestKey', 'k1'], ...header, ...line('0', 'p1', '1', '1')]
+  await submit(router, fields)
+  await submit(router, fields)
+  expect(posts(calls).map(({ headers }) => headers.get('Idempotency-Key'))).toEqual(['k1', 'k1'])
+})
+
 test('checks every line before sending an order', async () => {
   const calls = stubApi({})
   const router = await open('/purchase-orders/new')
@@ -119,7 +128,7 @@ test.each<[string, Reply, string]>([
   [
     'an unknown outcome',
     [503, { message: 'Catalog service is unavailable' }],
-    'Catalog service is unavailable The order may have been created. Check the list before trying again.',
+    'Catalog service is unavailable The order may have been created. Sending the same form again is safe, because it creates only one order.',
   ],
 ])('explains %s when creating an order', async (_, reply, message) => {
   stubApi({ 'POST /purchase-orders': reply })

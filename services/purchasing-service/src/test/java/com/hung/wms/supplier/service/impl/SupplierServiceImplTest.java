@@ -2,6 +2,7 @@ package com.hung.wms.supplier.service.impl;
 
 import com.hung.wms.common.exception.ResourceInUseException;
 import com.hung.wms.common.exception.ResourceNotFoundException;
+import com.hung.wms.common.service.CreateOnce;
 import com.hung.wms.purchaseorder.service.PurchaseOrderUsageService;
 import com.hung.wms.supplier.dto.request.SupplierRequest;
 import com.hung.wms.supplier.dto.response.SupplierResponse;
@@ -9,6 +10,7 @@ import com.hung.wms.supplier.entity.SupplierEntity;
 import com.hung.wms.supplier.mapper.SupplierMapper;
 import com.hung.wms.supplier.repository.SupplierRepository;
 import java.util.Optional;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.Nested;
@@ -24,7 +26,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-// Supplier has no unique code, so there is no 409 duplicate case here
+// Supplier has no unique code: a repeated create is covered by CreateOnceTest
 @ExtendWith(MockitoExtension.class)
 @DisplayName("SupplierServiceImpl")
 class SupplierServiceImplTest {
@@ -34,6 +36,8 @@ class SupplierServiceImplTest {
     private SupplierRepository supplierRepository;
     @Mock
     private PurchaseOrderUsageService purchaseOrderUsageService;
+    @Mock
+    private CreateOnce createOnce;
     @Mock
     private SupplierMapper supplierMapper;
     @Mock
@@ -50,12 +54,13 @@ class SupplierServiceImplTest {
         request.setName("ACME");
         SupplierEntity entity = new SupplierEntity();
         SupplierResponse response = new SupplierResponse();
+        when(createOnce.run(any(), any(), any(), any(), any())).thenAnswer(call -> call.<Supplier<?>>getArgument(2).get());
         when(supplierMapper.toEntity(request)).thenReturn(entity);
         when(supplierRepository.save(entity)).thenReturn(entity);
         when(supplierMapper.toResponse(entity)).thenReturn(response);
 
         // when
-        SupplierResponse result = supplierService.createSupplier(request);
+        SupplierResponse result = supplierService.createSupplier(request, null);
 
         // then
         assertThat(result).isSameAs(response);

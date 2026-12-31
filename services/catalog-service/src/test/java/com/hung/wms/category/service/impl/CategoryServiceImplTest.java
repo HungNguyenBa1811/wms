@@ -51,7 +51,7 @@ class CategoryServiceImplTest {
         // when / then
         assertThatThrownBy(() -> categoryService.createCategory(request("Electronics")))
                 .isInstanceOf(ResourceDuplicateException.class);
-        verify(categoryRepository, never()).save(any());
+        verify(categoryRepository, never()).saveAndFlush(any());
     }
 
     @Nested
@@ -78,7 +78,7 @@ class CategoryServiceImplTest {
             // when / then
             assertThatThrownBy(() -> categoryService.updateCategory(CATEGORY_ID, request("Furniture")))
                     .isInstanceOf(ResourceDuplicateException.class);
-            verify(categoryRepository, never()).save(any());
+            verify(categoryRepository, never()).saveAndFlush(any());
         }
 
         @Test
@@ -88,7 +88,7 @@ class CategoryServiceImplTest {
             CategoryEntity entity = category();
             CategoryRequest request = request(null);
             when(categoryRepository.findByIdAndIsDeletedFalse(CATEGORY_ID)).thenReturn(Optional.of(entity));
-            when(categoryRepository.save(entity)).thenReturn(entity);
+            when(categoryRepository.saveAndFlush(entity)).thenReturn(entity);
 
             // when
             categoryService.updateCategory(CATEGORY_ID, request);

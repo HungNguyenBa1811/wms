@@ -55,14 +55,7 @@ public class ProductServiceImpl implements ProductService {
                     .orElseThrow(() -> new ResourceNotFoundException("category.notFound", product.getCategoryId()));
             productEntity.setCategory(category);
         }
-        // Flush now so a concurrent duplicate fails here (409) instead of at commit (500)
-        try {
-            return productMapper.toResponse(productRepository.saveAndFlush(productEntity));
-        } catch (DataIntegrityViolationException ex) {
-            if (ConstraintViolations.isUniqueViolation(ex))
-                throw new ResourceDuplicateException("product.codeExists");
-            throw ex;
-        }
+        return save(productEntity);
     }
 
     @Override
@@ -81,7 +74,18 @@ public class ProductServiceImpl implements ProductService {
                     .orElseThrow(() -> new ResourceNotFoundException("category.notFound", product.getCategoryId()));
             productEntity.setCategory(category);
         }
-        return productMapper.toResponse(productEntity);
+        return save(productEntity);
+    }
+
+    // Flush now so a concurrent duplicate fails here (409) instead of at commit (500)
+    private ProductResponse save(ProductEntity productEntity) {
+        try {
+            return productMapper.toResponse(productRepository.saveAndFlush(productEntity));
+        } catch (DataIntegrityViolationException ex) {
+            if (ConstraintViolations.isUniqueViolation(ex))
+                throw new ResourceDuplicateException("product.codeExists");
+            throw ex;
+        }
     }
 
     @Override

@@ -2,7 +2,7 @@ import { redirect, replace } from 'react-router'
 import { loadNames, lookupLabels, products, supplierFilter, suppliers, warehouseFilter, warehouses } from '~/modules/catalog'
 import { api, ApiError, loadPage } from '~/shared/api'
 import { formatDate, localDay } from '~/shared/format'
-import { checkAmount, fieldFailure, toFormFailure, type FormFailure, type SaveResult } from '~/shared/forms'
+import { checkAmount, fieldFailure, requestKeyHeader, toFormFailure, type FormFailure, type SaveResult } from '~/shared/forms'
 import { t, type FieldName } from '~/shared/i18n'
 import { checkLines, lineField, readLines, toLinesFailure, type Line } from './lines'
 import type { PurchaseOrder } from './types'
@@ -52,7 +52,7 @@ export async function createOrder(request: Request): Promise<FormFailure | Respo
   if (header || items) return { message: t('form.check'), fields: { ...header?.fields, ...items?.fields } }
 
   try {
-    const order = await post('', { supplierId, warehouseId, items: lines.map(itemOf) }, request)
+    const order = await post('', { supplierId, warehouseId, items: lines.map(itemOf) }, request, requestKeyHeader(form))
     return redirect(orderPath(order.id) + new URL(request.url).search)
   } catch (error) {
     return toLinesFailure(error, lines, t('orders.createUnknown'))
@@ -105,9 +105,10 @@ export async function settleReceipt(id: string, request: Request): Promise<SaveR
   }
 }
 
-function post(path: string, body: object | undefined, request: Request) {
+function post(path: string, body: object | undefined, request: Request, headers?: Record<string, string>) {
   return api<PurchaseOrder>(`/purchase-orders${path}`, {
     method: 'POST',
+    headers,
     body: body && JSON.stringify(body),
     returnTo: request.url,
   })

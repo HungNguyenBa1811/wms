@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { Form, useActionData, useLocation } from 'react-router'
 import { catalogPath, suppliers, warehouses } from '~/modules/catalog'
-import { FormError, RecordSelect, type FormFailure } from '~/shared/forms'
+import { FormError, RecordSelect, RequestKey, type FormFailure } from '~/shared/forms'
 import { useTranslation } from '~/shared/i18n'
 import { Button } from '~/shared/ui'
 import { FormActions } from './FormActions'
@@ -25,6 +25,7 @@ export function NewOrderPage() {
     <div className="@container max-w-4xl">
       <h1 className="mt-0 mb-6 text-2xl font-bold tracking-tight md:text-[2rem] md:leading-10">{t('orders.new')}</h1>
       <Form method="post" noValidate className="grid gap-6">
+        <RequestKey />
         <div className="grid gap-5 @xl:grid-cols-2">
           <RecordSelect
             name="supplierId"

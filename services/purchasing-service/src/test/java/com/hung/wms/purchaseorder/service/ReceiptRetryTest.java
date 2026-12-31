@@ -315,7 +315,7 @@ class ReceiptRetryTest {
         request.setSupplierId(supplierRepository.save(supplier).getId());
         request.setWarehouseId("warehouse-1");
         request.getItems().add(item);
-        return orders.createPurchaseOrder(request).getId();
+        return orders.createPurchaseOrder(request, null).getId();
     }
 
     private void stopRetrying(String id) {

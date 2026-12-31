@@ -16,7 +16,10 @@ import com.hung.wms.identity.user.entity.UserEntity;
 import com.hung.wms.identity.user.enums.Role;
 import com.hung.wms.identity.user.mapper.UserMapper;
 import com.hung.wms.identity.user.service.UserService;
+import org.hibernate.exception.ConstraintViolationException;
+import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -55,7 +58,15 @@ public class AuthServiceImpl implements AuthService {
         UserEntity user = userMapper.toEntity(request);
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setRole(DEFAULT_ROLE);
-        return userMapper.toResponse(userService.save(user));
+        // A concurrent request can take the name after the checks above
+        try {
+            return userMapper.toResponse(userService.save(user));
+        } catch (DataIntegrityViolationException ex) {
+            if (ex.getCause() instanceof ConstraintViolationException violation
+                    && violation.getKind() == ConstraintKind.UNIQUE)
+                throw new ResourceDuplicateException("account.exists");
+            throw ex;
+        }
     }
 
     @Override

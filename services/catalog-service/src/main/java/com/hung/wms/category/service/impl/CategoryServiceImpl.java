@@ -12,9 +12,11 @@ import com.hung.wms.common.dto.response.PageResponse;
 import com.hung.wms.common.exception.ResourceDuplicateException;
 import com.hung.wms.common.exception.ResourceInUseException;
 import com.hung.wms.common.exception.ResourceNotFoundException;
+import com.hung.wms.common.repository.ConstraintViolations;
 import com.hung.wms.product.service.ProductLookupService;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -39,8 +41,7 @@ public class CategoryServiceImpl implements CategoryService {
     public CategoryResponse createCategory(CategoryRequest request) {
         if (categoryRepository.existsByName(request.getName()))
             throw new ResourceDuplicateException("category.nameExists");
-        CategoryEntity category = categoryMapper.toEntity(request);
-        return categoryMapper.toResponse(categoryRepository.save(category));
+        return save(categoryMapper.toEntity(request));
     }
 
     @Override
@@ -52,7 +53,18 @@ public class CategoryServiceImpl implements CategoryService {
         if (request.getName() != null && categoryRepository.existsByNameAndIdNot(request.getName(), id))
             throw new ResourceDuplicateException("category.nameExists");
         modelMapper.map(request, category);
-        return categoryMapper.toResponse(categoryRepository.save(category));
+        return save(category);
+    }
+
+    // Flush now so a concurrent duplicate fails here (409) instead of at commit (500)
+    private CategoryResponse save(CategoryEntity category) {
+        try {
+            return categoryMapper.toResponse(categoryRepository.saveAndFlush(category));
+        } catch (DataIntegrityViolationException ex) {
+            if (ConstraintViolations.isUniqueViolation(ex))
+                throw new ResourceDuplicateException("category.nameExists");
+            throw ex;
+        }
     }
 
     @Override

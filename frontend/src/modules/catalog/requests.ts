@@ -1,7 +1,7 @@
 import { redirect } from 'react-router'
 import { isAdmin } from '~/modules/auth'
 import { api, ApiError, loadPage, type Page } from '~/shared/api'
-import { fieldFailure, toFormFailure, type FormFailure, type OptionPage } from '~/shared/forms'
+import { fieldFailure, requestKeyHeader, toFormFailure, type FormFailure, type OptionPage } from '~/shared/forms'
 import { t } from '~/shared/i18n'
 import { withoutBack } from '~/shared/navigation'
 import { catalogPath, checkField } from './resources'
@@ -79,13 +79,14 @@ export async function saveRecord(resource: Resource, request: Request, id?: stri
   try {
     const saved = await api<CatalogRecord>(id ? recordPath(resource, id) : resource.path, {
       method: id ? 'PUT' : 'POST',
+      headers: requestKeyHeader(form),
       body: JSON.stringify(body),
       returnTo: request.url,
     })
     return redirect(catalogPath(resource, saved.id) + new URL(request.url).search)
   } catch (error) {
     const result = toFormFailure(error, t('catalog.saveUnknown', noun))
-    if (error instanceof ApiError && error.status === 409)
+    if (error instanceof ApiError && error.status === 409 && error.code !== 'REQUEST_KEY_REUSED')
       result.message = t('catalog.duplicate', { message: result.message })
     return result
   }

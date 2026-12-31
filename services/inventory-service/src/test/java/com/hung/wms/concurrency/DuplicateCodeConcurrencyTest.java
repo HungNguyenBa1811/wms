@@ -28,6 +28,24 @@ class DuplicateCodeConcurrencyTest extends ConcurrencyTestSupport {
         assertOneWinsOtherDuplicate(firstResult, secondResult);
     }
 
+    @Test
+    @DisplayName("2 kho cùng đổi sang một warehouseCode: 1 thành công, 1 nhận 409")
+    void renameWarehousesToSameCode_loserGetsDuplicate() {
+        String code = "DUP-" + UUID.randomUUID().toString().substring(0, 8);
+        String firstId = newWarehouse().getId();
+        String secondId = newWarehouse().getId();
+
+        HeldTransaction first = holdTransaction(() -> warehouseService.updateWarehouse(firstId, warehouseRequest(code)));
+        Future<Void> second = async(() -> {
+            warehouseService.updateWarehouse(secondId, warehouseRequest(code));
+        });
+
+        letItRun(second);
+        Throwable firstResult = first.commit();
+
+        assertOneWinsOtherDuplicate(firstResult, outcome(second));
+    }
+
     private static void assertOneWinsOtherDuplicate(Throwable first, Throwable second) {
         assertThat(first == null ^ second == null)
                 .as("exactly one request should succeed, got first=%s second=%s", first, second)

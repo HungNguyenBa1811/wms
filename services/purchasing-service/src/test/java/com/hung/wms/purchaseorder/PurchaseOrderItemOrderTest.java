@@ -93,7 +93,7 @@ class PurchaseOrderItemOrderTest {
         request.setSupplierId("s-order");
         request.setWarehouseId("w-1");
         request.setItems(productIds.stream().map(this::item).toList());
-        PurchaseOrderResponse created = purchaseOrderService.createPurchaseOrder(request);
+        PurchaseOrderResponse created = purchaseOrderService.createPurchaseOrder(request, null);
         assertThat(products(created)).isEqualTo(productIds);
         return created.getId();
     }

@@ -6,6 +6,7 @@ import com.hung.wms.common.exception.BadRequestException;
 import com.hung.wms.common.exception.InvalidStateException;
 import com.hung.wms.common.exception.LotExpiryMismatchException;
 import com.hung.wms.common.exception.ResourceNotFoundException;
+import com.hung.wms.common.service.CreateOnce;
 import com.hung.wms.purchaseorder.client.CatalogClient;
 import com.hung.wms.purchaseorder.client.InboundReceipt;
 import com.hung.wms.purchaseorder.client.InboundReceipt.LotReceipt;
@@ -85,6 +86,8 @@ class PurchaseOrderServiceImplTest {
     @Mock
     private TransactionTemplate transaction;
     @Mock
+    private CreateOnce createOnce;
+    @Mock
     private PurchaseOrderMapper purchaseOrderMapper;
     @Spy
     private ReceiptRetryProperties retry = new ReceiptRetryProperties("0/30 * * * * ?", Duration.ofMinutes(1), 5);
@@ -99,6 +102,7 @@ class PurchaseOrderServiceImplTest {
     @BeforeEach
     void stubMapper() {
         when(orderReferences.hold(any(), any())).thenAnswer(call -> call.<Supplier<?>>getArgument(1).get());
+        when(createOnce.run(any(), any(), any(), any(), any())).thenAnswer(call -> call.<Supplier<?>>getArgument(2).get());
         when(transaction.execute(any())).thenAnswer(call ->
                 call.<TransactionCallback<?>>getArgument(0).doInTransaction(null));
         when(purchaseOrderMapper.toEntity(any(PurchaseOrderRequest.class)))
@@ -135,7 +139,7 @@ class PurchaseOrderServiceImplTest {
             PurchaseOrderRequest request = poRequest(itemRequest(PRODUCT_A, 5, "10.00"), itemRequest(PRODUCT_B, 3, "2.50"));
 
             // when
-            PurchaseOrderResponse response = purchaseOrderService.createPurchaseOrder(request);
+            PurchaseOrderResponse response = purchaseOrderService.createPurchaseOrder(request, null);
 
             // then
             ArgumentCaptor<PurchaseOrderEntity> saved = ArgumentCaptor.forClass(PurchaseOrderEntity.class);
@@ -164,7 +168,7 @@ class PurchaseOrderServiceImplTest {
             PurchaseOrderRequest request = poRequest(itemRequest(PRODUCT_A, 1, "1.00"));
 
             // when / then
-            assertThatThrownBy(() -> purchaseOrderService.createPurchaseOrder(request))
+            assertThatThrownBy(() -> purchaseOrderService.createPurchaseOrder(request, null))
                     .isInstanceOf(ResourceNotFoundException.class)
                     .hasMessageContaining("supplier.notFound")
                     .hasMessageContaining(SUPPLIER_ID);
@@ -180,7 +184,7 @@ class PurchaseOrderServiceImplTest {
             PurchaseOrderRequest request = poRequest(itemRequest(PRODUCT_A, 1, "1.00"));
 
             // when / then
-            assertThatThrownBy(() -> purchaseOrderService.createPurchaseOrder(request))
+            assertThatThrownBy(() -> purchaseOrderService.createPurchaseOrder(request, null))
                     .isInstanceOf(ResourceNotFoundException.class)
                     .hasMessageContaining("warehouse.notFound");
             verify(purchaseOrderRepository, never()).save(any());
@@ -196,7 +200,7 @@ class PurchaseOrderServiceImplTest {
             PurchaseOrderRequest request = poRequest(itemRequest(PRODUCT_A, 1, "1.00"));
 
             // when / then
-            assertThatThrownBy(() -> purchaseOrderService.createPurchaseOrder(request))
+            assertThatThrownBy(() -> purchaseOrderService.createPurchaseOrder(request, null))
                     .isInstanceOf(ResourceNotFoundException.class)
                     .hasMessageContaining("product.notFound")
                     .hasMessageContaining(PRODUCT_A);

@@ -389,7 +389,7 @@ export const vi: Translation = {
     oldestFirst: 'Cũ nhất trước',
     new: 'Thêm đơn mua hàng',
     create: 'Tạo đơn',
-    createUnknown: 'Đơn có thể đã được tạo. Hãy kiểm tra danh sách trước khi thử lại.',
+    createUnknown: 'Đơn có thể đã được tạo. Bạn có thể gửi lại đúng biểu mẫu này an toàn vì hệ thống chỉ tạo một đơn.',
     addProduct: 'Thêm sản phẩm',
     addUnknown: 'Sản phẩm có thể đã được thêm. Hãy kiểm tra đơn trước khi thử lại.',
     removeLine: 'Xóa dòng {{number}}',

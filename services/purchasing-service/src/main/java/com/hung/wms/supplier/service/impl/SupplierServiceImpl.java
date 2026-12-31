@@ -3,6 +3,7 @@ package com.hung.wms.supplier.service.impl;
 import com.hung.wms.common.dto.response.PageResponse;
 import com.hung.wms.common.exception.ResourceInUseException;
 import com.hung.wms.common.exception.ResourceNotFoundException;
+import com.hung.wms.common.service.CreateOnce;
 import com.hung.wms.purchaseorder.service.PurchaseOrderUsageService;
 import com.hung.wms.supplier.dto.request.SupplierRequest;
 import com.hung.wms.supplier.dto.request.SupplierSearchRequest;
@@ -12,6 +13,7 @@ import com.hung.wms.supplier.mapper.SupplierMapper;
 import com.hung.wms.supplier.repository.specification.SupplierSpecification;
 import com.hung.wms.supplier.repository.SupplierRepository;
 import com.hung.wms.supplier.service.SupplierService;
+import java.util.UUID;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -28,6 +30,9 @@ public class SupplierServiceImpl implements SupplierService {
     private PurchaseOrderUsageService purchaseOrderUsageService;
 
     @Autowired
+    private CreateOnce createOnce;
+
+    @Autowired
     private SupplierMapper supplierMapper;
 
     @Autowired
@@ -35,7 +40,11 @@ public class SupplierServiceImpl implements SupplierService {
 
     @Override
     @Transactional
-    public SupplierResponse createSupplier(SupplierRequest request) {
+    public SupplierResponse createSupplier(SupplierRequest request, UUID requestKey) {
+        return createOnce.run(requestKey, request, () -> create(request), SupplierResponse::getId, this::findSupplierById);
+    }
+
+    private SupplierResponse create(SupplierRequest request) {
         SupplierEntity supplier = supplierMapper.toEntity(request);
         return supplierMapper.toResponse(supplierRepository.save(supplier));
     }

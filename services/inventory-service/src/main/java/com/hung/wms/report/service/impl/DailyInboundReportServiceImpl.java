@@ -1,6 +1,8 @@
 package com.hung.wms.report.service.impl;
 
 import com.hung.wms.common.dto.response.PageResponse;
+import com.hung.wms.common.exception.InvalidStateException;
+import com.hung.wms.common.repository.ConstraintViolations;
 import com.hung.wms.report.dto.request.DailyInboundReportSearchRequest;
 import com.hung.wms.report.dto.response.DailyInboundReportResponse;
 import com.hung.wms.report.entity.DailyInboundReportEntity;
@@ -12,6 +14,8 @@ import com.hung.wms.stockmovement.service.StockMovementService;
 import java.time.LocalDate;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -42,7 +46,14 @@ public class DailyInboundReportServiceImpl implements DailyInboundReportService 
         List<DailyInboundReportEntity> rows = stockMovementService.sumInboundByDate(date).stream()
                 .map(total -> reportMapper.toEntity(date, total))
                 .toList();
-        reportRepository.deleteByReportDate(date);
-        return reportRepository.saveAll(rows).stream().map(reportMapper::toResponse).toList();
+        try {
+            reportRepository.deleteByReportDate(date);
+            return reportRepository.saveAllAndFlush(rows).stream().map(reportMapper::toResponse).toList();
+        } catch (PessimisticLockingFailureException ex) {
+            throw new InvalidStateException("report.generating");
+        } catch (DataIntegrityViolationException ex) {
+            if (ConstraintViolations.isUniqueViolation(ex)) throw new InvalidStateException("report.generating");
+            throw ex;
+        }
     }
 }

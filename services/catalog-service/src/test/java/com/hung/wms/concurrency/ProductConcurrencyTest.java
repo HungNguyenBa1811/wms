@@ -1,5 +1,7 @@
 package com.hung.wms.concurrency;
 
+import com.hung.wms.category.dto.request.CategoryRequest;
+import com.hung.wms.category.service.CategoryService;
 import com.hung.wms.common.exception.ResourceDuplicateException;
 import com.hung.wms.product.client.ProductUsageClient;
 import com.hung.wms.product.dto.request.ProductRequest;
@@ -32,6 +34,7 @@ import static org.mockito.Mockito.when;
 class ProductConcurrencyTest {
     @Autowired private ProductService products;
     @Autowired private ProductLookupService lookup;
+    @Autowired private CategoryService categories;
     @Autowired private TransactionTemplate transaction;
     @MockitoBean private ProductUsageClient usage;
 
@@ -41,6 +44,33 @@ class ProductConcurrencyTest {
         var second = transaction.execute(status -> {
             products.createProduct(request);
             var competing = CompletableFuture.runAsync(() -> products.createProduct(request));
+            assertThatThrownBy(() -> competing.get(1, TimeUnit.SECONDS)).isInstanceOf(TimeoutException.class);
+            return competing;
+        });
+        assertThatThrownBy(() -> second.get(10, TimeUnit.SECONDS)).hasCauseInstanceOf(ResourceDuplicateException.class);
+    }
+
+    @Test
+    void renameProductsToSameCode_loserGetsDuplicate() {
+        String firstId = products.createProduct(productRequest()).getId();
+        String secondId = products.createProduct(productRequest()).getId();
+        ProductRequest request = productRequest();
+        var second = transaction.execute(status -> {
+            products.updateProduct(firstId, request);
+            var competing = CompletableFuture.runAsync(() -> products.updateProduct(secondId, request));
+            assertThatThrownBy(() -> competing.get(1, TimeUnit.SECONDS)).isInstanceOf(TimeoutException.class);
+            return competing;
+        });
+        assertThatThrownBy(() -> second.get(10, TimeUnit.SECONDS)).hasCauseInstanceOf(ResourceDuplicateException.class);
+    }
+
+    @Test
+    void createCategoryWithSameName_loserGetsDuplicate() {
+        CategoryRequest request = new CategoryRequest();
+        request.setName("DUP-" + UUID.randomUUID());
+        var second = transaction.execute(status -> {
+            categories.createCategory(request);
+            var competing = CompletableFuture.runAsync(() -> categories.createCategory(request));
             assertThatThrownBy(() -> competing.get(1, TimeUnit.SECONDS)).isInstanceOf(TimeoutException.class);
             return competing;
         });

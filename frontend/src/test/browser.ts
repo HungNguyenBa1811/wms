@@ -41,11 +41,11 @@ export const pageOf = (content: unknown[], page = 0, totalPages = 1) => ({
 })
 
 export function stubApi(replies: Record<string, Reply>) {
-  const calls: { key: string; query: URLSearchParams; body?: unknown }[] = []
+  const calls: { key: string; query: URLSearchParams; headers: Headers; body?: unknown }[] = []
   vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
     const url = new URL(path, 'http://app')
     const key = `${init.method ?? 'GET'} ${url.pathname.replace('/api', '')}`
-    calls.push({ key, query: url.searchParams, body: init.body ? JSON.parse(init.body as string) : undefined })
+    calls.push({ key, query: url.searchParams, headers: new Headers(init.headers), body: init.body ? JSON.parse(init.body as string) : undefined })
     const [status, body] = replies[key] ?? [404, { message: `No stub for ${key}` }]
     return new Response(body === undefined ? undefined : JSON.stringify(body), { status })
   })

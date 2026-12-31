@@ -35,7 +35,7 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public UserEntity save(UserEntity user) {
-        return userRepository.save(user);
+        return userRepository.saveAndFlush(user);
     }
 
 }

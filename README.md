@@ -124,6 +124,24 @@ DB đang giữ dữ liệu cần thêm cột trước khi chạy bản này.
 ALTER TABLE wms_identity.users ADD COLUMN is_locked BIT(1) NOT NULL DEFAULT 0;
 ```
 
+### Gửi lại request tạo mới
+
+`POST /api/purchase-orders` và `POST /api/suppliers` nhận header `Idempotency-Key` là một UUID do bên gọi cấp. Giao diện sinh khóa khi mở biểu mẫu và giữ nguyên khi bấm lưu lại.
+
+- Cùng khóa và cùng nội dung: trả lại bản ghi đã tạo, không tạo thêm.
+- Cùng khóa nhưng khác nội dung: 409 với `code` là `REQUEST_KEY_REUSED`.
+- Request đầu bị từ chối thì khóa dùng lại được. Không gửi khóa thì mỗi lần gọi tạo một bản ghi mới.
+
+DB đang giữ dữ liệu cần thêm bảng trước khi chạy bản này, nếu không Purchasing không khởi động được.
+
+```sql
+CREATE TABLE wms_purchasing.create_requests (
+    id VARCHAR(255) NOT NULL PRIMARY KEY,
+    payload LONGTEXT NOT NULL,
+    resource_id VARCHAR(255) NULL
+);
+```
+
 ### Tự gửi lại phiếu nhận hàng
 
 Khi Inventory chưa xác nhận, PO giữ `RECEIVING` và Quartz trong Purchasing tự gửi lại đúng phiếu đã lưu. Job quét mỗi 30 giây.
