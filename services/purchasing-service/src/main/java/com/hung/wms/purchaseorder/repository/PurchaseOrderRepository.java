@@ -1,10 +1,10 @@
 package com.hung.wms.purchaseorder.repository;
 
 import com.hung.wms.common.repository.BaseRepository;
+import com.hung.wms.purchaseorder.dto.internal.SupplierOrderTotal;
+import com.hung.wms.purchaseorder.dto.internal.SupplierOrderValue;
 import com.hung.wms.purchaseorder.entity.PurchaseOrderEntity;
 import com.hung.wms.purchaseorder.enums.PurchaseOrderStatus;
-import com.hung.wms.purchaseorder.service.SupplierOrderTotal;
-import com.hung.wms.purchaseorder.service.SupplierOrderValue;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -33,7 +33,7 @@ public interface PurchaseOrderRepository extends BaseRepository<PurchaseOrderEnt
     boolean existsByPurchaseOrderItems_ProductIdAndStatusNot(String productId, PurchaseOrderStatus status);
 
     @Query("""
-            SELECT new com.hung.wms.purchaseorder.service.SupplierOrderTotal(
+            SELECT new com.hung.wms.purchaseorder.dto.internal.SupplierOrderTotal(
                 s.id, s.name, COUNT(po), COUNT(po.receivedAt), AVG(TIMESTAMPDIFF(SECOND, po.createdAt, po.receivedAt)))
             FROM PurchaseOrderEntity po JOIN po.supplier s
             WHERE po.createdAt >= :from AND po.createdAt < :to
@@ -43,7 +43,7 @@ public interface PurchaseOrderRepository extends BaseRepository<PurchaseOrderEnt
 
     // Separate query: joining the items would count each order once per item
     @Query("""
-            SELECT new com.hung.wms.purchaseorder.service.SupplierOrderValue(po.supplier.id, SUM(item.unitCost * item.quantity))
+            SELECT new com.hung.wms.purchaseorder.dto.internal.SupplierOrderValue(po.supplier.id, SUM(item.unitCost * item.quantity))
             FROM PurchaseOrderEntity po JOIN po.purchaseOrderItems item
             WHERE po.createdAt >= :from AND po.createdAt < :to
             GROUP BY po.supplier.id

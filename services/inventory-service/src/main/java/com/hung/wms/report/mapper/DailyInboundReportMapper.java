@@ -2,7 +2,7 @@ package com.hung.wms.report.mapper;
 
 import com.hung.wms.report.dto.response.DailyInboundReportResponse;
 import com.hung.wms.report.entity.DailyInboundReportEntity;
-import com.hung.wms.stockmovement.service.InboundTotal;
+import com.hung.wms.stockmovement.dto.internal.InboundTotal;
 import java.time.LocalDate;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;

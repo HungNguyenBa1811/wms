@@ -8,11 +8,11 @@ import com.hung.wms.common.repository.ConstraintViolations;
 import com.hung.wms.common.exception.ResourceInUseException;
 import com.hung.wms.common.exception.ResourceNotFoundException;
 import com.hung.wms.product.client.ProductUsageClient;
-import com.hung.wms.product.client.ProductUsageClient.Usage;
 import com.hung.wms.product.dto.request.ProductRequest;
 import com.hung.wms.product.dto.request.ProductSearchRequest;
 import com.hung.wms.product.dto.response.ProductResponse;
 import com.hung.wms.product.entity.ProductEntity;
+import com.hung.wms.product.enums.ProductUsage;
 import com.hung.wms.product.mapper.ProductMapper;
 import com.hung.wms.product.repository.ProductRepository;
 import com.hung.wms.product.repository.specification.ProductSpecification;
@@ -110,12 +110,12 @@ public class ProductServiceImpl implements ProductService {
         ProductEntity productEntity = productRepository
                 .findByIdAndIsDeletedFalseForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("product.notFound", id));
-        Usage usage = usageClient.usage(productEntity.getId());
-        if (usage == Usage.ORDER_IN_PROGRESS)
+        ProductUsage usage = usageClient.usage(productEntity.getId());
+        if (usage == ProductUsage.ORDER_IN_PROGRESS)
             throw new ResourceInUseException("product.orderInProgress", id);
-        if (usage == Usage.STOCK)
+        if (usage == ProductUsage.STOCK)
             throw new ResourceInUseException("product.hasStock", id);
-        if (usage == Usage.PENDING_ORDER)
+        if (usage == ProductUsage.PENDING_ORDER)
             throw new ResourceInUseException("product.inPendingOrder", id);
         productEntity.setIsDeleted(true);
         productRepository.save(productEntity);

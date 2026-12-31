@@ -2,6 +2,7 @@ package com.hung.wms.product.client;
 
 import com.hung.wms.common.config.CatalogClientProperties;
 import com.hung.wms.common.exception.AppException;
+import com.hung.wms.product.enums.ProductUsage;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -48,7 +49,7 @@ class ProductUsageClientTest {
     @Test
     void forwardsCallerTokenAndReadsPendingOrder() {
         respond(200, "\"PENDING_ORDER\"");
-        assertThat(client.usage("product-1")).isEqualTo(ProductUsageClient.Usage.PENDING_ORDER);
+        assertThat(client.usage("product-1")).isEqualTo(ProductUsage.PENDING_ORDER);
     }
 
     @Test
@@ -83,7 +84,7 @@ class ProductUsageClientTest {
         when(instance.getUri()).thenReturn(URI.create(url));
         when(loadBalancer.choose("purchasing-service")).thenReturn(instance);
         client = loadBalancedClient();
-        assertThat(client.usage("product-1")).isEqualTo(ProductUsageClient.Usage.PENDING_ORDER);
+        assertThat(client.usage("product-1")).isEqualTo(ProductUsage.PENDING_ORDER);
     }
 
     @Test

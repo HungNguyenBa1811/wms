@@ -5,6 +5,7 @@ import com.hung.wms.category.service.CategoryService;
 import com.hung.wms.common.exception.ResourceDuplicateException;
 import com.hung.wms.product.client.ProductUsageClient;
 import com.hung.wms.product.dto.request.ProductRequest;
+import com.hung.wms.product.enums.ProductUsage;
 import com.hung.wms.product.service.ProductLookupService;
 import com.hung.wms.product.service.ProductService;
 import java.math.BigDecimal;
@@ -80,7 +81,7 @@ class ProductConcurrencyTest {
     @Test
     void orderValidationWaitsForUncommittedDeletionThenExcludesProduct() throws Exception {
         String id = products.createProduct(productRequest()).getId();
-        when(usage.usage(id)).thenReturn(ProductUsageClient.Usage.UNUSED);
+        when(usage.usage(id)).thenReturn(ProductUsage.UNUSED);
         var validation = transaction.execute(status -> {
             products.deleteProductById(id);
             var competing = CompletableFuture.supplyAsync(() -> lookup.activeIds(Set.of(id)));

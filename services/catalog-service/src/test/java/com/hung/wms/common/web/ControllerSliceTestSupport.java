@@ -2,7 +2,7 @@ package com.hung.wms.common.web;
 
 import com.hung.wms.common.config.LocaleConfig;
 import com.hung.wms.common.config.WebSecurityConfig;
-import com.hung.wms.common.security.SecurityErrorHandler;
+import com.hung.wms.common.exception.handler.SecurityErrorHandler;
 import com.hung.wms.common.security.service.JwtService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;

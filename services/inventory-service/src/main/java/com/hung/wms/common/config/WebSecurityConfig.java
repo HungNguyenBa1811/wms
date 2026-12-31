@@ -1,7 +1,7 @@
 package com.hung.wms.common.config;
 
+import com.hung.wms.common.exception.handler.SecurityErrorHandler;
 import com.hung.wms.common.security.JwtAuthenticationFilter;
-import com.hung.wms.common.security.SecurityErrorHandler;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -32,7 +32,7 @@ public class WebSecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
-                        // Checked by receipt key in InventoryInternalController
+                        // Checked by receipt key in InternalInventoryController
                         .requestMatchers(HttpMethod.POST, "/internal/receipts").permitAll()
                         .requestMatchers("/internal/products/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, MASTER_DATA).hasRole("ADMIN")

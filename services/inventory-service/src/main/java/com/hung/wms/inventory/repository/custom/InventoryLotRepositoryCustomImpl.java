@@ -1,6 +1,6 @@
 package com.hung.wms.inventory.repository.custom;
 
-import com.hung.wms.inventory.service.LotReceipt;
+import com.hung.wms.inventory.dto.internal.LotReceipt;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.Query;

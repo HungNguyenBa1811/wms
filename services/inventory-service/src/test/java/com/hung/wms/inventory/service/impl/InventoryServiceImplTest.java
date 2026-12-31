@@ -1,11 +1,11 @@
 package com.hung.wms.inventory.service.impl;
 
 import com.hung.wms.common.exception.InvalidStateException;
+import com.hung.wms.inventory.dto.internal.LotReceipt;
 import com.hung.wms.inventory.dto.request.InventoryLotSearchRequest;
 import com.hung.wms.inventory.entity.InventoryLotEntity;
 import com.hung.wms.inventory.mapper.InventoryMapper;
 import com.hung.wms.inventory.repository.InventoryLotRepository;
-import com.hung.wms.inventory.service.LotReceipt;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;

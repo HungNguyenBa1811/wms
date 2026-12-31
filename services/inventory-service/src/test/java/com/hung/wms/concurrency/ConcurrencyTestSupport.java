@@ -1,12 +1,12 @@
 package com.hung.wms.concurrency;
 
-import com.hung.wms.inventory.service.InboundReceiptService;
 import com.hung.wms.common.repository.specification.SpecificationUtils;
 import com.hung.wms.inventory.entity.InventoryEntity;
 import com.hung.wms.inventory.entity.InventoryLotEntity;
 import com.hung.wms.inventory.repository.InventoryLotRepository;
 import com.hung.wms.inventory.repository.InventoryRepository;
 import static org.mockito.Mockito.when;
+import com.hung.wms.inventory.service.InboundReceiptService;
 import com.hung.wms.stockmovement.repository.StockMovementRepository;
 import com.hung.wms.warehouse.entity.WarehouseEntity;
 import com.hung.wms.warehouse.repository.WarehouseRepository;

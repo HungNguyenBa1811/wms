@@ -1,7 +1,7 @@
 package com.hung.wms.report.service.impl;
 
+import com.hung.wms.inventory.dto.internal.ExpiryTotal;
 import com.hung.wms.inventory.dto.response.StockSummaryResponse;
-import com.hung.wms.inventory.service.ExpiryTotal;
 import com.hung.wms.inventory.service.InventoryService;
 import com.hung.wms.report.dto.response.ExpirySummaryResponse;
 import com.hung.wms.report.enums.ExpiryBucket;

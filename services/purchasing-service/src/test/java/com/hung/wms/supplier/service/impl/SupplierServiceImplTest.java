@@ -2,7 +2,7 @@ package com.hung.wms.supplier.service.impl;
 
 import com.hung.wms.common.exception.ResourceInUseException;
 import com.hung.wms.common.exception.ResourceNotFoundException;
-import com.hung.wms.common.service.CreateOnce;
+import com.hung.wms.common.service.CreateRequestService;
 import com.hung.wms.purchaseorder.service.PurchaseOrderUsageService;
 import com.hung.wms.supplier.dto.request.SupplierRequest;
 import com.hung.wms.supplier.dto.response.SupplierResponse;
@@ -26,7 +26,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-// Supplier has no unique code: a repeated create is covered by CreateOnceTest
+// Supplier has no unique code: a repeated create is covered by CreateRequestServiceImplTest
 @ExtendWith(MockitoExtension.class)
 @DisplayName("SupplierServiceImpl")
 class SupplierServiceImplTest {
@@ -37,7 +37,7 @@ class SupplierServiceImplTest {
     @Mock
     private PurchaseOrderUsageService purchaseOrderUsageService;
     @Mock
-    private CreateOnce createOnce;
+    private CreateRequestService createRequestService;
     @Mock
     private SupplierMapper supplierMapper;
     @Mock
@@ -54,7 +54,7 @@ class SupplierServiceImplTest {
         request.setName("ACME");
         SupplierEntity entity = new SupplierEntity();
         SupplierResponse response = new SupplierResponse();
-        when(createOnce.run(any(), any(), any(), any(), any())).thenAnswer(call -> call.<Supplier<?>>getArgument(2).get());
+        when(createRequestService.run(any(), any(), any(), any(), any())).thenAnswer(call -> call.<Supplier<?>>getArgument(2).get());
         when(supplierMapper.toEntity(request)).thenReturn(entity);
         when(supplierRepository.save(entity)).thenReturn(entity);
         when(supplierMapper.toResponse(entity)).thenReturn(response);

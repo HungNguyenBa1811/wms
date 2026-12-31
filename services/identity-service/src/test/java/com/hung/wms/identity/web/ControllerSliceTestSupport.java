@@ -1,7 +1,7 @@
 package com.hung.wms.identity.web;
 
 import com.hung.wms.common.config.LocaleConfig;
-import com.hung.wms.common.security.SecurityErrorHandler;
+import com.hung.wms.common.exception.handler.SecurityErrorHandler;
 import com.hung.wms.common.security.service.JwtService;
 import com.hung.wms.identity.common.config.WebSecurityConfig;
 import org.springframework.beans.factory.annotation.Autowired;

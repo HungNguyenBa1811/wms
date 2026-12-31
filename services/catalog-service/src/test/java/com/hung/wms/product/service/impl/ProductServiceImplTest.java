@@ -6,10 +6,10 @@ import com.hung.wms.common.exception.ResourceDuplicateException;
 import com.hung.wms.common.exception.ResourceInUseException;
 import com.hung.wms.common.exception.ResourceNotFoundException;
 import com.hung.wms.product.client.ProductUsageClient;
-import com.hung.wms.product.client.ProductUsageClient.Usage;
 import com.hung.wms.product.dto.request.ProductRequest;
 import com.hung.wms.product.dto.response.ProductResponse;
 import com.hung.wms.product.entity.ProductEntity;
+import com.hung.wms.product.enums.ProductUsage;
 import com.hung.wms.product.mapper.ProductMapper;
 import com.hung.wms.product.repository.ProductRepository;
 import java.math.BigDecimal;
@@ -222,7 +222,7 @@ class ProductServiceImplTest {
             // given
             ProductEntity entity = product();
             when(productRepository.findByIdAndIsDeletedFalseForUpdate(PRODUCT_ID)).thenReturn(Optional.of(entity));
-            when(usageClient.usage(PRODUCT_ID)).thenReturn(Usage.STOCK);
+            when(usageClient.usage(PRODUCT_ID)).thenReturn(ProductUsage.STOCK);
 
             // when / then
             assertThatThrownBy(() -> productService.deleteProductById(PRODUCT_ID))
@@ -238,7 +238,7 @@ class ProductServiceImplTest {
             // given
             ProductEntity entity = product();
             when(productRepository.findByIdAndIsDeletedFalseForUpdate(PRODUCT_ID)).thenReturn(Optional.of(entity));
-            when(usageClient.usage(PRODUCT_ID)).thenReturn(Usage.PENDING_ORDER);
+            when(usageClient.usage(PRODUCT_ID)).thenReturn(ProductUsage.PENDING_ORDER);
 
             // when / then
             assertThatThrownBy(() -> productService.deleteProductById(PRODUCT_ID))
@@ -252,7 +252,7 @@ class ProductServiceImplTest {
         void deleteDuringOrderCreationIsRejected() {
             ProductEntity product = product();
             when(productRepository.findByIdAndIsDeletedFalseForUpdate(PRODUCT_ID)).thenReturn(Optional.of(product));
-            when(usageClient.usage(PRODUCT_ID)).thenReturn(Usage.ORDER_IN_PROGRESS);
+            when(usageClient.usage(PRODUCT_ID)).thenReturn(ProductUsage.ORDER_IN_PROGRESS);
 
             assertThatThrownBy(() -> productService.deleteProductById(PRODUCT_ID))
                     .isInstanceOf(ResourceInUseException.class);
@@ -266,7 +266,7 @@ class ProductServiceImplTest {
             // given
             ProductEntity entity = product();
             when(productRepository.findByIdAndIsDeletedFalseForUpdate(PRODUCT_ID)).thenReturn(Optional.of(entity));
-            when(usageClient.usage(PRODUCT_ID)).thenReturn(Usage.UNUSED);
+            when(usageClient.usage(PRODUCT_ID)).thenReturn(ProductUsage.UNUSED);
 
             // when
             productService.deleteProductById(PRODUCT_ID);

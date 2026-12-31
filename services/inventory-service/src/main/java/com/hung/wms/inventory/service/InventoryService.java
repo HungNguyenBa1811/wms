@@ -1,6 +1,8 @@
 package com.hung.wms.inventory.service;
 
 import com.hung.wms.common.dto.response.PageResponse;
+import com.hung.wms.inventory.dto.internal.ExpiryTotal;
+import com.hung.wms.inventory.dto.internal.LotReceipt;
 import com.hung.wms.inventory.dto.request.InventoryLotSearchRequest;
 import com.hung.wms.inventory.dto.request.InventorySearchRequest;
 import com.hung.wms.inventory.dto.response.InventoryLotResponse;

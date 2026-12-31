@@ -1,10 +1,10 @@
 package com.hung.wms.stockmovement.repository;
 
 import com.hung.wms.common.repository.BaseRepository;
+import com.hung.wms.stockmovement.dto.internal.InboundTotal;
 import com.hung.wms.stockmovement.dto.response.InboundSummaryResponse;
 import com.hung.wms.stockmovement.entity.StockMovementEntity;
 import com.hung.wms.stockmovement.enums.MovementType;
-import com.hung.wms.stockmovement.service.InboundTotal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -27,7 +27,7 @@ public interface StockMovementRepository extends BaseRepository<StockMovementEnt
     Optional<StockMovementEntity> findById(String id);
 
     @Query("""
-            SELECT new com.hung.wms.stockmovement.service.InboundTotal(
+            SELECT new com.hung.wms.stockmovement.dto.internal.InboundTotal(
                 m.warehouse.id, m.productId, SUM(m.quantity), COUNT(m))
             FROM StockMovementEntity m
             WHERE m.movementType = :type AND m.createdAt >= :from AND m.createdAt < :to

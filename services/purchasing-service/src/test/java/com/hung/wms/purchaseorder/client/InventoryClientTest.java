@@ -5,6 +5,7 @@ import com.hung.wms.common.config.ReceiptProperties;
 import com.hung.wms.common.exception.AppException;
 import com.hung.wms.common.exception.InvalidStateException;
 import com.hung.wms.common.exception.LotExpiryMismatchException;
+import com.hung.wms.purchaseorder.dto.internal.InboundReceipt;
 import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;

@@ -7,21 +7,21 @@ import com.hung.wms.common.exception.InvalidStateException;
 import com.hung.wms.common.exception.LotExpiryMismatchException;
 import com.hung.wms.common.exception.ResourceNotFoundException;
 import com.hung.wms.common.security.AuthenticatedUser;
-import com.hung.wms.common.service.CreateOnce;
+import com.hung.wms.common.service.CreateRequestService;
 import com.hung.wms.common.util.LotNumbers;
 import com.hung.wms.purchaseorder.client.CatalogClient;
-import com.hung.wms.purchaseorder.client.InboundReceipt;
-import com.hung.wms.purchaseorder.client.InboundReceipt.LotReceipt;
+import com.hung.wms.purchaseorder.dto.internal.InboundReceipt;
 import com.hung.wms.purchaseorder.client.InventoryClient;
-import com.hung.wms.purchaseorder.service.ReceiptError;
+import com.hung.wms.purchaseorder.dto.internal.InboundReceipt.LotReceipt;
+import com.hung.wms.purchaseorder.dto.internal.ReceiptError;
+import com.hung.wms.purchaseorder.dto.internal.ReceivePurchaseOrderCommand;
+import com.hung.wms.purchaseorder.service.OrderReferenceService;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
-import com.hung.wms.purchaseorder.service.OrderReferences;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderItemRequest;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderRequest;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderSearchRequest;
 import com.hung.wms.purchaseorder.dto.request.ReceiveItemRequest;
-import com.hung.wms.purchaseorder.service.ReceivePurchaseOrderCommand;
 import com.hung.wms.purchaseorder.dto.response.PurchaseOrderResponse;
 import com.hung.wms.purchaseorder.entity.PurchaseOrderEntity;
 import com.hung.wms.purchaseorder.entity.PurchaseOrderItemEntity;
@@ -60,7 +60,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
     private SupplierLookupService supplierLookupService;
 
     @Autowired
-    private OrderReferences orderReferences;
+    private OrderReferenceService orderReferenceService;
 
     @Autowired
     private CatalogClient catalog;
@@ -72,7 +72,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
     private TransactionTemplate transaction;
 
     @Autowired
-    private CreateOnce createOnce;
+    private CreateRequestService createRequestService;
 
     @Autowired
     private ReceiptRetryProperties retry;
@@ -86,10 +86,10 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
     @Override
     public PurchaseOrderResponse createPurchaseOrder(PurchaseOrderRequest request, UUID requestKey) {
         Set<String> references = request.getItems().stream()
-                .map(item -> OrderReferences.product(item.getProductId()))
+                .map(item -> OrderReferenceService.product(item.getProductId()))
                 .collect(Collectors.toSet());
-        references.add(OrderReferences.warehouse(request.getWarehouseId()));
-        return orderReferences.hold(references, () -> transaction.execute(tx -> createOnce.run(requestKey, request,
+        references.add(OrderReferenceService.warehouse(request.getWarehouseId()));
+        return orderReferenceService.hold(references, () -> transaction.execute(tx -> createRequestService.run(requestKey, request,
                 () -> create(request), PurchaseOrderResponse::getId, this::findPurchaseOrderById)));
     }
 
@@ -109,7 +109,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
 
     @Override
     public PurchaseOrderResponse addPurchaseOrderItem(String id, PurchaseOrderItemRequest request) {
-        return orderReferences.hold(Set.of(OrderReferences.product(request.getProductId())),
+        return orderReferenceService.hold(Set.of(OrderReferenceService.product(request.getProductId())),
                 () -> transaction.execute(tx -> addItem(id, request)));
     }
 

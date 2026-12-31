@@ -1,5 +1,6 @@
 package com.hung.wms.purchaseorder.mapper;
 
+import com.hung.wms.purchaseorder.dto.internal.ReceiptError;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderItemRequest;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderRequest;
 import com.hung.wms.purchaseorder.dto.response.PurchaseOrderItemResponse;
@@ -7,7 +8,6 @@ import com.hung.wms.purchaseorder.dto.response.PurchaseOrderResponse;
 import com.hung.wms.purchaseorder.dto.response.ReceivedByResponse;
 import com.hung.wms.purchaseorder.entity.PurchaseOrderEntity;
 import com.hung.wms.purchaseorder.entity.PurchaseOrderItemEntity;
-import com.hung.wms.purchaseorder.service.ReceiptError;
 import java.util.ArrayList;
 import java.util.List;
 import org.modelmapper.ModelMapper;

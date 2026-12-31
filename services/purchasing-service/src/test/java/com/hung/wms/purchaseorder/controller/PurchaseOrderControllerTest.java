@@ -1,6 +1,7 @@
 package com.hung.wms.purchaseorder.controller;
 
 import com.hung.wms.common.security.AuthenticatedUser;
+import com.hung.wms.purchaseorder.dto.internal.ReceivePurchaseOrderCommand;
 import com.hung.wms.purchaseorder.dto.response.ReceivedByResponse;
 import com.hung.wms.common.exception.BadRequestException;
 import com.hung.wms.common.exception.InvalidStateException;
@@ -8,7 +9,6 @@ import com.hung.wms.common.exception.ResourceNotFoundException;
 import com.hung.wms.common.web.ControllerSliceTestSupport;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderItemRequest;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderRequest;
-import com.hung.wms.purchaseorder.service.ReceivePurchaseOrderCommand;
 import com.hung.wms.purchaseorder.dto.response.PurchaseOrderResponse;
 import com.hung.wms.purchaseorder.service.PurchaseOrderService;
 import java.time.LocalDate;

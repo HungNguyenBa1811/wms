@@ -1,12 +1,12 @@
 package com.hung.wms.concurrency;
 
+import com.hung.wms.inventory.dto.internal.InboundReceipt;
+import com.hung.wms.inventory.dto.internal.LotReceipt;
 import com.hung.wms.inventory.dto.request.InventoryLotSearchRequest;
 import com.hung.wms.inventory.dto.request.InventorySearchRequest;
 import com.hung.wms.inventory.dto.response.InventoryLotResponse;
 import com.hung.wms.inventory.entity.InventoryLotEntity;
-import com.hung.wms.inventory.service.InboundReceipt;
 import com.hung.wms.inventory.service.InventoryService;
-import com.hung.wms.inventory.service.LotReceipt;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;

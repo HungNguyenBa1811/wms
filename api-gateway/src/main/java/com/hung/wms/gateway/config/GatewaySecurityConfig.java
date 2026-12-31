@@ -2,8 +2,8 @@ package com.hung.wms.gateway.config;
 
 import com.hung.wms.common.config.JwtProperties;
 import com.hung.wms.common.config.LocaleConfig;
+import com.hung.wms.common.exception.handler.SecurityErrorHandler;
 import com.hung.wms.common.security.JwtAuthenticationFilter;
-import com.hung.wms.common.security.SecurityErrorHandler;
 import com.hung.wms.common.security.service.impl.JwtServiceImpl;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;

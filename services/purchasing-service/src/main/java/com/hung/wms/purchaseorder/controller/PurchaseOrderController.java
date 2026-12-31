@@ -2,11 +2,11 @@ package com.hung.wms.purchaseorder.controller;
 
 import com.hung.wms.common.dto.response.PageResponse;
 import com.hung.wms.common.security.AuthenticatedUser;
+import com.hung.wms.purchaseorder.dto.internal.ReceivePurchaseOrderCommand;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderItemRequest;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderRequest;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderSearchRequest;
 import com.hung.wms.purchaseorder.dto.request.ReceivePurchaseOrderRequest;
-import com.hung.wms.purchaseorder.service.ReceivePurchaseOrderCommand;
 import com.hung.wms.purchaseorder.dto.response.PurchaseOrderResponse;
 import com.hung.wms.purchaseorder.service.PurchaseOrderService;
 import jakarta.validation.Valid;

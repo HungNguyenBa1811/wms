@@ -3,7 +3,7 @@ package com.hung.wms.supplier.service.impl;
 import com.hung.wms.common.dto.response.PageResponse;
 import com.hung.wms.common.exception.ResourceInUseException;
 import com.hung.wms.common.exception.ResourceNotFoundException;
-import com.hung.wms.common.service.CreateOnce;
+import com.hung.wms.common.service.CreateRequestService;
 import com.hung.wms.purchaseorder.service.PurchaseOrderUsageService;
 import com.hung.wms.supplier.dto.request.SupplierRequest;
 import com.hung.wms.supplier.dto.request.SupplierSearchRequest;
@@ -30,7 +30,7 @@ public class SupplierServiceImpl implements SupplierService {
     private PurchaseOrderUsageService purchaseOrderUsageService;
 
     @Autowired
-    private CreateOnce createOnce;
+    private CreateRequestService createRequestService;
 
     @Autowired
     private SupplierMapper supplierMapper;
@@ -41,7 +41,7 @@ public class SupplierServiceImpl implements SupplierService {
     @Override
     @Transactional
     public SupplierResponse createSupplier(SupplierRequest request, UUID requestKey) {
-        return createOnce.run(requestKey, request, () -> create(request), SupplierResponse::getId, this::findSupplierById);
+        return createRequestService.run(requestKey, request, () -> create(request), SupplierResponse::getId, this::findSupplierById);
     }
 
     private SupplierResponse create(SupplierRequest request) {

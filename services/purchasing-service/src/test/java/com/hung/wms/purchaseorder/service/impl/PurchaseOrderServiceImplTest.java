@@ -6,19 +6,19 @@ import com.hung.wms.common.exception.BadRequestException;
 import com.hung.wms.common.exception.InvalidStateException;
 import com.hung.wms.common.exception.LotExpiryMismatchException;
 import com.hung.wms.common.exception.ResourceNotFoundException;
-import com.hung.wms.common.service.CreateOnce;
+import com.hung.wms.common.service.CreateRequestService;
 import com.hung.wms.purchaseorder.client.CatalogClient;
-import com.hung.wms.purchaseorder.client.InboundReceipt;
-import com.hung.wms.purchaseorder.client.InboundReceipt.LotReceipt;
+import com.hung.wms.purchaseorder.dto.internal.InboundReceipt;
 import com.hung.wms.purchaseorder.client.InventoryClient;
+import com.hung.wms.purchaseorder.dto.internal.InboundReceipt.LotReceipt;
+import com.hung.wms.purchaseorder.dto.internal.ReceivePurchaseOrderCommand;
+import com.hung.wms.purchaseorder.service.OrderReferenceService;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.support.TransactionCallback;
 import static org.mockito.Mockito.doThrow;
-import com.hung.wms.purchaseorder.service.OrderReferences;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderItemRequest;
 import com.hung.wms.purchaseorder.dto.request.PurchaseOrderRequest;
 import com.hung.wms.purchaseorder.dto.request.ReceiveItemRequest;
-import com.hung.wms.purchaseorder.service.ReceivePurchaseOrderCommand;
 import com.hung.wms.purchaseorder.dto.response.PurchaseOrderResponse;
 import com.hung.wms.purchaseorder.entity.PurchaseOrderEntity;
 import com.hung.wms.purchaseorder.entity.PurchaseOrderItemEntity;
@@ -78,7 +78,7 @@ class PurchaseOrderServiceImplTest {
     @Mock
     private SupplierLookupService supplierLookupService;
     @Mock
-    private OrderReferences orderReferences;
+    private OrderReferenceService orderReferenceService;
     @Mock
     private CatalogClient catalog;
     @Mock
@@ -86,7 +86,7 @@ class PurchaseOrderServiceImplTest {
     @Mock
     private TransactionTemplate transaction;
     @Mock
-    private CreateOnce createOnce;
+    private CreateRequestService createRequestService;
     @Mock
     private PurchaseOrderMapper purchaseOrderMapper;
     @Spy
@@ -101,8 +101,8 @@ class PurchaseOrderServiceImplTest {
 
     @BeforeEach
     void stubMapper() {
-        when(orderReferences.hold(any(), any())).thenAnswer(call -> call.<Supplier<?>>getArgument(1).get());
-        when(createOnce.run(any(), any(), any(), any(), any())).thenAnswer(call -> call.<Supplier<?>>getArgument(2).get());
+        when(orderReferenceService.hold(any(), any())).thenAnswer(call -> call.<Supplier<?>>getArgument(1).get());
+        when(createRequestService.run(any(), any(), any(), any(), any())).thenAnswer(call -> call.<Supplier<?>>getArgument(2).get());
         when(transaction.execute(any())).thenAnswer(call ->
                 call.<TransactionCallback<?>>getArgument(0).doInTransaction(null));
         when(purchaseOrderMapper.toEntity(any(PurchaseOrderRequest.class)))

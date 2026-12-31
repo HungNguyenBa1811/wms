@@ -1,11 +1,11 @@
 package com.hung.wms.purchaseorder.service.impl;
 
 import com.hung.wms.common.dto.request.DateRangeRequest;
+import com.hung.wms.purchaseorder.dto.internal.SupplierOrderTotal;
+import com.hung.wms.purchaseorder.dto.internal.SupplierOrderValue;
 import com.hung.wms.purchaseorder.dto.response.SupplierPerformanceResponse;
 import com.hung.wms.purchaseorder.repository.PurchaseOrderRepository;
 import com.hung.wms.purchaseorder.service.PurchaseOrderReportService;
-import com.hung.wms.purchaseorder.service.SupplierOrderTotal;
-import com.hung.wms.purchaseorder.service.SupplierOrderValue;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Comparator;

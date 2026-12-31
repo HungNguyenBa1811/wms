@@ -1,9 +1,9 @@
 package com.hung.wms.concurrency;
 
 import com.hung.wms.common.exception.InvalidStateException;
+import com.hung.wms.inventory.dto.internal.InboundReceipt;
+import com.hung.wms.inventory.dto.internal.LotReceipt;
 import com.hung.wms.inventory.entity.InventoryLotEntity;
-import com.hung.wms.inventory.service.InboundReceipt;
-import com.hung.wms.inventory.service.LotReceipt;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.Map;

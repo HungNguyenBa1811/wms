@@ -1,7 +1,7 @@
 package com.hung.wms.stockmovement.mapper;
 
+import com.hung.wms.inventory.dto.internal.InboundReceipt;
 import com.hung.wms.inventory.entity.InventoryLotEntity;
-import com.hung.wms.inventory.service.InboundReceipt;
 import com.hung.wms.stockmovement.dto.response.StockMovementResponse;
 import com.hung.wms.stockmovement.entity.StockMovementEntity;
 import com.hung.wms.stockmovement.enums.MovementType;

@@ -1,9 +1,9 @@
 package com.hung.wms.concurrency;
 
-import com.hung.wms.InventoryServiceApplication;
-import com.hung.wms.inventory.service.InboundReceipt;
+import com.hung.wms.inventory.dto.internal.InboundReceipt;
+import com.hung.wms.inventory.dto.internal.LotReceipt;
 import com.hung.wms.inventory.service.InboundReceiptService;
-import com.hung.wms.inventory.service.LotReceipt;
+import com.hung.wms.InventoryServiceApplication;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.file.Files;

@@ -4,7 +4,7 @@ import com.hung.wms.common.exception.AppException;
 import com.hung.wms.common.exception.BadRequestException;
 import com.hung.wms.common.exception.InvalidStateException;
 import com.hung.wms.common.security.AuthenticatedUser;
-import com.hung.wms.purchaseorder.client.InboundReceipt;
+import com.hung.wms.purchaseorder.dto.internal.InboundReceipt;
 import com.hung.wms.purchaseorder.entity.PurchaseOrderEntity;
 import com.hung.wms.purchaseorder.mapper.PurchaseOrderMapper;
 import com.hung.wms.supplier.entity.SupplierEntity;

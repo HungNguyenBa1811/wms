@@ -1,7 +1,7 @@
 package com.hung.wms.identity.common.config;
 
+import com.hung.wms.common.exception.handler.SecurityErrorHandler;
 import com.hung.wms.common.security.JwtAuthenticationFilter;
-import com.hung.wms.common.security.SecurityErrorHandler;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

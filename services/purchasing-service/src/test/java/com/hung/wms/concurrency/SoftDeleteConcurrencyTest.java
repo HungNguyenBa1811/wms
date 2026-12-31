@@ -2,8 +2,8 @@ package com.hung.wms.concurrency;
 
 import com.hung.wms.common.exception.ResourceInUseException;
 import com.hung.wms.common.exception.ResourceNotFoundException;
-import com.hung.wms.purchaseorder.controller.ProductUsageController;
-import com.hung.wms.purchaseorder.controller.ProductUsageController.Usage;
+import com.hung.wms.purchaseorder.controller.InternalPurchaseOrderController;
+import com.hung.wms.purchaseorder.enums.ProductUsage;
 import org.springframework.beans.factory.annotation.Autowired;
 import java.util.Set;
 import static org.mockito.Mockito.when;
@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SoftDeleteConcurrencyTest extends ConcurrencyTestSupport {
     private String warehouse;
     @Autowired
-    private ProductUsageController usage;
+    private InternalPurchaseOrderController usage;
     private String product;
     private SupplierEntity supplier;
 
@@ -36,18 +36,18 @@ class SoftDeleteConcurrencyTest extends ConcurrencyTestSupport {
     void addThenDeleteReportsUsageBeforeAndAfterCommit() {
         String po = newEmptyPurchaseOrder(supplier.getId(), warehouse);
         HeldTransaction adding = holdTransaction(() -> addItem(po, product, 3));
-        assertThat(usage.usage(product)).isEqualTo(Usage.ORDER_IN_PROGRESS);
+        assertThat(usage.usage(product)).isEqualTo(ProductUsage.ORDER_IN_PROGRESS);
         assertThat(adding.commit()).isNull();
-        assertThat(usage.usage(product)).isEqualTo(Usage.PENDING_ORDER);
+        assertThat(usage.usage(product)).isEqualTo(ProductUsage.PENDING_ORDER);
     }
 
     @Test
     void createThenDeleteReportsUsageBeforeAndAfterCommit() {
         HeldTransaction creating = holdTransaction(() ->
                 newPurchaseOrder(supplier.getId(), warehouse, List.of(itemRequest(product, 3))));
-        assertThat(usage.usage(product)).isEqualTo(Usage.ORDER_IN_PROGRESS);
+        assertThat(usage.usage(product)).isEqualTo(ProductUsage.ORDER_IN_PROGRESS);
         assertThat(creating.commit()).isNull();
-        assertThat(usage.usage(product)).isEqualTo(Usage.PENDING_ORDER);
+        assertThat(usage.usage(product)).isEqualTo(ProductUsage.PENDING_ORDER);
     }
 
     @Test
@@ -55,7 +55,7 @@ class SoftDeleteConcurrencyTest extends ConcurrencyTestSupport {
         String po = newEmptyPurchaseOrder(supplier.getId(), warehouse);
         when(catalog.activeIds(Set.of(product))).thenReturn(Set.of());
         assertThatThrownBy(() -> addItem(po, product, 3)).isInstanceOf(ResourceNotFoundException.class);
-        assertThat(usage.usage(product)).isEqualTo(Usage.UNUSED);
+        assertThat(usage.usage(product)).isEqualTo(ProductUsage.UNUSED);
         assertThat(purchaseOrderService.findPurchaseOrderById(po).getItems()).isEmpty();
     }
 
@@ -64,7 +64,7 @@ class SoftDeleteConcurrencyTest extends ConcurrencyTestSupport {
         when(catalog.activeIds(Set.of(product))).thenReturn(Set.of());
         assertThatThrownBy(() -> newPurchaseOrder(supplier.getId(), warehouse, List.of(itemRequest(product, 3))))
                 .isInstanceOf(ResourceNotFoundException.class);
-        assertThat(usage.usage(product)).isEqualTo(Usage.UNUSED);
+        assertThat(usage.usage(product)).isEqualTo(ProductUsage.UNUSED);
     }
 
     @Test

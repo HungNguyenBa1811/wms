@@ -1,7 +1,7 @@
 package com.hung.wms;
 
+import com.hung.wms.inventory.dto.internal.LotReceipt;
 import com.hung.wms.inventory.service.InventoryService;
-import com.hung.wms.inventory.service.LotReceipt;
 import com.hung.wms.stockmovement.service.StockMovementService;
 import com.hung.wms.warehouse.service.WarehouseLookupService;
 import java.util.List;
