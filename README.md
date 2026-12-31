@@ -91,6 +91,8 @@ Quartz trong Inventory chạy lúc 1 giờ sáng, cộng các biến động `IN
 - Mỗi lần chạy thay toàn bộ dòng của ngày đó nên chạy lại không bị cộng trùng.
 - Nếu mọi instance Inventory đều tắt lúc 1 giờ, lượt đó bị bỏ qua và cần gọi API tạo lại.
 
+Dữ liệu mẫu có sẵn báo cáo đến hết hôm qua. Báo cáo hôm nay chỉ có sau 1 giờ sáng mai, hoặc khi `ADMIN` bấm **Generate report** trên trang Daily inbound. Hàng nhận thêm sau lúc tạo chỉ được tính khi tạo lại.
+
 Muốn xem job chạy ngay, khởi động Inventory với `"--wms.report.daily-inbound-cron=0/30 * * * * ?"`.
 
 ### Báo cáo tính khi gọi
@@ -304,13 +306,17 @@ Với file JAR, thêm `"--spring.profiles.active=uat,seed"`. Bật `seed` cho c�
 
 Dự án chưa có công cụ migration. Trên DB cần giữ dữ liệu, thay đổi entity phải đi kèm lệnh SQL chạy tay trước khi khởi động bản mới. DB thật mới tạo có thể dựng bảng bằng một lần chạy với `--spring.jpa.hibernate.ddl-auto=update`, rồi thêm tài khoản `ADMIN` đầu tiên bằng SQL. Không dùng `seed` ở đó vì mật khẩu mẫu là công khai.
 
-Ba tài khoản có sẵn để thử (chỉ dùng cho môi trường dev):
+Dữ liệu mẫu có 17 sản phẩm, 3 kho, 5 nhà cung cấp và 52 đơn trong khoảng hai tháng gần nhất, tính từ lúc nạp. Có lô đã hết hạn và sắp hết hạn, và một đơn `RECEIVING` chờ `ADMIN` đối soát.
+
+Các tài khoản có sẵn để thử (chỉ dùng cho môi trường dev):
 
 | Username | Password | Role |
 |---|---|---|
 | `admin` | `12345678` | `ADMIN` |
 | `string` | `stringst` | `ADMIN` |
 | `staff` | `staff` | `STAFF` |
+| `lan`, `minh` | `staff` | `STAFF` |
+| `former` | `staff` | `STAFF`, đang bị khóa |
 
 ## Chạy test
 
@@ -733,7 +739,6 @@ ModelMapper giữ cấu hình STRICT và skip null; từng feature đăng ký ma
 ## Chưa có
 
 - Đổi role và xóa user qua API
-- Tạo đơn, thêm item và nhận hàng trên giao diện web, hiện làm qua API
 - Nhận hàng từng phần, một item chia nhiều lô, hàng hỏng hoặc bị từ chối
 - Thông báo khi PO quá hạn, hiện chỉ có log và trường trong API
 - Swagger gộp qua gateway
